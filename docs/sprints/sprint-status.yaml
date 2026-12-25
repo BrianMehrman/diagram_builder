@@ -4,7 +4,7 @@
 
 project_name: diagram_builder
 sprint_start: "2025-12-29"
-current_phase: "Epic 13: One World, Two Skins — planned (15 stories). Epics 10/11/12 done (statuses closed via PR #15). Gate: Story 13-1 verifies Phase A foundations. Spec: docs/specs/2026-07-07-one-world-two-skins-design.md"
+current_phase: "Epic 12.5: Stabilization — in progress (13 stories). Next: 12.5-2. Epic 13: One World, Two Skins is planned and follows. Spec: docs/specs/2026-07-07-one-world-two-skins-design.md"
 
 # Epic and Story Status Tracking
 development_status:
@@ -196,6 +196,55 @@ development_status:
   11-11-overhead-wire-component: done  # OverheadWire component, calculateWireArcPeak, isWireVisible, getWireColor - COMPLETE (2026-02-18)
   11-12-standalone-function-kiosk: done  # FunctionShop → kiosk box+awning, KIOSK_WIDTH/DEPTH/HEIGHT constants, buildingGeometry updated - COMPLETE (2026-02-18)
   11-13-wire-differentiation: done  # getWireMaterialType(), WIRE_DASHED_TYPES, LineDashedMaterial for composes, wire legend in LayerToggle - COMPLETE (2026-02-18)
+
+  # Epic 12: Observability & Infrastructure
+  epic-12: done  # All 22 stories complete (2026-04-05)
+  # Epic 12-A: Application Containerization
+  12-1-dockerfiles-api-ui: done  # docker/api/Dockerfile, docker/ui/Dockerfile, docker/ui/nginx.conf, .dockerignore - COMPLETE (2026-03-14)
+  12-2-docker-image-hardening: done  # Pinned base images, non-root USER, npm prune, build docs in README - COMPLETE (2026-03-14)
+  # Epic 12-B: Docker Compose Full Stack with Observability
+  12-3-docker-compose-profiles: done  # COMPLETE (2026-04-05)
+  12-4-observability-services-docker-compose: done  # Jaeger, Prometheus, Grafana, Loki in compose - COMPLETE (2026-04-05)
+  # Epic 12-C: OTEL Instrumentation — API Package
+  12-5-otel-sdk-tracing: done  # NodeSDK, OTLP exporter, auto-instrumentation - COMPLETE (2026-04-05)
+  12-6-otel-metrics-prometheus: done  # PrometheusExporter on :9464, http/ws/db/cache metrics - COMPLETE (2026-04-05)
+  12-7-otel-log-bridge-instrumentation: done  # OpenTelemetryTransportV3, Loki shipping - COMPLETE (2026-04-05)
+  # Epic 12-D: Helm Charts for Kubernetes
+  12-8-helm-scaffold-app-templates: done  # COMPLETE (2026-04-05)
+  12-9-otel-collector-helm-observability: done  # COMPLETE (2026-04-05)
+  12-10-kubernetes-production-readiness: done  # COMPLETE (2026-04-05)
+  # Epic 12-E: Developer Experience & Scripts
+  12-11-scripts-multi-mode: done  # init.sh/stop.sh --mode=local|docker, --observability flag - COMPLETE (2026-04-05)
+  12-12-documentation-updates: done  # COMPLETE (2026-04-05)
+  # Epic 12-C prereq: Complete Winston foundation
+  12-13-winston-logging-foundation: done  # COMPLETE (2026-03-28)
+  # Epic 12-F: Logging Completeness
+  12-14-module-logger-factory: done  # createModuleLogger, withOperation wrapper - COMPLETE (2026-03-28)
+  12-15-infrastructure-logger-migration: done  # 13 infra files migrated to Winston - COMPLETE (2026-03-28)
+  12-16-http-log-deduplication: done  # Single request log entry, morgan dedup - COMPLETE (2026-03-28)
+  12-17-service-route-instrumentation: done  # Service and route logging - COMPLETE (2026-03-28)
+  12-18-ui-error-reporting: done  # POST /api/logs endpoint, rate limiting, UI error forwarding - COMPLETE (2026-03-28)
+  # Epic 12-G: Observability Gap Fill
+  12-19-parser-observability: done  # Parser traces (OTLP), metrics (:9465), Loki logs - COMPLETE (2026-04-05)
+  12-20-ui-otel-browser-tracing: done  # WebTracerProvider, StackContextManager, withSpan overloads - COMPLETE (2026-04-05)
+  12-21-cli-structured-logger: done  # CLI Winston logger, createModuleLogger - COMPLETE (2026-04-05)
+  12-22-grafana-dashboard-updates: done  # Parser and UI panels added to Grafana dashboards - COMPLETE (2026-04-05)
+
+  # Epic 12.5: Stabilization — found in the 2026-12-25 project review
+  epic-12.5: in-progress
+  12.5-1-import-data-integrity: review  # Metrics stored, imports isolated, duplicates removed, simple-git 4.3.0 - COMPLETE (2026-12-25), local branch, not pushed
+  12.5-2-complexity-double-counting: ready-for-dev  # else-if and switch cases count twice; scores now visible in the UI
+  12.5-3-e2e-suite-repair: ready-for-dev  # 19 of 88 Chromium tests fail; suite is not in CI
+  12.5-4-docker-mode-repair: ready-for-dev  # nginx targets port 4000, API is on 8741; Docker Build fails on main
+  12.5-5-dependency-vulnerabilities: ready-for-dev  # 57 production advisories: 3 critical, 14 high
+  12.5-6-call-edges-from-callers: backlog  # Call edges start at the file, so who-calls-what cannot be answered
+  12.5-7-indicator-data: backlog  # No source for churn, coverage, deprecation or exports; affects 13-11
+  12.5-8-api-hardening: backlog  # Token for any user ID; rate limit and parse timeout settings unused
+  12.5-9-repositories-route: backlog  # Second import path stores graphs the graph API cannot read
+  12.5-10-cli-parse: backlog  # Command logs success but does nothing
+  12.5-11-collaboration-wiring: backlog  # Join form only changes local state; Story 5-12 is marked done
+  12.5-12-docs-and-tracking-cleanup: ready-for-dev  # CLAUDE.md points to a removed folder; a second Epic 13 is uncommitted
+  12.5-13-react-key-warnings: backlog  # key is spread into JSX in the city components
 
   # Epic 13: One World, Two Skins — single canonical layout, pluggable visual skins
   epic-13: planned
@@ -485,39 +534,6 @@ epics:
       - "Key implementation rules: single-mesh floor bands (vertex coloring), type-based edge heights, grid-based child placement"
       - "Deferred: edge bundling, LOD 4 interior view, underground layer"
 
-  # Epic 12: Observability & Infrastructure
-  epic-12: done  # All 22 stories complete (2026-04-05)
-  # Epic 12-A: Application Containerization
-  12-1-dockerfiles-api-ui: done  # docker/api/Dockerfile, docker/ui/Dockerfile, docker/ui/nginx.conf, .dockerignore - COMPLETE (2026-03-14)
-  12-2-docker-image-hardening: done  # Pinned base images, non-root USER, npm prune, build docs in README - COMPLETE (2026-03-14)
-  # Epic 12-B: Docker Compose Full Stack with Observability
-  12-3-docker-compose-profiles: done  # COMPLETE (2026-04-05)
-  12-4-observability-services-docker-compose: done  # Jaeger, Prometheus, Grafana, Loki in compose - COMPLETE (2026-04-05)
-  # Epic 12-C: OTEL Instrumentation — API Package
-  12-5-otel-sdk-tracing: done  # NodeSDK, OTLP exporter, auto-instrumentation - COMPLETE (2026-04-05)
-  12-6-otel-metrics-prometheus: done  # PrometheusExporter on :9464, http/ws/db/cache metrics - COMPLETE (2026-04-05)
-  12-7-otel-log-bridge-instrumentation: done  # OpenTelemetryTransportV3, Loki shipping - COMPLETE (2026-04-05)
-  # Epic 12-D: Helm Charts for Kubernetes
-  12-8-helm-scaffold-app-templates: done  # COMPLETE (2026-04-05)
-  12-9-otel-collector-helm-observability: done  # COMPLETE (2026-04-05)
-  12-10-kubernetes-production-readiness: done  # COMPLETE (2026-04-05)
-  # Epic 12-E: Developer Experience & Scripts
-  12-11-scripts-multi-mode: done  # init.sh/stop.sh --mode=local|docker, --observability flag - COMPLETE (2026-04-05)
-  12-12-documentation-updates: done  # COMPLETE (2026-04-05)
-  # Epic 12-C prereq: Complete Winston foundation
-  12-13-winston-logging-foundation: done  # COMPLETE (2026-03-28)
-  # Epic 12-F: Logging Completeness
-  12-14-module-logger-factory: done  # createModuleLogger, withOperation wrapper - COMPLETE (2026-03-28)
-  12-15-infrastructure-logger-migration: done  # 13 infra files migrated to Winston - COMPLETE (2026-03-28)
-  12-16-http-log-deduplication: done  # Single request log entry, morgan dedup - COMPLETE (2026-03-28)
-  12-17-service-route-instrumentation: done  # Service and route logging - COMPLETE (2026-03-28)
-  12-18-ui-error-reporting: done  # POST /api/logs endpoint, rate limiting, UI error forwarding - COMPLETE (2026-03-28)
-  # Epic 12-G: Observability Gap Fill
-  12-19-parser-observability: done  # Parser traces (OTLP), metrics (:9465), Loki logs - COMPLETE (2026-04-05)
-  12-20-ui-otel-browser-tracing: done  # WebTracerProvider, StackContextManager, withSpan overloads - COMPLETE (2026-04-05)
-  12-21-cli-structured-logger: done  # CLI Winston logger, createModuleLogger - COMPLETE (2026-04-05)
-  12-22-grafana-dashboard-updates: done  # Parser and UI panels added to Grafana dashboards - COMPLETE (2026-04-05)
-
   epic-11:
     name: "Vertical Layering — 3D Semantic City"
     description: "Use all three spatial axes meaningfully. Z-axis encodes containment hierarchy (file → class → methods). Methods render as rooms inside class buildings. Structural relationships (imports, inheritance) route underground as plumbing. Runtime relationships (method calls, composition) route overhead as wires. Base classes get distinct visual treatment."
@@ -599,6 +615,28 @@ epics:
       - "UI logs forwarded via POST /api/logs → Loki under {app=diagram-builder-ui}"
       - "Parser metrics on :9465 (separate from API on :9464) — provider conflict avoided via direct provider.getMeter()"
 
+
+  epic-12.5:
+    name: "Stabilization"
+    description: "Fix the bugs and gaps found in the 2026-12-25 project review so the tool is dependable before new features land"
+    stories:
+      - 12.5-1-import-data-integrity
+      - 12.5-2-complexity-double-counting
+      - 12.5-3-e2e-suite-repair
+      - 12.5-4-docker-mode-repair
+      - 12.5-5-dependency-vulnerabilities
+      - 12.5-6-call-edges-from-callers
+      - 12.5-7-indicator-data
+      - 12.5-8-api-hardening
+      - 12.5-9-repositories-route
+      - 12.5-10-cli-parse
+      - 12.5-11-collaboration-wiring
+      - 12.5-12-docs-and-tracking-cleanup
+      - 12.5-13-react-key-warnings
+    dependencies: []
+    notes:
+      - "Suggested order: 12.5-2, 12.5-3, 12.5-4, 12.5-5, 12.5-12, then the backlog stories"
+      - "12.5-7 affects Story 13-11; 12.5-6 is needed for call-graph navigation"
 
   epic-13:
     name: "One World, Two Skins"
