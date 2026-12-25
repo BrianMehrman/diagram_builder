@@ -10,6 +10,7 @@
  */
 
 import { v4 as uuidv4 } from 'uuid'
+import type { IVMGraph } from '@diagram-builder/core'
 import { runQuery } from '../database/query-utils'
 import { deleteRepositoryGraph, storeGraph } from './graph-storage'
 import { NotFoundError, ValidationError } from '../errors'
@@ -95,6 +96,11 @@ export async function importCodebase(
     codebase.branch = input.branch
   }
   return codebase
+}
+
+/** Files the parser kept in the graph without their contents */
+function countUnparsedFiles(ivm: IVMGraph): number {
+  return ivm.nodes.filter((node) => node.metadata.properties?.['parseError'] !== undefined).length
 }
 
 /**
@@ -233,9 +239,14 @@ async function triggerParserImport(codebaseId: string, input: CreateCodebaseInpu
     })
 
     // Update codebase status to completed
+    const unparsedFileCount = countUnparsedFiles(ivm)
+    if (unparsedFileCount > 0) {
+      logger.warn('Some files could not be parsed', { codebaseId, unparsedFileCount })
+    }
     await updateCodebaseStatus(codebaseId, {
       status: 'completed',
       repositoryId,
+      unparsedFileCount,
     })
 
     const duration = Date.now() - startTime
@@ -285,6 +296,7 @@ export async function listWorkspaceCodebases(workspaceId: string): Promise<Codeb
            c.branch as branch,
            c.status as status,
            c.error as error,
+           c.unparsedFileCount as unparsedFileCount,
            r.id as repositoryId,
            c.importedAt as importedAt,
            c.updatedAt as updatedAt,
@@ -306,6 +318,7 @@ export async function listWorkspaceCodebases(workspaceId: string): Promise<Codeb
     branch: string | null
     status: 'pending' | 'processing' | 'completed' | 'failed'
     error: string | null
+    unparsedFileCount: number | null
     repositoryId: string | null
     importedAt: string
     updatedAt: string
@@ -328,6 +341,7 @@ export async function listWorkspaceCodebases(workspaceId: string): Promise<Codeb
     }
     if (row.branch) codebase.branch = row.branch
     if (row.error) codebase.error = row.error
+    if (row.unparsedFileCount) codebase.unparsedFileCount = row.unparsedFileCount
     if (row.repositoryId) codebase.repositoryId = row.repositoryId
     if (row.progressPercentage !== null && row.progressStage && row.progressMessage) {
       codebase.progress = {
@@ -369,6 +383,7 @@ export async function getCodebaseById(workspaceId: string, codebaseId: string): 
            c.branch as branch,
            c.status as status,
            c.error as error,
+           c.unparsedFileCount as unparsedFileCount,
            r.id as repositoryId,
            c.importedAt as importedAt,
            c.updatedAt as updatedAt,
@@ -393,6 +408,7 @@ export async function getCodebaseById(workspaceId: string, codebaseId: string): 
     branch: string | null
     status: 'pending' | 'processing' | 'completed' | 'failed'
     error: string | null
+    unparsedFileCount: number | null
     repositoryId: string | null
     importedAt: string
     updatedAt: string
@@ -424,6 +440,7 @@ export async function getCodebaseById(workspaceId: string, codebaseId: string): 
   }
   if (row.branch) codebase.branch = row.branch
   if (row.error) codebase.error = row.error
+  if (row.unparsedFileCount) codebase.unparsedFileCount = row.unparsedFileCount
   if (row.repositoryId) codebase.repositoryId = row.repositoryId
   if (row.progressPercentage !== null && row.progressStage && row.progressMessage) {
     codebase.progress = {
@@ -568,6 +585,7 @@ export async function updateCodebaseStatus(
     MATCH (c:Codebase {id: $codebaseId})
     SET c.status = $status,
         c.error = $error,
+        c.unparsedFileCount = $unparsedFileCount,
         c.repositoryId = $repositoryId,
         c.updatedAt = $updatedAt,
         c.progressPercentage = null,
@@ -581,6 +599,7 @@ export async function updateCodebaseStatus(
       codebaseId,
       status: statusUpdate.status,
       error: statusUpdate.error || null,
+      unparsedFileCount: statusUpdate.unparsedFileCount ?? null,
       repositoryId: statusUpdate.repositoryId || null,
       updatedAt: new Date().toISOString(),
     }

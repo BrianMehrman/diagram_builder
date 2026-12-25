@@ -131,6 +131,13 @@ export function CodebaseListItem({
             </div>
           )}
 
+          {/* Files shown without contents */}
+          {!!codebase.unparsedFileCount && (
+            <p className="mt-1 text-xs text-yellow-400">
+              {`${codebase.unparsedFileCount} ${codebase.unparsedFileCount === 1 ? 'file' : 'files'} could not be parsed`}
+            </p>
+          )}
+
           {/* Error Message */}
           {codebase.status === 'failed' && codebase.errorMessage && (
             <p className="mt-1 text-xs text-red-400">{codebase.errorMessage}</p>

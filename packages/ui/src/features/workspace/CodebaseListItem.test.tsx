@@ -37,6 +37,48 @@ describe('CodebaseListItem', () => {
       expect(screen.getByText(/test-repo/i)).toBeInTheDocument()
     })
 
+    it('should warn when some files could not be parsed', () => {
+      render(
+        <CodebaseListItem
+          codebase={{ ...mockCodebase, unparsedFileCount: 3 }}
+          selected={false}
+          onSelect={vi.fn()}
+          onDelete={vi.fn()}
+          onRetry={vi.fn()}
+        />
+      )
+
+      expect(screen.getByText('3 files could not be parsed')).toBeInTheDocument()
+    })
+
+    it('should use the singular for one unparsed file', () => {
+      render(
+        <CodebaseListItem
+          codebase={{ ...mockCodebase, unparsedFileCount: 1 }}
+          selected={false}
+          onSelect={vi.fn()}
+          onDelete={vi.fn()}
+          onRetry={vi.fn()}
+        />
+      )
+
+      expect(screen.getByText('1 file could not be parsed')).toBeInTheDocument()
+    })
+
+    it('should not warn when every file was parsed', () => {
+      render(
+        <CodebaseListItem
+          codebase={{ ...mockCodebase, unparsedFileCount: 0 }}
+          selected={false}
+          onSelect={vi.fn()}
+          onDelete={vi.fn()}
+          onRetry={vi.fn()}
+        />
+      )
+
+      expect(screen.queryByText(/could not be parsed/)).not.toBeInTheDocument()
+    })
+
     it('should display file count when available', () => {
       render(
         <CodebaseListItem

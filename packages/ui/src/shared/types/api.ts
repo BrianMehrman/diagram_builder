@@ -94,6 +94,8 @@ export interface Codebase {
   branch?: string
   status: CodebaseStatus
   error?: string
+  /** Files shown without contents because they could not be parsed */
+  unparsedFileCount?: number
   repositoryId?: string
   importedAt: string
   fileCount?: number | null

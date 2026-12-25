@@ -86,7 +86,8 @@ export function parseContent(content: string, language: Language): ParseResult {
 
     let tree
     try {
-      tree = parser.parse(content)
+      // The default buffer holds 32,767 characters, and tree-sitter rejects anything longer
+      tree = parser.parse(content, undefined, { bufferSize: content.length + 1 })
     } catch (err) {
       logger.error('Error parsing content', {
         category: 'parser',

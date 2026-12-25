@@ -9,6 +9,7 @@ import type { IVMGraph } from '@diagram-builder/core'
 vi.mock('../cache/cache-utils', () => ({
   get: vi.fn().mockResolvedValue(null),
   set: vi.fn().mockResolvedValue(undefined),
+  invalidate: vi.fn().mockResolvedValue(undefined),
 }))
 
 import { initializeDatabase } from '../database/init-db'
@@ -16,6 +17,7 @@ import { closeDriver } from '../database/neo4j-config'
 import { runQuery } from '../database/query-utils'
 import { deleteRepositoryGraph, storeGraph } from './graph-storage'
 import { getFullGraph } from './graph-service'
+import { getCodebaseById, listWorkspaceCodebases, updateCodebaseStatus } from './codebase-service'
 
 const FILE = 'file:/it/a.ts'
 const CLASS = 'class:/it/a.ts:A'
@@ -149,6 +151,29 @@ describe.skipIf(process.env.NEO4J_INTEGRATION !== '1')('graph storage (real Neo4
     )
     await deleteRepositoryGraph(repoA)
     expect((await getFullGraph(repoB))?.nodes.map((n) => n.id)).toEqual([id])
+  })
+
+  it('stores how many files could not be parsed, and clears it on the next import', async () => {
+    const workspaceId = uuidv4()
+    const codebaseId = uuidv4()
+    await runQuery(
+      `CREATE (w:Workspace {id: $workspaceId})-[:CONTAINS]->
+              (:Codebase {id: $codebaseId, workspaceId: $workspaceId, status: 'processing'})`,
+      { workspaceId, codebaseId }
+    )
+    try {
+      await updateCodebaseStatus(codebaseId, { status: 'completed', unparsedFileCount: 2 })
+      expect((await getCodebaseById(workspaceId, codebaseId)).unparsedFileCount).toBe(2)
+      expect((await listWorkspaceCodebases(workspaceId))[0]?.unparsedFileCount).toBe(2)
+
+      await updateCodebaseStatus(codebaseId, { status: 'processing' })
+      expect(await getCodebaseById(workspaceId, codebaseId)).not.toHaveProperty('unparsedFileCount')
+    } finally {
+      await runQuery('MATCH (n) WHERE n.id IN [$workspaceId, $codebaseId] DETACH DELETE n', {
+        workspaceId,
+        codebaseId,
+      })
+    }
   })
 
   it('deletes a repository that has no nodes', async () => {
