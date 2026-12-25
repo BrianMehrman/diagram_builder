@@ -9,9 +9,11 @@
  */
 
 import { describe, it, expect, beforeAll, afterAll, beforeEach, afterEach, vi } from 'vitest'
+import type { Server } from 'node:http'
 import request from 'supertest'
 import path from 'path'
-import app from '../../index'
+import api from '../../index'
+import { startTestServer } from '../../test-utils/test-server'
 import { generateToken } from '../../auth/jwt'
 import { getDriver } from '../../database/neo4j-config'
 import type { IVMGraph } from '@diagram-builder/core'
@@ -455,6 +457,13 @@ vi.mock('../../database/query-utils', () => ({
 }))
 
 describe('[Integration] Codebase Import Pipeline', () => {
+  let app: Server
+
+  beforeAll(async () => {
+    app = await startTestServer(api)
+    return () => void app.close()
+  })
+
   let authToken: string
   let testWorkspaceId: string
   let testUserId: string

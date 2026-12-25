@@ -1,23 +1,22 @@
-import { describe, it, expect, beforeAll, afterAll } from 'vitest'
+import { describe, it, expect, beforeAll } from 'vitest'
+import type { Server } from 'node:http'
 import request from 'supertest'
-import express, { Application } from 'express'
+import express from 'express'
 import { corsMiddleware } from './cors-config'
+import { startTestServer } from '../test-utils/test-server'
 
 describe('CORS Configuration', () => {
-  let app: Application
-  let server: ReturnType<typeof app.listen>
+  let app: Server
 
-  beforeAll(() => {
-    app = express()
-    app.use(corsMiddleware)
-    app.get('/test', (_req, res) => {
+  beforeAll(async () => {
+    const api = express()
+    api.use(corsMiddleware)
+    api.get('/test', (_req, res) => {
       res.json({ message: 'test' })
     })
-    server = app.listen(0) // Random port
-  })
 
-  afterAll(() => {
-    server.close()
+    app = await startTestServer(api)
+    return () => void app.close()
   })
 
   it('should handle preflight OPTIONS request', async () => {

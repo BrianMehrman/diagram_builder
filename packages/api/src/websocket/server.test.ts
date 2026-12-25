@@ -49,7 +49,7 @@ describe('WebSocket Server', () => {
       }
     }
 
-    return ioClient(`http://localhost:${serverPort}`, options)
+    return ioClient(`http://127.0.0.1:${serverPort}`, options)
   }
 
   beforeAll(async () => {
@@ -67,7 +67,7 @@ describe('WebSocket Server', () => {
 
     // Start server on random port
     await new Promise<void>((resolve) => {
-      httpServer.listen(0, () => {
+      httpServer.listen(0, '127.0.0.1', () => {
         const addr = httpServer.address()
         if (addr && typeof addr === 'object') {
           serverPort = addr.port

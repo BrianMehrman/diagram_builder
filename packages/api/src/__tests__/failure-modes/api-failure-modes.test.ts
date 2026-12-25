@@ -6,13 +6,15 @@
  */
 
 import { describe, it, expect, beforeAll, beforeEach, vi } from 'vitest'
+import type { Server } from 'node:http'
 import request from 'supertest'
-import express, { Express } from 'express'
+import express from 'express'
 import { graphRouter } from '../../routes/graph'
 import { workspacesRouter } from '../../routes/workspaces'
 import { errorHandler } from '../../middleware/error-handler'
 import { generateToken } from '../../auth/jwt'
 import * as graphService from '../../services/graph-service'
+import { startTestServer } from '../../test-utils/test-server'
 
 // Mock services
 vi.mock('../../services/graph-service')
@@ -22,22 +24,25 @@ vi.mock('../../database/query-utils', () => ({
 }))
 
 describe('[Failure Modes] API Error Handling', () => {
-  let app: Express
+  let app: Server
   let authToken: string
   const TEST_SECRET = 'test-secret-key-at-least-32-characters-long-for-testing'
 
-  beforeAll(() => {
+  beforeAll(async () => {
     process.env.JWT_SECRET = TEST_SECRET
 
     // Create Express app
-    app = express()
-    app.use(express.json())
-    app.use('/api/graph', graphRouter)
-    app.use('/api/workspaces', workspacesRouter)
-    app.use(errorHandler)
+    const api = express()
+    api.use(express.json())
+    api.use('/api/graph', graphRouter)
+    api.use('/api/workspaces', workspacesRouter)
+    api.use(errorHandler)
 
     // Generate auth token
     authToken = generateToken({ userId: 'test-user', email: 'test@example.com' })
+
+    app = await startTestServer(api)
+    return () => void app.close()
   })
 
   beforeEach(() => {

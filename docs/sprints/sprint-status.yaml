@@ -4,7 +4,7 @@
 
 project_name: diagram_builder
 sprint_start: "2025-12-29"
-current_phase: "Epic 12.5: Stabilization — in progress (16 stories). Next: 12.5-15. Epic 13: One World, Two Skins is planned and follows. Spec: docs/specs/2026-07-07-one-world-two-skins-design.md"
+current_phase: "Epic 12.5: Stabilization — in progress (16 stories). Next: 12.5-3. Epic 13: One World, Two Skins is planned and follows. Spec: docs/specs/2026-07-07-one-world-two-skins-design.md"
 
 # Epic and Story Status Tracking
 development_status:
@@ -246,7 +246,7 @@ development_status:
   12.5-12-docs-and-tracking-cleanup: ready-for-dev  # CLAUDE.md points to a removed folder; a second Epic 13 is uncommitted
   12.5-13-react-key-warnings: backlog  # key is spread into JSX in the city components
   12.5-14-large-file-parsing: review  # Large files parse in full; unparsed files are counted in the UI - COMPLETE (2026-12-25)
-  12.5-15-intermittent-api-tests: ready-for-dev  # About 2 in 10 full API runs fail with a stray 404
+  12.5-15-intermittent-api-tests: review  # Other programs on the Mac answered test requests; tests now bind to 127.0.0.1 - COMPLETE (2026-12-25)
   12.5-16-import-progress: ready-for-dev  # Progress is stored but the API never returns it, so the bar never shows
 
   # Epic 13: One World, Two Skins — single canonical layout, pluggable visual skins
@@ -641,7 +641,7 @@ epics:
       - 12.5-16-import-progress
     dependencies: []
     notes:
-      - "Suggested order: 12.5-15, 12.5-3, 12.5-4, 12.5-5, 12.5-12, then the backlog stories"
+      - "Suggested order: 12.5-3, 12.5-4, 12.5-5, 12.5-12, then the backlog stories"
       - "12.5-7 affects Story 13-11; 12.5-6 is needed for call-graph navigation"
 
   epic-13:

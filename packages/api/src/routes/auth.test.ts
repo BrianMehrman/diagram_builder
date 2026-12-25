@@ -1,25 +1,30 @@
 import { describe, it, expect, beforeAll, afterAll } from 'vitest'
+import type { Server } from 'node:http'
 import request from 'supertest'
-import express, { Express } from 'express'
+import express from 'express'
 import jwt from 'jsonwebtoken'
 import { authRouter } from './auth'
 import { errorHandler } from '../middleware/error-handler'
 import { generateToken } from '../auth/jwt'
+import { startTestServer } from '../test-utils/test-server'
 
 describe('Authentication Routes', () => {
-  let app: Express
+  let app: Server
   const TEST_SECRET = 'test-secret-key-at-least-32-characters-long-for-testing'
   let originalEnv: NodeJS.ProcessEnv
 
-  beforeAll(() => {
+  beforeAll(async () => {
     originalEnv = { ...process.env }
     process.env.JWT_SECRET = TEST_SECRET
 
     // Create Express app for testing
-    app = express()
-    app.use(express.json())
-    app.use('/api/auth', authRouter)
-    app.use(errorHandler)
+    const api = express()
+    api.use(express.json())
+    api.use('/api/auth', authRouter)
+    api.use(errorHandler)
+
+    app = await startTestServer(api)
+    return () => void app.close()
   })
 
   afterAll(() => {

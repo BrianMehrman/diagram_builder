@@ -1,24 +1,23 @@
-import { describe, it, expect, vi, beforeAll, afterAll, afterEach } from 'vitest'
+import { describe, it, expect, vi, beforeAll, afterEach } from 'vitest'
+import type { Server } from 'node:http'
 import request from 'supertest'
-import express, { Application } from 'express'
+import express from 'express'
 import { loggerMiddleware, requestLogger } from './logger'
 import { logger } from '../logger'
+import { startTestServer } from '../test-utils/test-server'
 
 describe('Logger Middleware', () => {
-  let app: Application
-  let server: ReturnType<typeof app.listen>
+  let app: Server
 
-  beforeAll(() => {
-    app = express()
-    app.use(loggerMiddleware)
-    app.get('/test', (_req, res) => {
+  beforeAll(async () => {
+    const api = express()
+    api.use(loggerMiddleware)
+    api.get('/test', (_req, res) => {
       res.json({ message: 'test' })
     })
-    server = app.listen(0) // Random port
-  })
 
-  afterAll(() => {
-    server.close()
+    app = await startTestServer(api)
+    return () => void app.close()
   })
 
   afterEach(() => {
@@ -57,23 +56,20 @@ describe('Logger Middleware', () => {
 })
 
 describe('requestLogger', () => {
-  let app: Application
-  let server: ReturnType<typeof app.listen>
+  let app: Server
 
-  beforeAll(() => {
-    app = express()
-    app.use(requestLogger)
-    app.get('/test', (_req, res) => {
+  beforeAll(async () => {
+    const api = express()
+    api.use(requestLogger)
+    api.get('/test', (_req, res) => {
       res.json({ ok: true })
     })
-    app.get('/health', (_req, res) => {
+    api.get('/health', (_req, res) => {
       res.json({ status: 'healthy' })
     })
-    server = app.listen(0)
-  })
 
-  afterAll(() => {
-    server.close()
+    app = await startTestServer(api)
+    return () => void app.close()
   })
 
   afterEach(() => {

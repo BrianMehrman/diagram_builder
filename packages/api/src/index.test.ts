@@ -1,12 +1,21 @@
-import { describe, it, expect } from 'vitest'
+import { describe, it, expect, beforeAll } from 'vitest'
+import type { Server } from 'node:http'
 import request from 'supertest'
 
 // Set JWT_SECRET before importing app (which validates environment)
 process.env.JWT_SECRET = 'test-secret-key-at-least-32-characters-long-for-testing'
 
-import app from './index'
+import api from './index'
+import { startTestServer } from './test-utils/test-server'
 
 describe('Server', () => {
+  let app: Server
+
+  beforeAll(async () => {
+    app = await startTestServer(api)
+    return () => void app.close()
+  })
+
   describe('Health Check', () => {
     it('GET /health should return 200 OK with status healthy', async () => {
       const response = await request(app).get('/health').expect(200)

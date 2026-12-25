@@ -3,21 +3,26 @@
  */
 
 import { describe, it, expect, beforeAll } from 'vitest'
+import type { Server } from 'node:http'
 import request from 'supertest'
-import express, { Express } from 'express'
+import express from 'express'
 import { logsRouter } from './logs'
 import { errorHandler } from '../middleware/error-handler'
+import { startTestServer } from '../test-utils/test-server'
 
-let app: Express
+let app: Server
 
-beforeAll(() => {
-  app = express()
-  app.use(express.json())
-  app.use('/api/logs', logsRouter)
-  app.use(errorHandler)
+beforeAll(async () => {
+  const api = express()
+  api.use(express.json())
+  api.use('/api/logs', logsRouter)
+  api.use(errorHandler)
 
   process.env.JWT_SECRET = 'test-secret-key-at-least-32-chars-long'
   process.env.NEO4J_PASSWORD = 'test-password'
+
+  app = await startTestServer(api)
+  return () => void app.close()
 })
 
 describe('POST /api/logs', () => {

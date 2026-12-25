@@ -138,6 +138,7 @@ _This file contains critical rules and patterns that AI agents must follow when 
    ```
    - **NEVER** put tests in separate `/tests/` or `/__tests__/` directories
    - Use `.test.ts` or `.test.tsx` suffix
+   - API route tests: pass `startTestServer(app)` to supertest, never the app itself (`packages/api/src/test-utils/test-server.ts`)
 
 ---
 
