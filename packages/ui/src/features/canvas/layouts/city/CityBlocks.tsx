@@ -39,12 +39,9 @@ interface CityBlocksProps {
 const XRAY_DETAIL_DISTANCE = 30
 
 export function CityBlocks({ graph }: CityBlocksProps) {
-  const isXRayMode = useCanvasStore((s) => s.isXRayMode)
   const xrayOpacity = useCanvasStore((s) => s.xrayOpacity)
-  const cameraPosX = useCanvasStore((s) => s.camera.position.x)
-  const cameraPosY = useCanvasStore((s) => s.camera.position.y)
-  const cameraPosZ = useCanvasStore((s) => s.camera.position.z)
-  const cameraPosition = { x: cameraPosX, y: cameraPosY, z: cameraPosZ }
+  // Follow the camera only in x-ray mode; otherwise every movement re-renders the whole city
+  const cameraPosition = useCanvasStore((s) => (s.isXRayMode ? s.camera.position : null))
   const lodLevel = useCanvasStore((s) => s.lodLevel)
   const cityVersion = useCanvasStore((s) => s.citySettings.cityVersion)
   const heightEncoding = useCanvasStore((s) => s.citySettings.heightEncoding)
@@ -115,7 +112,7 @@ export function CityBlocks({ graph }: CityBlocksProps) {
                       z: block.position.z + child.localPosition.z,
                     }
 
-                    if (isXRayMode) {
+                    if (cameraPosition) {
                       const dx = cameraPosition.x - worldPos.x
                       const dy = cameraPosition.y - worldPos.y
                       const dz = cameraPosition.z - worldPos.z
@@ -140,7 +137,7 @@ export function CityBlocks({ graph }: CityBlocksProps) {
                       incomingEdgeCount: incomingEdgeCounts.get(node.id) ?? 0,
                     }
                     const signType = getSignType(node)
-                    const signVisible = getSignVisibility(signType, lodLevel)
+                    const signVisible = lodLevel > 1 && getSignVisibility(signType, lodLevel)
                     const config = getBuildingConfig(node, nodeEncoding)
                     const signLabel = (node.metadata.label ?? node.id).split('/').pop() ?? node.id
 
@@ -202,7 +199,7 @@ export function CityBlocks({ graph }: CityBlocksProps) {
               const pos = positions.get(node.id)
               if (!pos) return null
 
-              if (isXRayMode) {
+              if (cameraPosition) {
                 const dx = cameraPosition.x - pos.x
                 const dy = cameraPosition.y - pos.y
                 const dz = cameraPosition.z - pos.z
@@ -227,7 +224,7 @@ export function CityBlocks({ graph }: CityBlocksProps) {
                 incomingEdgeCount: incomingEdgeCounts.get(node.id) ?? 0,
               }
               const signType = getSignType(node)
-              const signVisible = getSignVisibility(signType, lodLevel)
+              const signVisible = lodLevel > 1 && getSignVisibility(signType, lodLevel)
               const config = getBuildingConfig(node, nodeEncoding)
               const signLabel = (node.metadata.label ?? node.id).split('/').pop() ?? node.id
 

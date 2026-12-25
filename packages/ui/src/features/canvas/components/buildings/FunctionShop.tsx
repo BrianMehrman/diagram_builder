@@ -15,7 +15,7 @@
  */
 
 import { useState, useMemo } from 'react'
-import { Text } from '@react-three/drei'
+import { BuildingLabel } from './BuildingLabel'
 import { useCanvasStore } from '../../store'
 import { getBuildingConfig } from '../buildingGeometry'
 import { KIOSK_AWNING_OVERHANG, KIOSK_AWNING_THICKNESS } from '../../views/heightUtils'
@@ -107,7 +107,7 @@ export function FunctionShop({ node, position, encodingOptions, graph }: Functio
         />
       </mesh>
 
-      <Text
+      <BuildingLabel
         position={[0, height + 0.4, 0]}
         fontSize={0.25}
         color="#ffffff"
@@ -117,7 +117,7 @@ export function FunctionShop({ node, position, encodingOptions, graph }: Functio
         outlineColor="#000000"
       >
         {fileName}
-      </Text>
+      </BuildingLabel>
     </group>
   )
 }

@@ -3,7 +3,8 @@
  */
 
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest'
-import { render, screen, fireEvent, cleanup } from '@testing-library/react'
+import { act, render, screen, fireEvent, cleanup } from '@testing-library/react'
+import { Profiler } from 'react'
 import { MiniMap } from './MiniMap'
 import { useCanvasStore } from '../canvas/store'
 import type { IVMNode } from '../../shared/types'
@@ -201,5 +202,19 @@ describe('MiniMap', () => {
       const minimap = screen.getByRole('region', { name: /minimap overview/i })
       expect(minimap).toBeDefined()
     })
+  })
+
+  it('does not re-render the file tree when only the camera moves', () => {
+    const onRender = vi.fn()
+    render(
+      <Profiler id="minimap" onRender={onRender}>
+        <MiniMap nodes={mockNodes} />
+      </Profiler>
+    )
+    onRender.mockClear()
+
+    act(() => useCanvasStore.getState().setCameraPosition({ x: 7, y: 8, z: 9 }))
+
+    expect(onRender).not.toHaveBeenCalled()
   })
 })

@@ -89,6 +89,7 @@ export function FileBlock({ block, districtColor, lodLevel }: FileBlockProps) {
           transparent
           opacity={isSelected ? 0.55 : hovered ? 0.4 : 0.25}
           side={THREE.DoubleSide}
+          forceSinglePass
           depthWrite={false}
         />
       </mesh>

@@ -82,6 +82,7 @@ export function DistrictGround({
           transparent
           opacity={0.35}
           side={THREE.DoubleSide}
+          forceSinglePass
           depthWrite={false}
         />
       </mesh>

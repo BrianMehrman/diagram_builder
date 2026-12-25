@@ -4,7 +4,7 @@
 
 project_name: diagram_builder
 sprint_start: "2025-12-29"
-current_phase: "Epic 12.5: Stabilization — in progress (18 stories). Next: 12.5-4. Epic 13: One World, Two Skins is planned and follows. Spec: docs/specs/2026-07-07-one-world-two-skins-design.md"
+current_phase: "Epic 12.5: Stabilization — in progress (19 stories). In progress: 12.5-19. Next: 12.5-4. Epic 13: One World, Two Skins is planned and follows. Spec: docs/specs/2026-07-07-one-world-two-skins-design.md"
 
 # Epic and Story Status Tracking
 development_status:
@@ -250,6 +250,7 @@ development_status:
   12.5-16-import-progress: ready-for-dev  # Progress is stored but the API never returns it, so the bar never shows
   12.5-17-shared-viewpoint-links: ready-for-dev  # Share copies a link that nothing reads
   12.5-18-bundle-label-fonts: ready-for-dev  # 3D labels download fonts from a public CDN
+  12.5-19-ui-performance: in-progress  # 74 s to 2.4 s load, 1.9 to 23 fps moving; batching and smaller payload remain
 
   # Epic 13: One World, Two Skins — single canonical layout, pluggable visual skins
   epic-13: planned
@@ -643,6 +644,7 @@ epics:
       - 12.5-16-import-progress
       - 12.5-17-shared-viewpoint-links
       - 12.5-18-bundle-label-fonts
+      - 12.5-19-ui-performance
     dependencies: []
     notes:
       - "Suggested order: 12.5-4, 12.5-5, 12.5-12, then the backlog stories"
