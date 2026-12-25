@@ -35,14 +35,8 @@ export function calculateComplexityForFunction(node: SyntaxNode): number {
   function countDecisionPoints(n: SyntaxNode): void {
     // Count decision points
     switch (n.type) {
-      case 'if_statement':
+      case 'if_statement': // Also covers else if, which nests an if_statement
         complexity++
-        break
-      case 'else_clause':
-        // Only count else if, not plain else
-        if (n.children.some((c) => c.type === 'if_statement')) {
-          complexity++
-        }
         break
       case 'while_statement':
       case 'for_statement':
@@ -50,7 +44,6 @@ export function calculateComplexityForFunction(node: SyntaxNode): number {
       case 'do_statement':
         complexity++
         break
-      case 'case':
       case 'switch_case':
         complexity++
         break

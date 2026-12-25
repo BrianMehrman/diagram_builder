@@ -71,7 +71,6 @@ function calculateComplexities(tree: Tree): number[] {
     // Check if this is a function node
     if (
       node.type === 'function_declaration' ||
-      node.type === 'function' ||
       node.type === 'arrow_function' ||
       node.type === 'function_expression' ||
       node.type === 'method_definition'

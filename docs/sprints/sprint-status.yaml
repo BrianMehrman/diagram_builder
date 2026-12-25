@@ -4,7 +4,7 @@
 
 project_name: diagram_builder
 sprint_start: "2025-12-29"
-current_phase: "Epic 12.5: Stabilization — in progress (13 stories). Next: 12.5-2. Epic 13: One World, Two Skins is planned and follows. Spec: docs/specs/2026-07-07-one-world-two-skins-design.md"
+current_phase: "Epic 12.5: Stabilization — in progress (15 stories). Next: 12.5-14. Epic 13: One World, Two Skins is planned and follows. Spec: docs/specs/2026-07-07-one-world-two-skins-design.md"
 
 # Epic and Story Status Tracking
 development_status:
@@ -233,7 +233,7 @@ development_status:
   # Epic 12.5: Stabilization — found in the 2026-12-25 project review
   epic-12.5: in-progress
   12.5-1-import-data-integrity: review  # Metrics stored, imports isolated, duplicates removed, simple-git 4.3.0 - COMPLETE (2026-12-25), local branch, not pushed
-  12.5-2-complexity-double-counting: ready-for-dev  # else-if and switch cases count twice; scores now visible in the UI
+  12.5-2-complexity-double-counting: review  # else-if, switch cases and the function keyword no longer double-count - COMPLETE (2026-12-25)
   12.5-3-e2e-suite-repair: ready-for-dev  # 19 of 88 Chromium tests fail; suite is not in CI
   12.5-4-docker-mode-repair: ready-for-dev  # nginx targets port 4000, API is on 8741; Docker Build fails on main
   12.5-5-dependency-vulnerabilities: ready-for-dev  # 57 production advisories: 3 critical, 14 high
@@ -245,6 +245,8 @@ development_status:
   12.5-11-collaboration-wiring: backlog  # Join form only changes local state; Story 5-12 is marked done
   12.5-12-docs-and-tracking-cleanup: ready-for-dev  # CLAUDE.md points to a removed folder; a second Epic 13 is uncommitted
   12.5-13-react-key-warnings: backlog  # key is spread into JSX in the city components
+  12.5-14-large-file-parsing: ready-for-dev  # Files of 32,768+ characters lose all their classes, functions and calls
+  12.5-15-intermittent-api-tests: ready-for-dev  # About 2 in 10 full API runs fail with a stray 404
 
   # Epic 13: One World, Two Skins — single canonical layout, pluggable visual skins
   epic-13: planned
@@ -633,9 +635,11 @@ epics:
       - 12.5-11-collaboration-wiring
       - 12.5-12-docs-and-tracking-cleanup
       - 12.5-13-react-key-warnings
+      - 12.5-14-large-file-parsing
+      - 12.5-15-intermittent-api-tests
     dependencies: []
     notes:
-      - "Suggested order: 12.5-2, 12.5-3, 12.5-4, 12.5-5, 12.5-12, then the backlog stories"
+      - "Suggested order: 12.5-14, 12.5-15, 12.5-3, 12.5-4, 12.5-5, 12.5-12, then the backlog stories"
       - "12.5-7 affects Story 13-11; 12.5-6 is needed for call-graph navigation"
 
   epic-13:
