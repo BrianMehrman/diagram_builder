@@ -156,6 +156,7 @@ async function storeIVMInNeo4j(
       `
         MATCH (r:Repository {id: $repoId})
         CREATE (n:${nodeType} {
+          repositoryId: $repoId,
           id: $id,
           name: $name,
           filePath: $filePath,
@@ -179,11 +180,12 @@ async function storeIVMInNeo4j(
 
     await runQuery(
       `
-        MATCH (source {id: $sourceId})
-        MATCH (target {id: $targetId})
+        MATCH (source {repositoryId: $repoId, id: $sourceId})
+        MATCH (target {repositoryId: $repoId, id: $targetId})
         CREATE (source)-[:${edgeType} {metadata: $metadata}]->(target)
       `,
       {
+        repoId,
         sourceId: edge.source,
         targetId: edge.target,
         metadata: JSON.stringify(edge.metadata || {}),

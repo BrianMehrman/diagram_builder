@@ -89,6 +89,13 @@ async function tracedRunQuery<T>(
 }
 
 /**
+ * Neo4j returns null for absent properties; the IVM types expect them to be missing.
+ */
+function withoutNulls<T extends object>(row: T): T {
+  return Object.fromEntries(Object.entries(row).filter(([, value]) => value !== null)) as T
+}
+
+/**
  * Repository metadata from Neo4j
  */
 interface Neo4jRepository {
@@ -141,6 +148,7 @@ export async function getFullGraph(repoId: string): Promise<IVMGraph | null> {
     // Query all nodes for this repository
     const nodesQuery = `
     MATCH (r:Repository {id: $repoId})-[:CONTAINS*]->(n)
+    WITH DISTINCT n
     RETURN n.id as id, n.type as type, n.label as label, n.path as path,
            n.x as x, n.y as y, n.z as z, n.lod as lod, n.parentId as parentId,
            n.language as language, n.loc as loc, n.complexity as complexity,
@@ -160,9 +168,10 @@ export async function getFullGraph(repoId: string): Promise<IVMGraph | null> {
     // Query all edges for this repository
     const edgesQuery = `
     MATCH (r:Repository {id: $repoId})-[:CONTAINS*]->(source)
+    WITH DISTINCT source
     MATCH (source)-[e]->(target)
     WHERE type(e) IN ['IMPORTS', 'EXPORTS', 'EXTENDS', 'IMPLEMENTS', 'CALLS', 'USES', 'DEPENDS_ON', 'TYPE_OF', 'RETURNS', 'PARAMETER_OF']
-    RETURN id(e) as id, source.id as source, target.id as target,
+    RETURN coalesce(e.id, elementId(e)) as id, source.id as source, target.id as target,
            toLower(type(e)) as type, e.lod as lod, e.label as label,
            e.weight as weight, e.circular as circular, e.reference as reference,
            e.properties as properties
@@ -172,7 +181,7 @@ export async function getFullGraph(repoId: string): Promise<IVMGraph | null> {
     })
 
     // Transform Neo4j results to graph format
-    const nodes = nodeResults.map((node) => {
+    const nodes = nodeResults.map(withoutNulls).map((node) => {
       const nodeType = node.type === 'abstract_class' ? 'class' : node.type
       const isAbstract = node.isAbstract || node.type === 'abstract_class' || undefined
 
@@ -214,7 +223,7 @@ export async function getFullGraph(repoId: string): Promise<IVMGraph | null> {
       }
     })
 
-    const edges: IVMEdge[] = edgeResults.map((edge) => ({
+    const edges: IVMEdge[] = edgeResults.map(withoutNulls).map((edge) => ({
       id: edge.id,
       source: edge.source,
       target: edge.target,
@@ -353,8 +362,8 @@ export async function getNodeDetails(repoId: string, nodeId: string): Promise<IV
       return null
     }
 
-    const node = results[0]
-    if (!node) return null
+    if (!results[0]) return null
+    const node = withoutNulls(results[0])
     const nodeType = node.type === 'abstract_class' ? 'class' : node.type
     const ivmNode: IVMNode = {
       id: node.id,
@@ -449,7 +458,7 @@ export async function getNodeDependencies(repoId: string, nodeId: string): Promi
       nodeId,
     })
 
-    const dependencies: IVMNode[] = results.map((node) => {
+    const dependencies: IVMNode[] = results.map(withoutNulls).map((node) => {
       const nodeType = node.type === 'abstract_class' ? 'class' : node.type
       return {
         id: node.id,
@@ -583,7 +592,10 @@ function calculateGraphStats(nodes: IVMNode[], edges: IVMEdge[]): GraphStats {
     edgesByType[edge.type] = count + 1
   })
 
-  const totalLoc = nodes.reduce((sum, node) => sum + (node.metadata.loc ?? 0), 0)
+  // Classes and functions are counted within their file
+  const totalLoc = nodes
+    .filter((node) => node.type === 'file')
+    .reduce((sum, node) => sum + (node.metadata.loc ?? 0), 0)
   const nodesWithComplexity = nodes.filter((n) => n.metadata.complexity !== undefined)
   const avgComplexity =
     nodesWithComplexity.length > 0

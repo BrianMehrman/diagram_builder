@@ -329,8 +329,8 @@ vi.mock('../../database/query-utils', () => ({
       return []
     }
 
-    // Edge storage: MATCH (source {id: $sourceId}) MATCH (target {id: $targetId}) MERGE (source)-[rel:TYPE {id: $id}]->(target)
-    if (query.includes('MATCH (source {id: $sourceId})')) {
+    // Edge storage: MATCH (source:Label {repositoryId, id: $sourceId}) MATCH (target ...) MERGE (source)-[rel:TYPE {id: $id}]->(target)
+    if (query.includes('id: $sourceId})')) {
       const edgeId = params.id as string
       const sourceId = params.sourceId as string
       // Find the repo this edge belongs to via its source node

@@ -15,6 +15,8 @@ import { createModuleLogger } from '../logger'
 
 const log = createModuleLogger('neo4j')
 
+const CODE_ELEMENT_LABELS = ['File', 'Class', 'Function', 'Method', 'Interface']
+
 /**
  * Initialize database with constraints and indexes
  * Safe to run multiple times (idempotent)
@@ -43,19 +45,45 @@ export async function initializeDatabase(): Promise<void> {
  * Ensures data integrity and enables index-backed lookups
  */
 async function createConstraints(): Promise<void> {
+  await dropLegacyConstraints()
+
   const constraints = [
     'CREATE CONSTRAINT IF NOT EXISTS FOR (w:Workspace) REQUIRE w.id IS UNIQUE',
     'CREATE CONSTRAINT IF NOT EXISTS FOR (r:Repository) REQUIRE r.id IS UNIQUE',
-    'CREATE CONSTRAINT IF NOT EXISTS FOR (f:File) REQUIRE f.id IS UNIQUE',
-    'CREATE CONSTRAINT IF NOT EXISTS FOR (c:Class) REQUIRE c.id IS UNIQUE',
-    'CREATE CONSTRAINT IF NOT EXISTS FOR (fn:Function) REQUIRE fn.id IS UNIQUE',
   ]
+
+  // Code element ids come from file paths, so they are unique per repository only
+  for (const label of CODE_ELEMENT_LABELS) {
+    constraints.push(
+      `CREATE CONSTRAINT IF NOT EXISTS FOR (n:${label}) REQUIRE (n.repositoryId, n.id) IS UNIQUE`
+    )
+  }
 
   for (const constraint of constraints) {
     await runQuery(constraint)
   }
 
   log.info('constraints created')
+}
+
+/**
+ * Drop the id-only constraints created by earlier versions.
+ * They would reject a second import of the same source.
+ */
+async function dropLegacyConstraints(): Promise<void> {
+  const legacy = await runQuery<{ name: string }>(
+    `
+    SHOW CONSTRAINTS YIELD name, labelsOrTypes, properties
+    WHERE properties = ['id'] AND labelsOrTypes[0] IN $labels
+    RETURN name
+    `,
+    { labels: CODE_ELEMENT_LABELS }
+  )
+
+  for (const { name } of legacy) {
+    await runQuery(`DROP CONSTRAINT \`${name}\` IF EXISTS`)
+    log.info('legacy constraint dropped', { name })
+  }
 }
 
 /**

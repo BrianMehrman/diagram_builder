@@ -1,0 +1,170 @@
+/**
+ * Runs against a real Neo4j, because these behaviours live in Cypher.
+ * Skipped unless NEO4J_INTEGRATION=1 (start one with: docker compose --profile infra up -d neo4j).
+ */
+import { afterAll, beforeAll, beforeEach, afterEach, describe, expect, it, vi } from 'vitest'
+import { v4 as uuidv4 } from 'uuid'
+import type { IVMGraph } from '@diagram-builder/core'
+
+vi.mock('../cache/cache-utils', () => ({
+  get: vi.fn().mockResolvedValue(null),
+  set: vi.fn().mockResolvedValue(undefined),
+}))
+
+import { initializeDatabase } from '../database/init-db'
+import { closeDriver } from '../database/neo4j-config'
+import { runQuery } from '../database/query-utils'
+import { deleteRepositoryGraph, storeGraph } from './graph-storage'
+import { getFullGraph } from './graph-service'
+
+const FILE = 'file:/it/a.ts'
+const CLASS = 'class:/it/a.ts:A'
+const METHOD = 'method:/it/a.ts:A.run'
+
+function sampleGraph(): IVMGraph {
+  const position = { x: 0, y: 0, z: 0 }
+  return {
+    nodes: [
+      {
+        id: FILE,
+        type: 'file',
+        position,
+        lod: 1,
+        metadata: { label: 'a.ts', path: '/it/a.ts', loc: 12, complexity: 0 },
+      },
+      {
+        id: CLASS,
+        type: 'class',
+        position,
+        lod: 2,
+        metadata: {
+          label: 'A',
+          path: '/it/a.ts',
+          loc: 10,
+          complexity: 3,
+          location: { startLine: 1, endLine: 10 },
+          properties: { isAbstract: true, methodCount: 1 },
+        },
+      },
+      {
+        id: METHOD,
+        type: 'method',
+        position,
+        lod: 3,
+        parentId: CLASS,
+        metadata: { label: 'A.run', path: '/it/a.ts', properties: { visibility: 'public' } },
+      },
+    ],
+    edges: [
+      { id: 'e-exports', source: FILE, target: CLASS, type: 'exports', lod: 2, metadata: {} },
+      { id: 'e-contains', source: CLASS, target: METHOD, type: 'contains', lod: 3, metadata: {} },
+      { id: 'e-calls', source: METHOD, target: CLASS, type: 'calls', lod: 3, metadata: {} },
+    ],
+    metadata: {
+      name: 'it',
+      schemaVersion: '1.0.0',
+      generatedAt: new Date().toISOString(),
+      rootPath: '/it',
+      stats: {
+        totalNodes: 3,
+        totalEdges: 3,
+        nodesByType: {} as IVMGraph['metadata']['stats']['nodesByType'],
+        edgesByType: {} as IVMGraph['metadata']['stats']['edgesByType'],
+      },
+      languages: [],
+    },
+    bounds: { min: position, max: position },
+  }
+}
+
+describe.skipIf(process.env.NEO4J_INTEGRATION !== '1')('graph storage (real Neo4j)', () => {
+  let repoA: string
+  let repoB: string
+
+  async function createRepo(): Promise<string> {
+    const id = uuidv4()
+    await runQuery('CREATE (:Repository {id: $id, name: "it", rootPath: "/it"})', { id })
+    return id
+  }
+
+  beforeAll(async () => {
+    await initializeDatabase()
+  })
+  beforeEach(async () => {
+    repoA = await createRepo()
+    repoB = await createRepo()
+  })
+  afterEach(async () => {
+    await deleteRepositoryGraph(repoA)
+    await deleteRepositoryGraph(repoB)
+  })
+  afterAll(async () => {
+    await closeDriver()
+  })
+
+  it('returns each node and edge once, with its stored id', async () => {
+    await storeGraph(repoA, sampleGraph())
+    const graph = await getFullGraph(repoA)
+    expect(graph?.nodes.map((n) => n.id).sort()).toEqual([CLASS, FILE, METHOD])
+    expect(graph?.edges.map((e) => e.id).sort()).toEqual(['e-calls', 'e-exports'])
+  })
+
+  it('round-trips code metrics, keeping zeros and omitting absent values', async () => {
+    await storeGraph(repoA, sampleGraph())
+    const nodes = (await getFullGraph(repoA))?.nodes ?? []
+    const byId = new Map(nodes.map((n) => [n.id, n.metadata]))
+    expect(byId.get(FILE)).toMatchObject({ loc: 12, complexity: 0 })
+    expect(byId.get(CLASS)).toMatchObject({
+      loc: 10,
+      complexity: 3,
+      location: { startLine: 1, endLine: 10 },
+      properties: { isAbstract: true, methodCount: 1 },
+    })
+    expect(byId.get(METHOD)).not.toHaveProperty('loc')
+    expect(byId.get(METHOD)).not.toHaveProperty('location')
+  })
+
+  it('counts total lines once when classes sit inside files', async () => {
+    await storeGraph(repoA, sampleGraph())
+    expect((await getFullGraph(repoA))?.metadata.stats.totalLoc).toBe(12)
+  })
+
+  it('keeps a second import of the same source intact when the first is deleted', async () => {
+    await storeGraph(repoA, sampleGraph())
+    await storeGraph(repoB, sampleGraph())
+    await deleteRepositoryGraph(repoA)
+    expect(await getFullGraph(repoA)).toBeNull()
+    const survivor = await getFullGraph(repoB)
+    expect(survivor?.nodes).toHaveLength(3)
+    expect(survivor?.edges).toHaveLength(2)
+  })
+
+  it('spares nodes that imports made before this fix still share', async () => {
+    const id = `file:/it/legacy-${repoA}`
+    await runQuery(
+      `MATCH (a:Repository {id: $repoA}), (b:Repository {id: $repoB})
+       CREATE (n:File {id: $id, type: 'file', label: 'x', path: 'x'})
+       CREATE (a)-[:CONTAINS]->(n) CREATE (b)-[:CONTAINS]->(n)`,
+      { repoA, repoB, id }
+    )
+    await deleteRepositoryGraph(repoA)
+    expect((await getFullGraph(repoB))?.nodes.map((n) => n.id)).toEqual([id])
+  })
+
+  it('deletes a repository that has no nodes', async () => {
+    await deleteRepositoryGraph(repoA)
+    expect(await getFullGraph(repoA)).toBeNull()
+  })
+
+  it('replaces the old id-only constraints, which would reject a second import', async () => {
+    // Interface, because real imports in a dev database would block this on File
+    await runQuery(
+      'CREATE CONSTRAINT legacy_id IF NOT EXISTS FOR (n:Interface) REQUIRE n.id IS UNIQUE'
+    )
+    await initializeDatabase()
+    const rows = await runQuery<{ name: string }>(
+      "SHOW CONSTRAINTS YIELD name, labelsOrTypes, properties WHERE labelsOrTypes = ['Interface'] AND properties = ['id'] RETURN name"
+    )
+    expect(rows).toEqual([])
+  })
+})

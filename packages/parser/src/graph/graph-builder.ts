@@ -60,6 +60,7 @@ export function buildDependencyGraph(files: GraphBuildInput[]): DependencyGraph 
         path: file.filePath,
         metadata: {
           language,
+          loc: file.content.split('\n').length,
           metrics: {
             loc: file.content.split('\n').length,
             classCount: 0,
@@ -86,6 +87,8 @@ export function buildDependencyGraph(files: GraphBuildInput[]): DependencyGraph 
       path: file.filePath,
       metadata: {
         language,
+        loc: analysis.metrics.loc,
+        complexity: analysis.metrics.maxComplexity,
         metrics: analysis.metrics,
       },
     }
@@ -104,6 +107,7 @@ export function buildDependencyGraph(files: GraphBuildInput[]): DependencyGraph 
           methodCount: classInfo.methods.length,
           properties: classInfo.properties.map((p) => p.name),
           isAbstract: classInfo.isAbstract,
+          ...classInfo.metrics,
         },
       }
       graph.addNode(classNode)
@@ -135,6 +139,7 @@ export function buildDependencyGraph(files: GraphBuildInput[]): DependencyGraph 
             isConstructor: methodInfo.name === 'constructor',
             parameters: methodInfo.parameters.length,
             returnType: methodInfo.returnType,
+            ...methodInfo.metrics,
           },
         }
         graph.addNode(methodNode)
@@ -161,6 +166,7 @@ export function buildDependencyGraph(files: GraphBuildInput[]): DependencyGraph 
           parameters: functionInfo.parameters.length,
           isAsync: functionInfo.isAsync,
           isGenerator: functionInfo.isGenerator,
+          ...functionInfo.metrics,
         },
       }
       graph.addNode(functionNode)
