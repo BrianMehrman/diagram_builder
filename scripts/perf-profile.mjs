@@ -1,7 +1,9 @@
 /**
  * Measure how fast a workspace loads and draws.
  *
- *   npm run perf -- <workspaceId> [city|basic3d]
+ *   npm run perf -- <workspaceId> [city|basic3d] [--min-fps=60]
+ *
+ * With --min-fps, exits with an error when any measurement after loading is slower.
  *
  * Needs the API and UI running (./scripts/init.sh). Opens the workspace in a separate
  * browser window using the real graphics card; it only reads data.
@@ -9,9 +11,12 @@
 /* global window, console, process, WebGL2RenderingContext, PerformanceObserver, requestAnimationFrame */
 import { chromium } from '@playwright/test'
 
-const [workspaceId, layout = 'city'] = process.argv.slice(2)
+const args = process.argv.slice(2)
+const [workspaceId, layout = 'city'] = args.filter((arg) => !arg.startsWith('--'))
+const minFps = Number(args.find((arg) => arg.startsWith('--min-fps='))?.split('=')[1] ?? 0)
+const tooSlow = []
 if (!workspaceId) {
-  console.error('Usage: npm run perf -- <workspaceId> [city|basic3d]')
+  console.error('Usage: npm run perf -- <workspaceId> [city|basic3d] [--min-fps=60]')
   process.exit(1)
 }
 
@@ -103,6 +108,7 @@ try {
         `${Math.round(draws / Math.max(frames, 1))} draws/frame, ` +
         `longest freeze ${Math.round(Math.max(0, ...longTasks))} ms`
     )
+    if (name !== 'Loading' && frames / seconds < minFps) tooSlow.push(name)
     report(profile)
   }
 
@@ -115,12 +121,33 @@ try {
   await page.waitForTimeout(3000)
 
   await measure('Standing still', () => page.waitForTimeout(4000))
-  await measure('Moving the camera', async () => {
+  const drag = async () => {
     await page.mouse.move(700, 450)
     await page.mouse.down()
-    for (let i = 0; i < 20; i++) await page.mouse.move(700 + i * 12, 450 + i * 2)
+    const end = Date.now() + 2000
+    for (let i = 0; Date.now() < end; i++) await page.mouse.move(700 + (i % 60) * 4, 450 + (i % 60))
     await page.mouse.up()
+  }
+  await measure('Moving the camera', drag)
+
+  // Look at the building in the middle of the city's radius from close by
+  await page.evaluate(() => {
+    const store = window.__canvasStore()
+    const buildings = [...store.layoutPositions.values()].sort(
+      (a, b) => Math.hypot(a.x, a.z) - Math.hypot(b.x, b.z)
+    )
+    const { x, z } = buildings[Math.floor(buildings.length / 2)]
+    store.setCamera({ position: { x, y: 28, z: z + 28 }, target: { x, y: 0, z } })
   })
+  await page.waitForTimeout(3000)
+  await measure('Close up', () => page.waitForTimeout(3000))
+  await measure('Moving close up', drag)
 } finally {
   await browser.close()
 }
+
+if (tooSlow.length > 0) {
+  console.error(`\nBelow ${minFps} frames/s: ${tooSlow.join(', ')}`)
+  process.exit(1)
+}
+if (minFps > 0) console.log(`\nAll measurements reached ${minFps} frames/s`)

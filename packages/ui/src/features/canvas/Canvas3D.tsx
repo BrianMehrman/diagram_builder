@@ -149,6 +149,20 @@ function CameraController() {
   )
 }
 
+/** Report draw calls once a second; they are what limits the frame rate */
+function DrawCallReporter() {
+  const setDrawCalls = useCanvasStore((state) => state.setDrawCalls)
+  const lastReport = useRef(0)
+
+  // Runs before the frame is drawn, so the counter still holds the previous frame
+  useFrame(({ gl, clock }) => {
+    if (clock.elapsedTime - lastReport.current < 1) return
+    lastReport.current = clock.elapsedTime
+    setDrawCalls(gl.info.render.calls)
+  })
+  return null
+}
+
 /**
  * Scene content
  */
@@ -249,6 +263,7 @@ export function Canvas3D({ className = '' }: Canvas3DProps) {
         }}
       >
         <CameraController />
+        <DrawCallReporter />
         {/* Labels suspend while their font downloads; without this the whole page would */}
         <Suspense fallback={null}>
           <Scene />

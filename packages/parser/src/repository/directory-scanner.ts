@@ -111,6 +111,20 @@ async function createIgnoreMatcher(
 }
 
 /**
+ * Checks whether a directory is a linked Git worktree: a second checkout of a repository,
+ * which would import every file twice. Submodules also have a .git file but are kept.
+ */
+async function isGitWorktree(dirPath: string): Promise<boolean> {
+  try {
+    const gitFile = await fs.readFile(path.join(dirPath, '.git'), 'utf-8')
+    return /^gitdir: .*[\\/]worktrees[\\/]/.test(gitFile)
+  } catch {
+    // No .git file here, or it is the .git directory of a normal repository
+    return false
+  }
+}
+
+/**
  * Recursively scans a directory
  *
  * @param rootPath - Root directory being scanned
@@ -149,6 +163,8 @@ async function scanRecursive(
       }
 
       if (entry.isDirectory()) {
+        if (await isGitWorktree(fullPath)) continue
+
         // Recursively scan subdirectory
         const subFiles = await scanRecursive(
           rootPath,
