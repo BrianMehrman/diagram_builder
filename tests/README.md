@@ -220,9 +220,7 @@ const node = createGraphNode({
 });
 
 // Generate complete graphs
-const graph = createGraph(10, 5, {
-  metadata: { totalNodes: 10, totalEdges: 5 },
-});
+const graph = createGraph(10, 5);
 
 // Generate viewpoints
 const viewpoint = createViewpoint({
@@ -325,7 +323,7 @@ await page.waitForLoadState('networkidle');
 
 ## CI Integration
 
-Tests are configured to run in CI with retry logic:
+The `e2e` job in `.github/workflows/ci.yml` runs the Chromium tests on every pull request, with retry logic:
 
 ```typescript
 // playwright.config.ts
@@ -342,7 +340,7 @@ workers: process.env.CI ? 1 : undefined,
 **HTML Report** for debugging:
 
 ```bash
-# Reports saved to: test-results/html
+# Reports saved to: playwright-report
 ```
 
 ---
@@ -487,11 +485,8 @@ BASE_URL=http://localhost:5173
 
 ## Test Coverage Summary
 
-**Last Test Run:** 2026-01-03
-**Total Tests:** 165 tests
-**Status:** 150 passed, 15 skipped (100% pass rate)
-**Browsers:** Chromium, Firefox, WebKit
-**Stability:** 5 consecutive runs at 100% pass rate
+**Last Test Run:** 2026-12-25
+**Status:** 88 of 88 passed on Chromium, none skipped (Firefox and WebKit not run)
 
 ### E2E Test Suites
 
@@ -511,7 +506,7 @@ BASE_URL=http://localhost:5173
   - Renders without errors
   - Export button visible
 
-- **Codebase Import** (P1): 7 tests (1 skipped)
+- **Codebase Import** (P1): 12 tests
   - Git repository import
   - Git URL validation
   - Loading states
@@ -534,15 +529,15 @@ BASE_URL=http://localhost:5173
   - Breadcrumbs on selection
   - HUD metrics
 
-- **Viewpoint Management** (P1): 4 tests (2 skipped)
-  - Viewpoint panel display
-  - ~~Create viewpoint~~ (auth required)
+- **Viewpoint Management** (P1): 4 tests
+  - Empty list
+  - Create form opens with one click
   - List saved viewpoints
-  - ~~Share viewpoint~~ (auth required)
+  - Copy a share link
 
-- **Workspace Management** (P1): 10 tests (2 skipped)
-  - ~~Workspace switcher~~ (pending implementation)
-  - ~~Workspace persistence~~ (pending implementation)
+- **Workspace Management** (P1): 12 tests
+  - Current workspace in the switcher
+  - Workspace kept after a reload
   - Import codebase button
   - Import modal operations
   - Local/Git type switching

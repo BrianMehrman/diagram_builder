@@ -1,5 +1,5 @@
-import { describe, it, expect, vi, beforeEach } from 'vitest'
-import { render } from '@testing-library/react'
+import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
+import { render, screen } from '@testing-library/react'
 import React from 'react'
 
 vi.mock('./lib/telemetry', () => ({
@@ -55,7 +55,14 @@ vi.mock('./store', () => ({
   ),
 }))
 
-vi.mock('./views', () => ({ ViewModeRenderer: () => null }))
+// Stands in for a 3D label, which suspends while its font downloads
+const scene = vi.hoisted(() => ({ loading: null as Promise<void> | null }))
+vi.mock('./views', () => ({
+  ViewModeRenderer: () => {
+    if (scene.loading) React.use(scene.loading)
+    return null
+  },
+}))
 vi.mock('./transitions', () => ({ TransitionOrchestrator: () => null }))
 vi.mock('./components/DependencyLegend', () => ({ DependencyLegend: () => null }))
 vi.mock('./components/FocusToggleButton', () => ({ FocusToggleButton: () => null }))
@@ -84,5 +91,25 @@ describe('Canvas3D telemetry', () => {
       }),
       expect.any(Function)
     )
+  })
+})
+
+describe('Canvas3D loading', () => {
+  afterEach(() => {
+    scene.loading = null
+  })
+
+  it('keeps the page on screen while a label font downloads', async () => {
+    scene.loading = new Promise(() => {})
+    const { Canvas3D } = await import('./Canvas3D')
+
+    render(
+      <React.Suspense fallback={<p>Loading page</p>}>
+        <Canvas3D />
+      </React.Suspense>
+    )
+
+    expect(screen.queryByText('Loading page')).toBeNull()
+    expect(screen.getByTestId('canvas')).toBeDefined()
   })
 })

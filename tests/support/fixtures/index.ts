@@ -5,8 +5,10 @@
  * Pattern: Pure function → fixture → mergeTests composition
  */
 import { test as base, Page, APIRequestContext } from '@playwright/test'
-import { createGraph, createRepository, createViewpoint } from '../factories'
-import type { Graph, Repository, Viewpoint } from '../factories'
+import { createGraph, createRepository } from '../factories'
+import type { GraphOverrides, Repository } from '../factories'
+import type { IVMGraph } from '../../../packages/core/src/ivm/types'
+import { buildParseResult } from '../../../packages/parser/src/ivm/build-parse-result'
 
 const API_BASE_URL = 'http://localhost:8741/api'
 
@@ -35,7 +37,7 @@ type TestFixtures = {
    * Mock graph data fixture
    * Intercepts /api/graph requests and returns mock data
    */
-  mockGraph: (graph?: Partial<Graph>) => Promise<Graph>
+  mockGraph: (graph?: GraphOverrides) => Promise<IVMGraph>
 
   /**
    * Mock repository data fixture
@@ -97,17 +99,15 @@ export const test = base.extend<TestFixtures>({
    * Mock graph data - intercepts graph API calls
    */
   mockGraph: async ({ page }, use) => {
-    const setupMock = async (overrides: Partial<Graph> = {}) => {
+    const setupMock = async (overrides: GraphOverrides = {}) => {
       const graph = createGraph(10, 5, overrides)
 
       // Network-first: Intercept BEFORE navigation
-      await page.route('**/api/graph/**', (route) => {
+      await page.route('**/api/graph/**', (route) =>
         route.fulfill({
-          status: 200,
-          contentType: 'application/json',
-          body: JSON.stringify(graph),
+          json: route.request().url().endsWith('/parse-result') ? buildParseResult(graph) : graph,
         })
-      })
+      )
 
       return graph
     }

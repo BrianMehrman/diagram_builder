@@ -4,7 +4,7 @@
  * Main 3D visualization canvas using Three.js and React Three Fiber
  */
 
-import React, { useRef } from 'react'
+import React, { Suspense, useRef } from 'react'
 import { Canvas, useFrame } from '@react-three/fiber'
 import { withSpan } from '../../lib/telemetry'
 import { OrbitControls, FlyControls, Grid, PerspectiveCamera } from '@react-three/drei'
@@ -249,7 +249,10 @@ export function Canvas3D({ className = '' }: Canvas3DProps) {
         }}
       >
         <CameraController />
-        <Scene />
+        {/* Labels suspend while their font downloads; without this the whole page would */}
+        <Suspense fallback={null}>
+          <Scene />
+        </Suspense>
       </Canvas>
       <FocusToggleButton />
       {parseResult && <RadialOverlay graph={parseResult.graph} />}

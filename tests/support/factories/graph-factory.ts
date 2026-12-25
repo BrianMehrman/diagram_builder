@@ -6,31 +6,19 @@
  */
 
 import { faker } from '@faker-js/faker'
+import { buildGraph } from '../../../packages/core/src/ivm/builder'
+import type { EdgeInput, IVMGraph, NodeInput } from '../../../packages/core/src/ivm/types'
 
-export type GraphNode = {
-  id: string
-  label: string
-  type: 'file' | 'class' | 'function'
-  language: string
-  lineCount?: number
-  position?: { x: number; y: number; z: number }
+/** Shorthand for a node; everything else gets a realistic default */
+export type GraphNodeOverrides = Partial<Pick<NodeInput, 'id' | 'type' | 'parentId'>> & {
+  label?: string
+  path?: string
 }
 
-export type GraphEdge = {
-  id: string
-  source: string
-  target: string
-  type: 'contains' | 'depends_on' | 'calls'
-}
-
-export type Graph = {
-  nodes: GraphNode[]
-  edges: GraphEdge[]
-  metadata: {
-    totalNodes: number
-    totalEdges: number
-    repositoryId: string
-  }
+export type GraphOverrides = {
+  nodes?: NodeInput[]
+  edges?: EdgeInput[]
+  metadata?: Record<string, unknown>
 }
 
 export type Repository = {
@@ -47,77 +35,59 @@ export type Repository = {
 /**
  * Create a graph node with overrides
  */
-export const createGraphNode = (overrides: Partial<GraphNode> = {}): GraphNode => ({
-  id: faker.string.uuid(),
-  label: faker.system.fileName(),
-  type: faker.helpers.arrayElement(['file', 'class', 'function'] as const),
-  language: faker.helpers.arrayElement(['typescript', 'javascript', 'python', 'java']),
-  lineCount: faker.number.int({ min: 10, max: 500 }),
-  position: {
-    x: faker.number.float({ min: -100, max: 100 }),
-    y: faker.number.float({ min: -100, max: 100 }),
-    z: faker.number.float({ min: -100, max: 100 }),
-  },
-  ...overrides,
-})
-
-/**
- * Create multiple graph nodes
- */
-export const createGraphNodes = (count: number, overrides: Partial<GraphNode> = {}): GraphNode[] =>
-  Array.from({ length: count }, () => createGraphNode(overrides))
-
-/**
- * Create a graph edge with overrides
- */
-export const createGraphEdge = (
-  sourceNode?: GraphNode,
-  targetNode?: GraphNode,
-  overrides: Partial<GraphEdge> = {}
-): GraphEdge => {
-  const source = sourceNode?.id || faker.string.uuid()
-  const target = targetNode?.id || faker.string.uuid()
-
+export const createGraphNode = (overrides: GraphNodeOverrides = {}): NodeInput => {
+  const { id = faker.string.uuid(), type = 'file', parentId } = overrides
+  const label = overrides.label ?? `${faker.word.noun()}-${faker.string.alphanumeric(6)}.ts`
   return {
-    id: faker.string.uuid(),
-    source,
-    target,
-    type: faker.helpers.arrayElement(['contains', 'depends_on', 'calls'] as const),
-    ...overrides,
+    id,
+    type,
+    ...(parentId && { parentId }),
+    metadata: {
+      label,
+      path: overrides.path ?? `src/${faker.word.noun()}/${label}`,
+      language: 'typescript',
+      loc: faker.number.int({ min: 10, max: 500 }),
+      complexity: faker.number.int({ min: 1, max: 20 }),
+      properties: {},
+    },
   }
 }
 
 /**
- * Create a complete graph with nodes and edges
+ * Create a graph in the format the API returns, using the app's own builder so the
+ * two cannot drift apart. Every third node is a function inside the file before it.
  */
 export const createGraph = (
   nodeCount: number = 10,
   edgeCount: number = 5,
-  overrides: Partial<Graph> = {}
-): Graph => {
-  const nodes = createGraphNodes(nodeCount)
-  const edges: GraphEdge[] = []
-
-  // Create edges between random nodes
-  for (let i = 0; i < edgeCount; i++) {
-    const sourceNode = faker.helpers.arrayElement(nodes)
-    const targetNode = faker.helpers.arrayElement(nodes)
-
-    if (sourceNode.id !== targetNode.id) {
-      edges.push(createGraphEdge(sourceNode, targetNode))
-    }
+  overrides: GraphOverrides = {}
+): IVMGraph => {
+  const nodes: NodeInput[] = []
+  for (let i = 0; i < nodeCount; i++) {
+    const file = i % 3 === 2 ? nodes[i - 1] : undefined
+    nodes.push(
+      file
+        ? createGraphNode({
+            type: 'function',
+            label: faker.word.verb(),
+            parentId: file.id,
+            path: file.metadata.path,
+          })
+        : createGraphNode()
+    )
   }
 
-  return {
-    nodes,
-    edges,
-    metadata: {
-      totalNodes: nodes.length,
-      totalEdges: edges.length,
-      repositoryId: faker.string.uuid(),
-    },
-    ...overrides,
-  }
+  const files = nodes.filter((node) => node.type === 'file')
+  const edges: EdgeInput[] = files
+    .slice(1, edgeCount + 1)
+    .map((file, i) => ({ source: files[i]!.id, target: file.id, type: 'imports' }))
+
+  const graph = buildGraph({
+    nodes: overrides.nodes ?? nodes,
+    edges: overrides.edges ?? (overrides.nodes ? [] : edges),
+    metadata: { name: 'mock-repo', rootPath: '/repos/mock-repo', languages: ['typescript'] },
+  })
+  return { ...graph, metadata: { ...graph.metadata, ...overrides.metadata } }
 }
 
 /**

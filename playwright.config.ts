@@ -63,11 +63,25 @@ export default defineConfig({
     },
   ],
 
-  // Dev server: Auto-start using init script
-  webServer: {
-    command: './scripts/init.sh',
-    url: 'http://localhost:8742',
-    reuseExistingServer: !process.env.CI,
-    timeout: 120 * 1000,
-  },
+  // Locally the init script starts Docker and both servers. In CI the job provides
+  // Neo4j and Redis, so only the servers are started here.
+  webServer: process.env.CI
+    ? [
+        {
+          command: 'npm run dev -w @diagram-builder/api',
+          url: 'http://localhost:8741/health',
+          timeout: 120 * 1000,
+        },
+        {
+          command: 'npm run dev -w @diagram-builder/ui',
+          url: 'http://localhost:8742',
+          timeout: 120 * 1000,
+        },
+      ]
+    : {
+        command: './scripts/init.sh',
+        url: 'http://localhost:8742',
+        reuseExistingServer: true,
+        timeout: 120 * 1000,
+      },
 })
