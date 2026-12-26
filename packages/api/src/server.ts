@@ -19,6 +19,7 @@ import { connectRedis, disconnectRedis } from './cache/redis-client'
 import { createWebSocketServer, shutdownWebSocketServer } from './websocket/server'
 import { createModuleLogger } from './logger'
 import { killActiveParsers } from './services/parse-runner'
+import { startImportRecovery, stopImportRecovery } from './services/import-recovery'
 
 const log = createModuleLogger('startup')
 
@@ -49,6 +50,8 @@ const server = httpServer.listen({ port: config.PORT, host: config.HOST }, () =>
       await initializeDatabase()
       await seedDatabase()
       await connectRedis()
+      // Imports a previous process left half-done fail with a message; their clone folders go
+      await startImportRecovery()
     } catch (error) {
       log.error('failed to connect to services on startup', {
         error: error instanceof Error ? error.message : String(error),
@@ -62,9 +65,27 @@ const server = httpServer.listen({ port: config.PORT, host: config.HOST }, () =>
 function shutdown(signal: string) {
   log.info('shutdown signal received', { signal })
 
-  // Stop parses still running in child processes
-  killActiveParsers()
+  // Force exit after 10 seconds if graceful shutdown fails
+  setTimeout(() => {
+    log.error('forced shutdown after timeout')
+    process.exit(1)
+  }, 10000)
 
+  // Stop imports (their parses and clone folders), mark them failed so Retry works, then close
+  void stopImportRecovery()
+    .catch((error: unknown) => {
+      log.error('error stopping imports', {
+        error: error instanceof Error ? error.message : String(error),
+      })
+    })
+    .finally(() => {
+      // Anything still running in a child process
+      killActiveParsers()
+      closeServers()
+    })
+}
+
+function closeServers() {
   // Flush WebSocket batches and cleanup
   shutdownWebSocketServer()
 
@@ -92,12 +113,6 @@ function shutdown(signal: string) {
       })()
     })
   })
-
-  // Force exit after 10 seconds if graceful shutdown fails
-  setTimeout(() => {
-    log.error('forced shutdown after timeout')
-    process.exit(1)
-  }, 10000)
 }
 
 process.on('SIGTERM', () => shutdown('SIGTERM'))

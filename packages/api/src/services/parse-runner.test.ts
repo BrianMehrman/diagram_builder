@@ -9,6 +9,8 @@ import {
   resolveWorker,
   runParseInChild,
 } from './parse-runner'
+import { ImportCancelledError } from './import-scheduler'
+import { scratchRoot } from './import-scratch'
 
 const FIXTURE = path.resolve(__dirname, '../../../../tests/fixtures/repositories/small-ts-repo')
 
@@ -21,8 +23,12 @@ const processExists = (pid: number): boolean => {
   }
 }
 
+// Clones live in this process's own folder; it exists once an import has begun
 const leftoverClones = async (): Promise<string[]> =>
-  (await fs.readdir(os.tmpdir())).filter((name) => name.startsWith('diagram-builder-import-'))
+  fs.readdir(scratchRoot()).then(
+    (names) => names.filter((name) => name !== '.owner'),
+    () => []
+  )
 
 describe('resolveWorker', () => {
   it('uses the compiled worker when it exists', async () => {
@@ -192,6 +198,43 @@ setInterval(() => {}, 1000)
         await fs.rm(dir, { recursive: true, force: true })
       }
     }, 20000)
+
+    it('ends the worker and its grandchild when the import is cancelled, and removes the clone', async () => {
+      const dir = await fs.mkdtemp(path.join(os.tmpdir(), 'standin-'))
+      try {
+        const { script, pidFile } = await writeStandIn(dir)
+        const controller = new AbortController()
+        const run = runParseInChild({ url: 'https://127.0.0.1:1/o/r.git' }, 'x', {
+          timeoutMs: 60000,
+          worker: { script, execArgv: [] },
+          signal: controller.signal,
+        })
+        const grandchild = await readPid(pidFile)
+        expect(processExists(grandchild)).toBe(true)
+
+        controller.abort(new ImportCancelledError('deleted'))
+
+        await expect(run).rejects.toBeInstanceOf(ImportCancelledError)
+        await expectGone(grandchild)
+        expect(activeParserPids()).toEqual([])
+        expect(await leftoverClones()).toEqual([])
+      } finally {
+        await fs.rm(dir, { recursive: true, force: true })
+      }
+    }, 20000)
+
+    it('never starts the worker when the import was cancelled before it began', async () => {
+      const controller = new AbortController()
+      controller.abort(new ImportCancelledError('deleted'))
+
+      await expect(
+        runParseInChild({ path: '/nonexistent' }, 'x', {
+          timeoutMs: 60000,
+          signal: controller.signal,
+        })
+      ).rejects.toBeInstanceOf(ImportCancelledError)
+      expect(activeParserPids()).toEqual([])
+    })
 
     it('ends a grandchild when the worker crashes', async () => {
       const dir = await fs.mkdtemp(path.join(os.tmpdir(), 'standin-'))

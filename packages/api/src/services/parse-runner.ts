@@ -10,13 +10,13 @@
 import { fork, type ChildProcess } from 'node:child_process'
 import { existsSync } from 'node:fs'
 import fs from 'node:fs/promises'
-import os from 'node:os'
 import path from 'node:path'
 import { randomUUID } from 'node:crypto'
 import type { IVMGraph } from '@diagram-builder/core'
 import type { RepositoryConfig } from '@diagram-builder/parser'
 import { redactSecrets } from '@diagram-builder/parser'
 import { logger } from '../logger'
+import { prepareScratch } from './import-scratch'
 
 export interface ParseWorkerRequest {
   repoConfig: RepositoryConfig
@@ -30,6 +30,8 @@ export type ParseWorkerReply =
 export interface ParseRunOptions {
   /** Stop the parse after this many milliseconds */
   timeoutMs: number
+  /** Stops the parse when aborted; the promise then rejects with the signal's reason */
+  signal?: AbortSignal
   /** Replaces the parse worker. For tests only. */
   worker?: { script: string; execArgv: string[] }
 }
@@ -106,9 +108,8 @@ export async function runParseInChild(
   options: ParseRunOptions
 ): Promise<IVMGraph> {
   const secrets = [repoConfig.auth?.token]
-  const cloneDir = repoConfig.url
-    ? path.join(os.tmpdir(), `diagram-builder-import-${randomUUID()}`)
-    : undefined
+  // Clones go in this process's own folder, which other processes leave alone while we run
+  const cloneDir = repoConfig.url ? path.join(await prepareScratch(), randomUUID()) : undefined
   const config: RepositoryConfig = { ...repoConfig, ...(cloneDir && { cloneDir }) }
 
   try {
@@ -131,7 +132,11 @@ function runChild(
   secrets: Array<string | undefined>
 ): Promise<IVMGraph> {
   return new Promise<IVMGraph>((resolve, reject) => {
-    const { timeoutMs } = options
+    const { timeoutMs, signal } = options
+    if (signal?.aborted) {
+      reject(signal.reason)
+      return
+    }
     const worker = options.worker ?? resolveWorker()
     const child = fork(worker.script, [], {
       execArgv: worker.execArgv,
@@ -166,6 +171,8 @@ function runChild(
     const timer = setTimeout(() => {
       finish(() => reject(new ParseTimeoutError(timeoutMs)))
     }, timeoutMs)
+
+    signal?.addEventListener('abort', () => finish(() => reject(signal.reason)), { once: true })
 
     child.once('message', (message: ParseWorkerReply) => {
       if (message.type === 'result') {

@@ -39,6 +39,13 @@ const ApiConfigSchema = z.object({
   MAX_FILE_COUNT: z.coerce.number().default(10000),
   MAX_FILE_SIZE_MB: z.coerce.number().default(10),
   PARSE_TIMEOUT_MS: z.coerce.number().default(300000), // 5 minutes
+  /** Imports that run at once; the rest wait, shown as pending */
+  IMPORT_CONCURRENCY: z.coerce.number().int().min(1).default(2),
+  /**
+   * An API process renews this lease on its running imports every third of it. An import
+   * whose lease ran out belongs to a process that is gone and is marked failed.
+   */
+  IMPORT_LEASE_SECONDS: z.coerce.number().int().min(6).default(30),
 
   // Security
   ENABLE_SECRET_SCANNING: z
