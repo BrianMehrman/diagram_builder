@@ -122,10 +122,12 @@ describe.skipIf(process.env.NEO4J_INTEGRATION !== '1')('membership bypass (real 
     const { wsB, repoA } = await setup()
 
     // Claim it on create and on update
-    await request(server)
+    const claimed = await request(server)
       .post('/api/workspaces')
       .set(...bearer(tokenB))
       .send({ name: 'mine', repositories: [repoA] })
+      .expect(201)
+    ids.push((claimed.body as { id: string }).id)
     await request(server)
       .put(`/api/workspaces/${wsB}`)
       .set(...bearer(tokenB))
