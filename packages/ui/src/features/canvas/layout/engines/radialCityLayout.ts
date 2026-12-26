@@ -12,7 +12,6 @@ import {
   calculateRingRadius,
   assignDistrictArcs,
   positionNodesInArc,
-  calculateEntryPointPosition,
   distributeDistrictsAcrossRings,
 } from './radialLayoutUtils'
 import {
@@ -22,6 +21,7 @@ import {
   createCompoundBlock,
   positionBlocksInArc,
 } from './blockLayoutUtils'
+import { layoutEntryPlots } from './entryPlots'
 import { refineDistrictProximity, hashSeed } from './proximityRefinement'
 
 /**
@@ -73,6 +73,13 @@ const ZONE_ORDER = [
   'filesystem',
   'general',
 ] as const
+
+/** The largest plot is 20 wide, so no plot reaches farther than this from its center */
+const MAX_PLOT_HALF_DIAGONAL = 10 * Math.SQRT2
+/** Free ground between the top-folder plots and the first ring */
+const ENTRY_RING_GAP = 2
+/** Id of the district holding the files of the top-most folder */
+export const ENTRY_DISTRICT_ID = '.'
 
 /**
  * Configuration for the radial city layout engine.
@@ -162,13 +169,22 @@ export class RadialCityLayoutEngine implements LayoutEngine {
     const entryFileNodes = fileNodes.filter((n) => (effectiveDepths.get(n.id) ?? 0) === 0)
     const deeperFileNodes = fileNodes.filter((n) => (effectiveDepths.get(n.id) ?? 0) > 0)
 
-    // Position entry-point files at center
-    const entryPositions = calculateEntryPointPosition(
-      entryFileNodes.map((n) => ({ id: n.id })),
-      { centerRadius: effectiveCenterRadius }
-    )
-    for (const ep of entryPositions) {
-      positions.set(ep.id, ep.position)
+    // === Build file-block hierarchy for all internal non-file nodes ===
+    const allInternalForHierarchy = [...fileNodes, ...nonFileNodes]
+    const { fileBlocks, orphans } = buildFileBlockHierarchy(allInternalForHierarchy)
+
+    // Files in the top-most folder get plots around the center. The first ring must start
+    // beyond them, so the rings are pushed outward when the center needs more room.
+    const entryLayout = layoutEntryPlots(entryFileNodes, fileBlocks)
+    for (const block of entryLayout.blocks) {
+      positions.set(block.fileId, block.position)
+      for (const child of block.children) {
+        positions.set(child.nodeId, {
+          x: block.position.x + child.localPosition.x,
+          y: block.position.y + child.localPosition.y,
+          z: block.position.z + child.localPosition.z,
+        })
+      }
     }
 
     // Group deeper file nodes by directory (districts)
@@ -191,6 +207,19 @@ export class RadialCityLayoutEngine implements LayoutEngine {
       ringSpacing: effectiveRingSpacing,
     })
 
+    // Push the rings outward when the top-folder plots need more room than the center has
+    const firstRingDepth = Math.min(...ringAssignments.map((a) => a.ringDepth))
+    const ringCenterRadius =
+      entryLayout.blocks.length > 0 && ringAssignments.length > 0
+        ? Math.max(
+            effectiveCenterRadius,
+            entryLayout.extent +
+              MAX_PLOT_HALF_DIAGONAL +
+              ENTRY_RING_GAP -
+              firstRingDepth * effectiveRingSpacing
+          )
+        : effectiveCenterRadius
+
     // Group ring assignments by depth
     const assignmentsByDepth = new Map<number, typeof ringAssignments>()
     for (const assignment of ringAssignments) {
@@ -210,7 +239,7 @@ export class RadialCityLayoutEngine implements LayoutEngine {
 
       const baseRadius =
         calculateRingRadius(depth, {
-          centerRadius: effectiveCenterRadius,
+          centerRadius: ringCenterRadius,
           ringSpacing: effectiveRingSpacing,
         }) + radiusOffset
 
@@ -224,10 +253,6 @@ export class RadialCityLayoutEngine implements LayoutEngine {
 
       actualRadii.set(depth, actualRadius)
     }
-
-    // === Build file-block hierarchy for all internal non-file nodes ===
-    const allInternalForHierarchy = [...fileNodes, ...nonFileNodes]
-    const { fileBlocks, orphans } = buildFileBlockHierarchy(allInternalForHierarchy)
 
     // Orphans that no file block holds, grouped once here rather than once per district
     const placedIds = new Set([...fileBlocks.values()].flat().map((n) => n.id))
@@ -401,23 +426,23 @@ export class RadialCityLayoutEngine implements LayoutEngine {
       }
     }
 
-    // Handle entry-point files as blocks (Phase B for center-placed files)
-    for (const entryFile of entryFileNodes) {
-      const children = fileBlocks.get(entryFile.id) ?? []
-      if (children.length > 0) {
-        const childTypes = children.map((c) => c.type)
-        const footprint = calculateBlockFootprint(children.length, childTypes)
-        const placedChildren = placeChildrenInGrid(children, footprint)
-        const filePos = positions.get(entryFile.id) ?? { x: 0, y: 0, z: 0 }
-
-        for (const child of placedChildren) {
-          positions.set(child.nodeId, {
-            x: filePos.x + child.localPosition.x,
-            y: filePos.y + child.localPosition.y,
-            z: filePos.z + child.localPosition.z,
-          })
-        }
+    // The top-folder plots join the districts so they are drawn like any other plot
+    if (entryLayout.blocks.length > 0) {
+      const arc: DistrictArcMetadata = {
+        id: ENTRY_DISTRICT_ID,
+        arcStart: 0,
+        arcEnd: 2 * Math.PI,
+        innerRadius: 0,
+        outerRadius: entryLayout.extent,
+        ringDepth: 0,
+        nodeCount: entryLayout.blocks.length,
       }
+      districtLayouts.push({
+        id: ENTRY_DISTRICT_ID,
+        arc,
+        blocks: entryLayout.blocks,
+        isCompound: false,
+      })
     }
 
     // Handle global orphans (not assigned to any district)
@@ -439,7 +464,7 @@ export class RadialCityLayoutEngine implements LayoutEngine {
       const externalRingDepth = maxDepth + 1
       const baseExternalRadius =
         calculateRingRadius(externalRingDepth, {
-          centerRadius: effectiveCenterRadius,
+          centerRadius: ringCenterRadius,
           ringSpacing: effectiveRingSpacing,
         }) + radiusOffset
       const minExternalRadius = (externalNodes.length * effectiveBuildingSpacing) / (2 * Math.PI)
