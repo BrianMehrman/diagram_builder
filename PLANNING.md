@@ -15,7 +15,7 @@
 | Critical rules & conventions | `docs/project-context.md` |
 | Current sprint state | `docs/sprints/sprint-status.yaml` |
 | Story details | `docs/epics/epic-N/stories/N-M-name.md` |
-| Granular task tracking | `TASKS.md` |
+| Task lists | the Tasks/Subtasks section of each story file |
 | Design & UX specs | `docs/specs/` |
 | Implementation plans | `docs/plans/` |
 | Research & brainstorming | `docs/research/` |
@@ -52,14 +52,14 @@
 3. Check `docs/specs/` for any relevant design spec
 4. Mark story `in-progress` in `sprint-status.yaml`
 5. Implement following `docs/project-context.md` rules
-6. Mark tasks `[x]` in `TASKS.md` as you go
+6. Mark tasks `[x]` in the story file as you go
 7. Mark story `review` in `sprint-status.yaml` when complete
 
 ### Adding New Requirements
 1. Create a change proposal: `docs/sprints/sprint-change-proposal-YYYY-MM-DD.md`
 2. When approved, add stories to `sprint-status.yaml`
 3. Create story files at `docs/epics/epic-N/stories/`
-4. Add tasks to `TASKS.md`
+4. Put the tasks in each story file
 5. Create a spec in `docs/specs/` if design work is needed
 
 ---

@@ -10,19 +10,19 @@
 
 1. **[README.md](./README.md)** - Project overview, quick start, and navigation hub
 2. **[PLANNING.md](./PLANNING.md)** - Documentation organization and where to find everything
-3. **[Sprint Status](/_bmad-output/implementation-artifacts/sprint-status.yaml)** - Current progress and active stories
+3. **[Sprint Status](./docs/sprints/sprint-status.yaml)** - Current progress and active stories
 
 ### Before Writing Code
 
-- **[Project Context](/_bmad-output/project-context.md)** - CRITICAL rules and conventions (MUST READ)
-- **[Architecture](/_bmad-output/planning-artifacts/architecture.md)** - System design and technical decisions
+- **[Project Context](./docs/project-context.md)** - CRITICAL rules and conventions (MUST READ)
+- **[Architecture](./docs/architecture.md)** - System design and technical decisions
 - **[PORT-CONFIGURATION.md](./PORT-CONFIGURATION.md)** - Standard ports: API=8741, UI=8742, Grafana=8743
 
 ### When Implementing a Story
 
-- **Story File**: `_bmad-output/implementation-artifacts/{epic}-{story}-{name}.md`
-- **Tasks Checklist**: `TASKS.md` for detailed task tracking
-- **UX Specs**: `_bmad-output/planning-artifacts/ux-*.md` (if UI work)
+- **Story File**: `docs/epics/epic-{N}/stories/{epic}-{story}-{name}.md`
+- **Tasks Checklist**: the Tasks/Subtasks list in the story file
+- **UX Specs**: `docs/specs/ux-*.md` (if UI work)
 
 ---
 
@@ -58,13 +58,12 @@ const docs = {
   navigation: './README.md',
   planning: './PLANNING.md',
   ports: './PORT-CONFIGURATION.md', // Standard ports: API=8741, UI=8742, Grafana=8743
-  tasks: './TASKS.md',
   
-  // _bmad-output/
-  sprintStatus: './_bmad-output/implementation-artifacts/sprint-status.yaml',
-  projectContext: './_bmad-output/project-context.md',
-  architecture: './_bmad-output/planning-artifacts/architecture.md',
-  prd: './_bmad-output/planning-artifacts/prd.md',
+  // docs/
+  sprintStatus: './docs/sprints/sprint-status.yaml',
+  projectContext: './docs/project-context.md',
+  architecture: './docs/architecture.md',
+  prd: './docs/prd.md',
   
   // Stories by epic (new location post-consolidation 2026-03-21)
   epicStories: './docs/epics/epic-N/stories/*.md',
@@ -169,7 +168,7 @@ Update every stale query before committing. Stale queries cause silent failures.
 
 1. Check `sprint-status.yaml` for story status
 2. Mark story as `in-progress` when starting
-3. Check `TASKS.md` for detailed task breakdown
+3. Read the Tasks/Subtasks list in the story file
 
 ### When Completing Work
 
@@ -181,7 +180,7 @@ Update every stale query before committing. Stale queries cause silent failures.
 - [ ] `npm run format:check` passes (all files formatted)
 - [ ] `npm test` passes (zero new failures)
 - [ ] **`sprint-status.yaml` updated** — mark story as `review  # Description - COMPLETE (YYYY-MM-DD)`
-- [ ] Tasks marked `[x]` in `TASKS.md`
+- [ ] Tasks marked `[x]` in the story file
 - [ ] Story file updated with completion notes and file list
 
 **NEVER claim a story is done without completing every item above.**
@@ -426,19 +425,19 @@ npm run build            # All packages
 Read in this order:
 1. [README.md](./README.md) - 5 min
 2. [PLANNING.md](./PLANNING.md) - 10 min  
-3. [project-context.md](/_bmad-output/project-context.md) - 15 min
-4. [architecture.md](/_bmad-output/planning-artifacts/architecture.md) - 30 min
+3. [project-context.md](./docs/project-context.md) - 15 min
+4. [architecture.md](./docs/architecture.md) - 30 min
 
 ### Need to Implement a Feature?
 
 1. Find story in `sprint-status.yaml`
-2. Read story file: `_bmad-output/implementation-artifacts/{story}.md`
-3. Check `TASKS.md` for detailed tasks
+2. Read story file: `docs/epics/epic-{N}/stories/{story}.md`
+3. Read the Tasks/Subtasks list in the story file
 4. Review relevant architecture sections
 5. Look at similar existing features for patterns
 
 ---
 
-**Last Updated:** 2026-01-02  
+**Last Updated:** 2026-12-26  
 **Project:** Diagram Builder - 3D Codebase Visualization  
-**Status:** Active Development (Epic 4 & 5 in progress)
+**Status:** Active Development (Epic 12.5 Stabilization in progress; Epics 3–12 done)

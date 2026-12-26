@@ -2,74 +2,66 @@
  * SessionControl Component Tests
  */
 
-import { describe, it, expect, beforeEach, vi } from 'vitest'
-import { render, screen, fireEvent, waitFor } from '@testing-library/react'
+import { describe, it, expect, beforeEach } from 'vitest'
+import { render, screen, fireEvent } from '@testing-library/react'
 import SessionControl from './SessionControl'
 import { useCollaborationStore } from './store'
-
-vi.mock('./useWebSocket', () => ({
-  default: vi.fn(() => ({ socket: null, isConnected: false })),
-}))
 
 describe('SessionControl', () => {
   beforeEach(() => {
     useCollaborationStore.getState().reset()
   })
 
-  it('should render join button when not in session', () => {
-    render(<SessionControl />)
+  it('offers to join when not in a session', () => {
+    render(<SessionControl workspaceId="workspace-1" />)
     expect(screen.getByText('Join Session')).toBeTruthy()
   })
 
-  it('should show form when join button is clicked', () => {
-    render(<SessionControl />)
+  it("joins the open workspace's session with one click", () => {
+    render(<SessionControl workspaceId="workspace-1" />)
     fireEvent.click(screen.getByText('Join Session'))
-
-    expect(screen.getByLabelText('Session ID')).toBeTruthy()
-    expect(screen.getByLabelText('Your Name')).toBeTruthy()
+    expect(useCollaborationStore.getState().currentSession?.id).toBe('workspace-1')
   })
 
-  it('should join session with valid inputs', () => {
-    render(<SessionControl />)
-    fireEvent.click(screen.getByText('Join Session'))
+  it('shows the session, its user count and the connection state', () => {
+    useCollaborationStore.getState().joinSession('workspace-1')
+    useCollaborationStore.getState().setIdentity('alice')
+    useCollaborationStore.getState().setConnected(true)
+    render(<SessionControl workspaceId="workspace-1" />)
 
-    fireEvent.change(screen.getByLabelText('Session ID'), {
-      target: { value: 'session-123' },
-    })
-    fireEvent.change(screen.getByLabelText('Your Name'), {
-      target: { value: 'Alice' },
-    })
-
-    fireEvent.click(screen.getByText('Join'))
-
-    const state = useCollaborationStore.getState()
-    expect(state.currentSession?.id).toBe('session-123')
-    expect(state.currentUsername).toBe('Alice')
+    expect(screen.getByText('Collaboration Session')).toBeTruthy()
+    expect(screen.getByText('1 user in session')).toBeTruthy()
+    expect(screen.getByTitle('Connected')).toBeTruthy()
   })
 
-  it('should render session info when in session', async () => {
-    useCollaborationStore.getState().joinSession('session-123', 'user-1', 'Alice')
-    render(<SessionControl />)
-
-    await waitFor(() => {
-      expect(screen.queryByText(/session-123/)).toBeTruthy()
-    })
+  it('shows a disconnected state', () => {
+    useCollaborationStore.getState().joinSession('workspace-1')
+    render(<SessionControl workspaceId="workspace-1" />)
+    expect(screen.getByTitle('Disconnected')).toBeTruthy()
   })
 
-  it('should leave session when button clicked', async () => {
-    useCollaborationStore.getState().joinSession('session-123', 'user-1', 'Alice')
-    render(<SessionControl />)
+  it('leaves the session', () => {
+    useCollaborationStore.getState().joinSession('workspace-1')
+    render(<SessionControl workspaceId="workspace-1" />)
+    fireEvent.click(screen.getByText('Leave Session'))
+    expect(useCollaborationStore.getState().currentSession).toBeNull()
+    expect(screen.getByText('Join Session')).toBeTruthy()
+  })
 
-    await waitFor(() => {
-      expect(screen.queryByText(/session-123/)).toBeTruthy()
-    })
+  it('shows why joining was refused, after the session ended', () => {
+    useCollaborationStore.getState().joinSession('workspace-1')
+    useCollaborationStore.getState().leaveSession()
+    useCollaborationStore.getState().setConnectionError('You do not have access to this workspace')
+    render(<SessionControl workspaceId="workspace-1" />)
 
-    const leaveButton = screen.getByText('Leave Session')
-    fireEvent.click(leaveButton)
+    expect(screen.getByRole('alert').textContent).toContain('You do not have access')
+    expect(screen.getByText('Join Session')).toBeTruthy()
+  })
 
-    await waitFor(() => {
-      const state = useCollaborationStore.getState()
-      expect(state.currentSession).toBeNull()
-    })
+  it('shows a connection error while in the session', () => {
+    useCollaborationStore.getState().joinSession('workspace-1')
+    useCollaborationStore.getState().setConnectionError('Authentication error')
+    render(<SessionControl workspaceId="workspace-1" />)
+    expect(screen.getByText('Authentication error')).toBeTruthy()
   })
 })

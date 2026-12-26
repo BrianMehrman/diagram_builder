@@ -98,7 +98,7 @@ export function LeftPanel({
             <h3 className="text-xs font-semibold text-gray-400 uppercase tracking-wider">
               Collaboration
             </h3>
-            <SessionControl />
+            <SessionControl workspaceId={workspaceId} />
           </div>
         </div>
       </div>
