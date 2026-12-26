@@ -16,6 +16,13 @@ api:
     limits:
       cpu: "1"
       memory: 1Gi
+  # Scratch space, because the root filesystem is read-only. A Git import clones into /tmp, so
+  # it must hold IMPORT_CONCURRENCY clones of up to MAX_REPO_SIZE_MB each (default 2 x 500 MB)
+  # with room for what the parser writes. A pod that fills it is evicted.
+  tmp:
+    sizeLimit: 2Gi
+  logs:
+    sizeLimit: 256Mi
   hpa:
     enabled: true
     minReplicas: 2
@@ -34,6 +41,8 @@ api:
     allowedGitHosts: ""
     # Folders local imports may read, comma-separated. Empty: no local imports in production
     localImportRoots: ""
+    # Imports that run at once in each API pod; the rest wait, shown as pending
+    importConcurrency: "2"
   secrets:
     jwtSecret: "changeme" # at least 32 characters in production
     neo4jPassword: "changeme"
