@@ -129,7 +129,7 @@ test.describe('Viewpoint Management @P1', () => {
 
     await expect(page.getByTestId('toast-viewport').getByText('Viewpoint opened')).toBeVisible()
     await expect
-      .poll(() => page.evaluate(() => window.__canvasStore!().layoutPositions.size), {
+      .poll(() => page.evaluate(() => window.__canvasStore?.().layoutPositions.size ?? 0), {
         timeout: 60_000,
       })
       .toBeGreaterThan(0)
@@ -166,6 +166,11 @@ test.describe('Viewpoint Management @P1', () => {
     await page.goto(`/workspace/${testWorkspace.id}?viewpoint=${param.replace(/=+$/, '')}`)
 
     await expect(page.getByTestId('toast-viewport').getByText('Viewpoint opened')).toBeVisible()
+    await expect
+      .poll(() => page.evaluate(() => window.__canvasStore?.().layoutPositions.size ?? 0), {
+        timeout: 60_000,
+      })
+      .toBeGreaterThan(0)
     await page.waitForTimeout(1500)
     const { position } = await page.evaluate(() => window.__canvasStore!().camera)
     expect(position.x).toBeCloseTo(123, 3)
