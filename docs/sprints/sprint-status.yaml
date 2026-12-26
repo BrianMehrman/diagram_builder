@@ -244,14 +244,14 @@ development_status:
   12.5-10-cli-parse: backlog  # Command logs success but does nothing
   12.5-11-collaboration-wiring: backlog  # Join form only changes local state; Story 5-12 is marked done
   12.5-12-docs-and-tracking-cleanup: ready-for-dev  # CLAUDE.md points to a removed folder; a second Epic 13 is uncommitted
-  12.5-13-react-key-warnings: backlog  # key is spread into JSX in the city components
+  12.5-13-react-key-warnings: review  # Key passed directly; test fails on key warnings - COMPLETE (2026-12-26)
   12.5-14-large-file-parsing: review  # Large files parse in full; unparsed files are counted in the UI - COMPLETE (2026-12-25)
   12.5-15-intermittent-api-tests: review  # Other programs on the Mac answered test requests; tests now bind to 127.0.0.1 - COMPLETE (2026-12-25)
-  12.5-16-import-progress: ready-for-dev  # Progress is stored but the API never returns it, so the bar never shows
-  12.5-17-shared-viewpoint-links: ready-for-dev  # Share copies a link that nothing reads
-  12.5-18-bundle-label-fonts: ready-for-dev  # 3D labels download fonts from a public CDN
+  12.5-16-import-progress: review  # Progress returned by one shared mapper; list no longer flashes to a spinner while polling - COMPLETE (2026-12-26)
+  12.5-17-shared-viewpoint-links: review  # Links validated and opened; shared camera wins over URL sync and city framing - COMPLETE (2026-12-26)
+  12.5-18-bundle-label-fonts: review  # Noto Sans served from the app; unsupported characters show as U+FFFD; no request leaves the app - COMPLETE (2026-12-26)
   12.5-19-ui-performance: review  # 1.9 to 104 fps moving, 74 s to 1.8 s load for 3,805 nodes - COMPLETE (2026-12-25)
-  12.5-20-top-level-files-missing: ready-for-dev  # Files in the top-most folder are never drawn
+  12.5-20-top-level-files-missing: review  # Top-folder files drawn as plots; rings move out to make room - COMPLETE (2026-12-26)
 
   # Epic 13: One World, Two Skins — single canonical layout, pluggable visual skins
   epic-13: planned
