@@ -28,10 +28,19 @@ api:
     otelServiceName: diagram-builder-api
     otelServiceVersion: "1.0.0"
     corsOrigin: "https://example.com"
+    # Number of proxies in front of the API; the ingress is one. Leave empty to trust none.
+    trustProxy: "1"
+    # Git hosts imports may clone from, comma-separated. Empty: github.com, gitlab.com, bitbucket.org
+    allowedGitHosts: ""
+    # Folders local imports may read, comma-separated. Empty: no local imports in production
+    localImportRoots: ""
   secrets:
-    jwtSecret: "changeme"
+    jwtSecret: "changeme" # at least 32 characters in production
     neo4jPassword: "changeme"
     redisPassword: ""
+    # The only account until real user accounts exist. Required when nodeEnv is production.
+    testUserEmail: ""
+    testUserPassword: ""
 
 ui:
   replicaCount: 2

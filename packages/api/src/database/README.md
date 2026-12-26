@@ -150,6 +150,7 @@ NEO4J_INTEGRATION=1 NEO4J_URI=bolt://localhost:7687 NEO4J_USERNAME=neo4j \
 ### Node Types
 
 #### Repository
+
 ```cypher
 (:Repository {
   id: string,          // Unique identifier
@@ -161,6 +162,7 @@ NEO4J_INTEGRATION=1 NEO4J_URI=bolt://localhost:7687 NEO4J_USERNAME=neo4j \
 ```
 
 #### File
+
 ```cypher
 (:File {
   repositoryId: string, // Owning repository
@@ -174,6 +176,7 @@ NEO4J_INTEGRATION=1 NEO4J_URI=bolt://localhost:7687 NEO4J_USERNAME=neo4j \
 ```
 
 #### Class
+
 ```cypher
 (:Class {
   repositoryId: string, // Owning repository
@@ -185,6 +188,7 @@ NEO4J_INTEGRATION=1 NEO4J_URI=bolt://localhost:7687 NEO4J_USERNAME=neo4j \
 ```
 
 #### Function
+
 ```cypher
 (:Function {
   repositoryId: string, // Owning repository
@@ -212,11 +216,11 @@ NEO4J_INTEGRATION=1 NEO4J_URI=bolt://localhost:7687 NEO4J_USERNAME=neo4j \
 Driver configuration and connection pooling.
 
 ```typescript
-import { getDriver, closeDriver } from './database/neo4j-config';
+import { getDriver, closeDriver } from './database/neo4j-config'
 
-const driver = getDriver();
+const driver = getDriver()
 // Use driver...
-await closeDriver(); // On shutdown
+await closeDriver() // On shutdown
 ```
 
 ### neo4j-client.ts
@@ -224,16 +228,16 @@ await closeDriver(); // On shutdown
 Connection lifecycle management.
 
 ```typescript
-import { connectDatabase, disconnectDatabase, checkDatabaseHealth } from './database/neo4j-client';
+import { connectDatabase, disconnectDatabase, checkDatabaseHealth } from './database/neo4j-client'
 
 // On server startup
-await connectDatabase();
+await connectDatabase()
 
 // Check health
-const isHealthy = await checkDatabaseHealth();
+const isHealthy = await checkDatabaseHealth()
 
 // On server shutdown
-await disconnectDatabase();
+await disconnectDatabase()
 ```
 
 ### query-utils.ts
@@ -241,19 +245,19 @@ await disconnectDatabase();
 Reusable query utilities.
 
 ```typescript
-import { runQuery, runSingleQuery, runTransaction } from './database/query-utils';
+import { runQuery, runSingleQuery, runTransaction } from './database/query-utils'
 
 // Run a query
-const files = await runQuery<File>('MATCH (f:File) RETURN f');
+const files = await runQuery<File>('MATCH (f:File) RETURN f')
 
 // Run query with single result
-const count = await runSingleQuery('MATCH (n) RETURN count(n) as result');
+const count = await runSingleQuery('MATCH (n) RETURN count(n) as result')
 
 // Run transaction
 await runTransaction([
   { cypher: 'CREATE (r:Repository {id: $id})', params: { id: 'repo1' } },
-  { cypher: 'CREATE (f:File {id: $id})', params: { id: 'file1' } }
-]);
+  { cypher: 'CREATE (f:File {id: $id})', params: { id: 'file1' } },
+])
 ```
 
 ### init-db.ts
@@ -261,10 +265,10 @@ await runTransaction([
 Database initialization (constraints and indexes).
 
 ```typescript
-import { initializeDatabase } from './database/init-db';
+import { initializeDatabase } from './database/init-db'
 
 // On server startup
-await initializeDatabase();
+await initializeDatabase()
 ```
 
 ## Performance Considerations
