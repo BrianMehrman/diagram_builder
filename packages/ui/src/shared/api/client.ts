@@ -6,11 +6,12 @@
 
 import { createApiClient } from '../utils/api-client'
 import { getToken } from './auth'
+import { resolveApiBaseUrl } from './baseUrl'
 
 /**
- * API base URL from environment
+ * API base URL: VITE_API_URL, else the local API in development, else the page's own origin
  */
-const API_BASE_URL = import.meta.env.VITE_API_URL || 'http://localhost:8741'
+const API_BASE_URL = resolveApiBaseUrl(import.meta.env)
 
 /**
  * Main API client instance
