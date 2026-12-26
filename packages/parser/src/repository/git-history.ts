@@ -98,11 +98,50 @@ async function readShallowBoundaries(
 }
 
 /**
+ * The smallest environment git needs to read history. It carries none of the API's secrets
+ * (JWT_SECRET, database passwords, tokens) and none of the GIT_* variables that could
+ * redirect git, and it switches off every transport and lazy fetching.
+ */
+export function gitReadEnvironment(source: NodeJS.ProcessEnv): Record<string, string> {
+  const env: Record<string, string> = {}
+  for (const name of ['PATH', 'HOME', 'LANG', 'LC_ALL', 'TMPDIR', 'SYSTEMROOT']) {
+    const value = source[name]
+    if (value !== undefined) env[name] = value
+  }
+  return {
+    ...env,
+    GIT_TERMINAL_PROMPT: '0',
+    GIT_PAGER: 'cat',
+    GIT_CONFIG_NOSYSTEM: '1',
+    GIT_CONFIG_GLOBAL: '/dev/null',
+    // An empty list allows no protocol, whatever the folder's configuration says
+    GIT_ALLOW_PROTOCOL: '',
+    GIT_NO_LAZY_FETCH: '1',
+  }
+}
+
+/**
  * Runs git in a folder with the hardened settings. The repository's own configuration
  * must not run a program, so the settings that can do that are switched off.
  */
 function runGit(folder: string, args: string[], timeoutMs: number): Promise<string> {
-  const settings = [...hardenedGitConfig(), 'core.fsmonitor=false', 'core.quotePath=false']
+  const settings = [
+    ...hardenedGitConfig(),
+    'core.fsmonitor=false',
+    'core.quotePath=false',
+    // A signed commit in the history makes git run `gpg.program` when signatures are shown
+    'log.showSignature=false',
+    'gpg.program=false',
+    'gpg.ssh.program=false',
+    'gpg.x509.program=false',
+    // No transport at all: nothing here may reach a remote the folder names. Missing
+    // objects of a partial clone would otherwise be fetched, running core.sshCommand,
+    // remote.*.uploadpack or a proxy command from the folder's own configuration.
+    'protocol.allow=never',
+    'core.sshCommand=false',
+    'core.gitProxy=false',
+    'core.hooksPath=/dev/null',
+  ]
   const flags = settings.flatMap((setting) => ['-c', setting])
   return new Promise((resolve, reject) => {
     execFile(
@@ -112,7 +151,7 @@ function runGit(folder: string, args: string[], timeoutMs: number): Promise<stri
         cwd: folder,
         timeout: timeoutMs,
         maxBuffer: 256 * 1024 * 1024,
-        env: { ...process.env, GIT_TERMINAL_PROMPT: '0', GIT_PAGER: 'cat' },
+        env: gitReadEnvironment(process.env),
       },
       (error, stdout) => (error ? reject(new Error(error.message)) : resolve(stdout))
     )
