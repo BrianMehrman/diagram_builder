@@ -38,6 +38,12 @@ const REPOSITORY_IDS = {
  * Safe to run multiple times (idempotent)
  */
 export async function seedDatabase(): Promise<void> {
+  // Sample data is for development and tests. A production database must not receive it.
+  if (process.env.NODE_ENV === 'production') {
+    log.info('sample data not seeded in production')
+    return
+  }
+
   log.info('seeding database')
 
   try {

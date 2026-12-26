@@ -65,9 +65,21 @@ const ApiConfigSchema = z.object({
   OTEL_SERVICE_VERSION: z.string().default('1.0.0'),
   OTEL_EXPORTER_OTLP_ENDPOINT: z.string().default('http://localhost:4318'),
 
+  // Import sources
+  /** Comma-separated Git hosts imports may clone from; empty means github.com, gitlab.com, bitbucket.org */
+  ALLOWED_GIT_HOSTS: z.string().optional(),
+  /** Comma-separated folders local imports may read from. Empty: none in production, any in development and test */
+  LOCAL_IMPORT_ROOTS: z.string().optional(),
+
+  // Reverse proxy
+  /** Express `trust proxy`: a hop count (`1`) or address list (`loopback, 10.0.0.0/8`). Unset trusts nobody */
+  TRUST_PROXY: z.string().optional(),
+
   // Rate Limiting
   RATE_LIMIT_WINDOW_MS: z.coerce.number().default(60000), // 1 minute
   RATE_LIMIT_MAX_REQUESTS: z.coerce.number().default(100),
+  /** Login attempts per window per address; defaults to 10 in production and 1000 elsewhere */
+  AUTH_RATE_LIMIT_MAX_REQUESTS: z.coerce.number().optional(),
   RATE_LIMIT_ENABLED: z
     .string()
     .optional()

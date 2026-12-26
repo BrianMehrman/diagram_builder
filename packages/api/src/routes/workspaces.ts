@@ -32,6 +32,7 @@ import {
   retryCodebaseImport,
 } from '../services/codebase-service'
 import { ValidationError, NotFoundError, ForbiddenError } from '../errors'
+import { assertWorkspaceMember } from '../services/access-control'
 import { asyncHandler } from '../utils/async-handler'
 import type {
   CreateWorkspaceInput,
@@ -473,6 +474,8 @@ workspacesRouter.post(
       ...(credentials && { credentials }),
     }
 
+    await assertWorkspaceMember(workspaceId, userId)
+
     const codebase = await importCodebase(workspaceId, userId, input)
 
     res.status(201).json({
@@ -508,6 +511,8 @@ workspacesRouter.get(
     if (!userId) {
       throw new ValidationError('Invalid request', 'User ID not found in token')
     }
+
+    await assertWorkspaceMember(workspaceId, userId)
 
     const codebases = await listWorkspaceCodebases(workspaceId)
 
@@ -552,6 +557,8 @@ workspacesRouter.get(
       throw new ValidationError('Invalid request', 'User ID not found in token')
     }
 
+    await assertWorkspaceMember(workspaceId, userId)
+
     const codebase = await getCodebaseById(workspaceId, codebaseId)
 
     res.json({
@@ -592,6 +599,8 @@ workspacesRouter.delete(
       throw new ValidationError('Invalid request', 'User ID not found in token')
     }
 
+    await assertWorkspaceMember(workspaceId, userId)
+
     await deleteCodebase(workspaceId, codebaseId)
 
     res.status(204).send()
@@ -620,6 +629,8 @@ workspacesRouter.patch(
     if (!userId) {
       throw new ValidationError('Invalid request', 'User ID not found in token')
     }
+
+    await assertWorkspaceMember(workspaceId, userId)
 
     const result = await retryCodebaseImport(workspaceId, codebaseId)
 

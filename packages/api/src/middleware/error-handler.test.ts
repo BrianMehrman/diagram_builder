@@ -137,4 +137,15 @@ describe('errorHandler', () => {
       })
     )
   })
+
+  it('never returns or logs credentials found in an error message', () => {
+    const err = new Error('clone failed for https://user:hunter2@github.com/a/b.git')
+    const res = mockResponse() as Response
+
+    errorHandler(err, mockRequest('/api/x') as Request, res, mockNext())
+
+    const body = JSON.stringify(vi.mocked(res.json).mock.calls[0]?.[0])
+    expect(body).not.toContain('hunter2')
+    expect(body).toContain('github.com')
+  })
 })

@@ -14,7 +14,10 @@ import type { IVMGraph } from '@diagram-builder/core'
 import { runQuery } from '../database/query-utils'
 import { deleteRepositoryGraph, storeGraph } from './graph-storage'
 import { NotFoundError, ValidationError } from '../errors'
-import { runParserPipeline, type RepositoryConfig } from '@diagram-builder/parser'
+import { redactSecrets, type RepositoryConfig } from '@diagram-builder/parser'
+import { getApiConfig } from '../config'
+import { buildImportSourcePolicy, validateImportSource } from './import-source'
+import { runParseInChild } from './parse-runner'
 import * as cache from '../cache/cache-utils'
 import { buildCacheKey } from '../cache/cache-keys'
 import { logger } from '../logger'
@@ -34,7 +37,17 @@ export async function importCodebase(
   userId: string,
   input: CreateCodebaseInput
 ): Promise<Codebase> {
-  logger.info('Importing codebase', { workspaceId, userId, source: input.source, type: input.type })
+  // Refuse sources the server does not allow before anything is stored or logged
+  const config = getApiConfig()
+  const checked = await validateImportSource(input, buildImportSourcePolicy(config))
+  const allowed: CreateCodebaseInput = { ...input, source: checked.source }
+
+  logger.info('Importing codebase', {
+    workspaceId,
+    userId,
+    source: allowed.source,
+    type: input.type,
+  })
 
   const codebaseId = uuidv4()
   const now = new Date().toISOString()
@@ -62,7 +75,7 @@ export async function importCodebase(
     {
       id: codebaseId,
       workspaceId,
-      source: input.source,
+      source: allowed.source,
       type: input.type,
       branch: input.branch || null,
       importedAt: now,
@@ -75,18 +88,18 @@ export async function importCodebase(
   await cache.invalidate(workspaceCodebasesKey)
 
   // Trigger async parser import (fire and forget - updates status when complete)
-  void triggerParserImport(codebaseId, input).catch((error: unknown) => {
+  void triggerParserImport(codebaseId, allowed, checked.location).catch((error: unknown) => {
     // Log error but don't fail the request
     logger.error('parser import failed', {
       codebaseId,
-      error: error instanceof Error ? error.message : String(error),
+      error: safeErrorMessage(error, input),
     })
   })
 
   const codebase: Codebase = {
     id: codebaseId,
     workspaceId,
-    source: input.source,
+    source: allowed.source,
     type: input.type,
     status: 'pending',
     importedAt: now,
@@ -98,6 +111,12 @@ export async function importCodebase(
   return codebase
 }
 
+/** An error message that is safe to log, store and return: no access token in it */
+function safeErrorMessage(error: unknown, input: CreateCodebaseInput): string {
+  const message = error instanceof Error ? error.message : 'Unknown error'
+  return redactSecrets(message, [input.credentials?.token])
+}
+
 /** Files the parser kept in the graph without their contents */
 function countUnparsedFiles(ivm: IVMGraph): number {
   return ivm.nodes.filter((node) => node.metadata.properties?.['parseError'] !== undefined).length
@@ -107,9 +126,15 @@ function countUnparsedFiles(ivm: IVMGraph): number {
  * Trigger async parser import (internal)
  * This runs in the background and updates codebase status
  */
-async function triggerParserImport(codebaseId: string, input: CreateCodebaseInput): Promise<void> {
+async function triggerParserImport(
+  codebaseId: string,
+  input: CreateCodebaseInput,
+  location: string
+): Promise<void> {
   const startTime = Date.now()
   logger.info('Starting parser import', { codebaseId, source: input.source, type: input.type })
+  // Set once the graph starts to be written, so a failure can remove what was written
+  let repositoryId: string | undefined
 
   try {
     // Update status to processing
@@ -124,12 +149,11 @@ async function triggerParserImport(codebaseId: string, input: CreateCodebaseInpu
 
     // Build parser config
     const repoConfig: RepositoryConfig = {
-      ...(input.type === 'local' ? { path: input.source } : { url: input.source }),
+      ...(input.type === 'local' ? { path: location } : { url: location }),
       ...(input.branch && { branch: input.branch }),
       ...(input.credentials && {
         auth: {
           ...(input.credentials.token && { token: input.credentials.token }),
-          ...(input.credentials.sshKeyPath && { sshKeyPath: input.credentials.sshKeyPath }),
         },
       }),
     }
@@ -143,8 +167,9 @@ async function triggerParserImport(codebaseId: string, input: CreateCodebaseInpu
       filesProcessed: 0,
     })
 
-    const ivm = await runParserPipeline(repoConfig, {
-      name: input.source.split('/').pop() || 'repository',
+    // Parse in a child process: the API stays responsive, and the time limit really stops it
+    const ivm = await runParseInChild(repoConfig, input.source.split('/').pop() || 'repository', {
+      timeoutMs: getApiConfig().PARSE_TIMEOUT_MS,
     })
 
     logger.info('Parser pipeline complete', {
@@ -172,7 +197,7 @@ async function triggerParserImport(codebaseId: string, input: CreateCodebaseInpu
     })
 
     // Create Repository node in Neo4j (use MERGE for idempotency)
-    const repositoryId = uuidv4()
+    repositoryId = uuidv4()
     await runQuery(
       `
       MERGE (r:Repository {id: $id})
@@ -258,19 +283,33 @@ async function triggerParserImport(codebaseId: string, input: CreateCodebaseInpu
       edgeCount: ivm.edges.length,
     })
   } catch (error) {
-    // Update status to failed with error message
-    const errorMessage = error instanceof Error ? error.message : 'Unknown error'
+    // Update status to failed with error message (never with the access token)
+    const errorMessage = safeErrorMessage(error, input)
     logger.error('Parser import failed', {
       codebaseId,
       error: errorMessage,
-      stack: error instanceof Error ? error.stack : undefined,
+      stack:
+        error instanceof Error && error.stack
+          ? redactSecrets(error.stack, [input.credentials?.token])
+          : undefined,
     })
+
+    // Leave no partial graph behind
+    if (repositoryId) {
+      await deleteRepositoryGraph(repositoryId).catch((cleanupError: unknown) => {
+        logger.error('Failed to remove partial graph after a failed import', {
+          codebaseId,
+          repositoryId,
+          error: safeErrorMessage(cleanupError, input),
+        })
+      })
+    }
 
     await updateCodebaseStatus(codebaseId, {
       status: 'failed',
       error: errorMessage,
     })
-    throw error
+    throw new Error(errorMessage)
   }
 }
 
@@ -519,6 +558,16 @@ export async function retryCodebaseImport(
     )
   }
 
+  // The server's allowed sources may have changed since the first import
+  const checked = await validateImportSource(
+    {
+      source: codebase.source,
+      type: codebase.type,
+      ...(codebase.branch && { branch: codebase.branch }),
+    },
+    buildImportSourcePolicy(getApiConfig())
+  )
+
   logger.info('Retrying codebase import', {
     codebaseId,
     workspaceId,
@@ -558,15 +607,15 @@ export async function retryCodebaseImport(
 
   // Re-trigger parser import
   const input: CreateCodebaseInput = {
-    source: codebase.source,
+    source: checked.source,
     type: codebase.type,
     ...(codebase.branch && { branch: codebase.branch }),
   }
 
-  triggerParserImport(codebaseId, input).catch((error) => {
+  triggerParserImport(codebaseId, input, checked.location).catch((error) => {
     logger.error('Parser import retry failed', {
       codebaseId,
-      error: error instanceof Error ? error.message : 'Unknown error',
+      error: safeErrorMessage(error, input),
     })
   })
 

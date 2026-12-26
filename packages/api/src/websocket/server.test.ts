@@ -10,7 +10,7 @@
  * - Multi-user collaboration
  */
 
-import { describe, it, expect, beforeAll, afterAll, beforeEach, afterEach } from 'vitest'
+import { describe, it, expect, beforeAll, afterAll, beforeEach, afterEach, vi } from 'vitest'
 import { createServer, Server as HTTPServer } from 'http'
 import express, { Express } from 'express'
 import { Socket as ClientSocket, io as ioClient } from 'socket.io-client'
@@ -19,6 +19,22 @@ import jwt from 'jsonwebtoken'
 import { createWebSocketServer } from './server'
 import { generateToken } from '../auth/jwt'
 import type { ServerToClientEvents, ClientToServerEvents } from './server'
+import { ForbiddenError } from '../errors'
+import * as access from '../services/access-control'
+
+// Membership has its own tests; here it allows everything except one workspace
+vi.mock('../services/access-control', () => ({
+  assertWorkspaceMember: vi.fn(async (workspaceId: string) => {
+    if (workspaceId === 'private-workspace') {
+      throw new ForbiddenError('Access denied', 'not a member')
+    }
+  }),
+  assertRepositoryAccess: vi.fn(async (repositoryId: string) => {
+    if (repositoryId === 'private-repo') {
+      throw new ForbiddenError('Access denied', 'not a member')
+    }
+  }),
+}))
 
 describe('WebSocket Server', () => {
   let app: Express
@@ -219,6 +235,27 @@ describe('WebSocket Server', () => {
 
         setTimeout(() => reject(new Error('Session join timeout')), 2000)
       })
+    })
+
+    it('refuses to join a workspace the user is not a member of', async () => {
+      const outcome = await new Promise<string>((resolve) => {
+        client1.on('session.joined', () => resolve('joined'))
+        client1.on('error', (data) => resolve(data.code ?? 'error'))
+        client1.emit('session.join', { workspaceId: 'private-workspace' })
+        setTimeout(() => resolve('timeout'), 1500)
+      })
+      expect(outcome).toBe('FORBIDDEN')
+      expect(access.assertWorkspaceMember).toHaveBeenCalledWith('private-workspace', 'user-123')
+    })
+
+    it('refuses to join with a repository the user cannot access', async () => {
+      const outcome = await new Promise<string>((resolve) => {
+        client1.on('session.joined', () => resolve('joined'))
+        client1.on('error', (data) => resolve(data.code ?? 'error'))
+        client1.emit('session.join', { workspaceId: 'workspace-1', repositoryId: 'private-repo' })
+        setTimeout(() => resolve('timeout'), 1500)
+      })
+      expect(outcome).toBe('FORBIDDEN')
     })
 
     it('should notify existing users when new user joins', async () => {

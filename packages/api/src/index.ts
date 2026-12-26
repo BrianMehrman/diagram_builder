@@ -8,14 +8,31 @@ import { viewpointsRouter } from './routes/viewpoints'
 import { exportRouter } from './routes/export'
 import { workspacesRouter } from './routes/workspaces'
 import { logsRouter } from './routes/logs'
+import { getApiConfig } from './config'
+import {
+  createApiRateLimiter,
+  createLoginRateLimiter,
+  parseTrustProxy,
+  resolveRateLimits,
+} from './middleware/rate-limit'
 
 const app = express()
+const config = getApiConfig()
+const rateLimits = resolveRateLimits(config)
+
+// Behind nginx or an ingress, requests arrive from the proxy. Trust it only as far as configured,
+// so clients cannot pick the address the rate limit sees.
+app.set('trust proxy', parseTrustProxy(config.TRUST_PROXY))
 
 // Middleware stack (order matters!)
 app.use(loggerMiddleware) // 1. Morgan logging first
 app.use(requestLogger) // 2. Structured Winston request logger
 app.use(corsMiddleware) // 3. CORS
 app.use(express.json()) // 3. Body parsing
+
+// Rate limits: stricter on login, then every /api route
+app.use('/api/auth/login', createLoginRateLimiter(rateLimits))
+app.use('/api', createApiRateLimiter(rateLimits))
 
 // Health check endpoint
 app.get('/health', (_req, res) => {

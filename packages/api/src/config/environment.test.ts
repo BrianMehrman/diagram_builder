@@ -53,6 +53,8 @@ describe('validateEnvironment', () => {
 
     it('should accept connections from every network in production', () => {
       process.env.NODE_ENV = 'production'
+      process.env.TEST_USER_EMAIL = 'ops@example.com'
+      process.env.TEST_USER_PASSWORD = 'a-long-production-password'
 
       expect(validateEnvironment().HOST).toBeUndefined()
     })
@@ -68,6 +70,8 @@ describe('validateEnvironment', () => {
   it('should accept production NODE_ENV', () => {
     process.env.NODE_ENV = 'production'
     process.env.JWT_SECRET = 'test-secret-key-at-least-32-characters-long'
+    process.env.TEST_USER_EMAIL = 'ops@example.com'
+    process.env.TEST_USER_PASSWORD = 'a-long-production-password'
 
     const config = validateEnvironment()
 
@@ -144,5 +148,51 @@ describe('validateEnvironment', () => {
     const config = validateEnvironment()
 
     expect(config.JWT_SECRET).toBe('short-key')
+  })
+
+  describe('production credentials', () => {
+    beforeEach(() => {
+      process.env.NODE_ENV = 'production'
+      process.env.JWT_SECRET = 'a-production-secret-of-at-least-32-characters'
+      process.env.NEO4J_PASSWORD = 'pw'
+      process.env.TEST_USER_EMAIL = 'ops@example.com'
+      process.env.TEST_USER_PASSWORD = 'a-long-production-password'
+    })
+
+    it('starts when everything is set', () => {
+      expect(validateEnvironment().NODE_ENV).toBe('production')
+    })
+
+    it('names every missing setting instead of using built-in defaults', () => {
+      delete process.env.TEST_USER_EMAIL
+      delete process.env.TEST_USER_PASSWORD
+      delete process.env.JWT_SECRET
+      expect(() => validateEnvironment()).toThrow(/TEST_USER_EMAIL.*TEST_USER_PASSWORD|JWT_SECRET/s)
+      try {
+        validateEnvironment()
+      } catch (error) {
+        const message = (error as Error).message
+        expect(message).toContain('JWT_SECRET')
+        expect(message).toContain('TEST_USER_EMAIL')
+        expect(message).toContain('TEST_USER_PASSWORD')
+      }
+    })
+
+    it('rejects a JWT_SECRET shorter than 32 characters', () => {
+      process.env.JWT_SECRET = 'too-short'
+      expect(() => validateEnvironment()).toThrow(/JWT_SECRET must be at least 32 characters/)
+    })
+
+    it('rejects the built-in default password', () => {
+      process.env.TEST_USER_PASSWORD = 'testpassword123'
+      expect(() => validateEnvironment()).toThrow(/TEST_USER_PASSWORD/)
+    })
+
+    it('does not require the test account outside production', () => {
+      process.env.NODE_ENV = 'development'
+      delete process.env.TEST_USER_EMAIL
+      delete process.env.TEST_USER_PASSWORD
+      expect(() => validateEnvironment()).not.toThrow()
+    })
   })
 })

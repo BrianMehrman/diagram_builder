@@ -15,6 +15,17 @@ describe('seedDatabase', () => {
     vi.clearAllMocks()
   })
 
+  it('does nothing in production', async () => {
+    const saved = process.env.NODE_ENV
+    process.env.NODE_ENV = 'production'
+    try {
+      await seedDatabase()
+      expect(queryUtils.runQuery).not.toHaveBeenCalled()
+    } finally {
+      process.env.NODE_ENV = saved
+    }
+  })
+
   it('should seed workspaces, repositories, viewpoints, and exports', async () => {
     // Mock: no existing data (all MATCH queries return empty)
     // Then successful CREATE queries
@@ -82,6 +93,35 @@ describe('seedDatabase', () => {
     // Should not call any CREATE queries since data exists
     const createCalls = calls.filter(([query]) => query.includes('CREATE'))
     expect(createCalls.length).toBe(0)
+  })
+
+  it('makes dev-user a member of every seeded workspace, and every seeded repository belongs to one', async () => {
+    vi.mocked(queryUtils.runQuery).mockImplementation(async (query: string) => {
+      if (query.includes('count')) return [{ count: 3 }]
+      return []
+    })
+
+    await seedDatabase()
+
+    const calls = vi.mocked(queryUtils.runQuery).mock.calls
+    const workspaces = calls
+      .filter(([query]) => query.includes('CREATE (w:Workspace'))
+      .map(([, params]) => params as { members: string; repositories: string })
+    expect(workspaces.length).toBeGreaterThanOrEqual(3)
+    for (const workspace of workspaces) {
+      const members = JSON.parse(workspace.members) as Array<{ userId: string }>
+      expect(members.map((m) => m.userId)).toContain('dev-user')
+    }
+
+    // The development API signs requests in as dev-user, so it must reach every sample repository
+    const owned = new Set(workspaces.flatMap((w) => JSON.parse(w.repositories) as string[]))
+    const seededRepositories = calls
+      .filter(([query]) => query.includes('CREATE (r:Repository'))
+      .map(([, params]) => (params as { id: string }).id)
+    expect(seededRepositories.length).toBeGreaterThanOrEqual(3)
+    for (const id of seededRepositories) {
+      expect(owned.has(id), id).toBe(true)
+    }
   })
 
   it('should create multiple workspaces with different configs', async () => {
