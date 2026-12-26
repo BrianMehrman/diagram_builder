@@ -6,6 +6,7 @@
  */
 
 import type { IVMNode } from '../../../../shared/types'
+import type { DistrictLayout } from '../../layout/types'
 
 /**
  * Extract complexity from node metadata.
@@ -81,21 +82,38 @@ export function computeSmogOpacity(averageComplexity: number, threshold: number)
 }
 
 /**
- * Groups nodes by the folder of their file.
+ * Finds the nodes of each district from what the layout placed in it: the files on its plots
+ * and the classes and functions standing on them. The layout alone decides this (the top-level
+ * files form the "." district, and a district may hold merged or compound plots), so nothing here
+ * guesses at folder names or at the group hierarchy, which imports do not fill in.
  *
- * The city layout names each district by that folder, so this finds the nodes of a district
- * from its arc. The group hierarchy cannot be used for this: imports do not produce
- * folder groups, so it has none.
+ * The map is keyed by the district's arc id, which is what the smog overlay looks up.
  */
-export function groupNodesByDirectory(nodes: IVMNode[]): Map<string, IVMNode[]> {
+export function groupNodesByDistrict(
+  districts: ReadonlyArray<DistrictLayout>,
+  nodeMap: ReadonlyMap<string, IVMNode>
+): Map<string, IVMNode[]> {
   const groups = new Map<string, IVMNode[]>()
-  for (const node of nodes) {
-    const filePath = node.metadata?.path ?? node.metadata?.label ?? ''
-    const lastSlash = filePath.lastIndexOf('/')
-    const dir = lastSlash >= 0 ? filePath.substring(0, lastSlash) : 'root'
-    const group = groups.get(dir)
-    if (group) group.push(node)
-    else groups.set(dir, [node])
+  for (const district of districts) {
+    const seen = new Set<string>()
+    const nodes: IVMNode[] = []
+    const add = (id: string) => {
+      const node = nodeMap.get(id)
+      if (node && !seen.has(id)) {
+        seen.add(id)
+        nodes.push(node)
+      }
+    }
+    for (const block of district.blocks) {
+      add(block.fileId)
+      for (const child of block.children) {
+        add(child.nodeId)
+        // A merged plot (compound district) stands for several files: find them by their children
+        const parent = nodeMap.get(child.nodeId)?.parentId
+        if (parent) add(parent)
+      }
+    }
+    groups.set(district.arc.id, nodes)
   }
   return groups
 }
