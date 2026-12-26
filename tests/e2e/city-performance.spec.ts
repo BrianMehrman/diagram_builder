@@ -46,6 +46,9 @@ const drawCalls = async (page: Page) =>
   Number(await page.getByTestId('draw-calls-value').textContent())
 
 test.describe('City performance @P1', () => {
+  // Drawing this many nodes without a graphics card is slow while other tests run
+  test.slow()
+
   test.beforeEach(async ({ page, testWorkspace, mockGraph }) => {
     await page.route(`**/api/workspaces/${testWorkspace.id}/codebases`, (route) =>
       route.fulfill({
@@ -67,7 +70,7 @@ test.describe('City performance @P1', () => {
     )
     await mockGraph({ nodes: [topFile, ...files, ...functions] })
     await page.goto(`/workspace/${testWorkspace.id}`)
-    await expect.poll(() => drawCalls(page)).toBeGreaterThan(0)
+    await expect.poll(() => drawCalls(page), { timeout: 60_000 }).toBeGreaterThan(0)
   })
 
   test('[P1] should draw 1,501 nodes with few draw calls', async ({ page }) => {

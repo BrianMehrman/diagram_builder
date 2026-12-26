@@ -232,7 +232,7 @@ development_status:
 
   # Epic 12.5: Stabilization — found in the 2026-12-25 project review
   epic-12.5: in-progress
-  12.5-1-import-data-integrity: review  # Metrics stored, imports isolated, duplicates removed, simple-git 4.3.0 - COMPLETE (2026-12-25), local branch, not pushed
+  12.5-1-import-data-integrity: review  # Metrics stored, imports isolated, duplicates removed, simple-git 4.3.0 - COMPLETE (2026-12-25)
   12.5-2-complexity-double-counting: review  # else-if, switch cases and the function keyword no longer double-count - COMPLETE (2026-12-25)
   12.5-3-e2e-suite-repair: review  # 88 of 88 Chromium tests pass; CI job added, first GitHub run will be on the pull request - COMPLETE (2026-12-25)
   12.5-4-docker-mode-repair: ready-for-dev  # nginx targets port 4000, API is on 8741; Docker Build fails on main
