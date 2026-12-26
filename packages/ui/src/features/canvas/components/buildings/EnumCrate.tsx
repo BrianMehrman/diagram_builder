@@ -6,7 +6,8 @@
  */
 
 import { useState, useMemo } from 'react'
-import { Text, Edges } from '@react-three/drei'
+import { Edges } from '@react-three/drei'
+import { BuildingLabel } from './BuildingLabel'
 import { useCanvasStore } from '../../store'
 import { getBuildingConfig } from '../buildingGeometry'
 import { useTransitMapStyle } from '../../hooks/useTransitMapStyle'
@@ -63,7 +64,7 @@ export function EnumCrate({ node, position, graph: _graph }: TypedBuildingProps)
         />
         <Edges threshold={15} color={isSelected ? '#ffffff' : '#a78bfa'} lineWidth={1.5} />
       </mesh>
-      <Text
+      <BuildingLabel
         position={[0, height + 0.3, 0]}
         fontSize={0.25}
         color="#c4b5fd"
@@ -73,7 +74,7 @@ export function EnumCrate({ node, position, graph: _graph }: TypedBuildingProps)
         outlineColor="#000000"
       >
         {fileName}
-      </Text>
+      </BuildingLabel>
     </group>
   )
 }

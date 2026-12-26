@@ -2,7 +2,7 @@
  * HUD Tests
  */
 
-import { describe, it, expect, beforeEach } from 'vitest'
+import { describe, it, expect, beforeEach, vi } from 'vitest'
 import { render, screen, waitFor } from '@testing-library/react'
 import { act } from 'react'
 import { HUD } from './HUD'
@@ -199,5 +199,30 @@ describe('HUD', () => {
     expect(hudElement.className).toContain('absolute')
     expect(hudElement.className).toContain('top-4')
     expect(hudElement.className).toContain('left-4')
+  })
+
+  it('shows how many draw calls the last frame took', () => {
+    useCanvasStore.setState({ drawCalls: 1384 })
+    render(<HUD />)
+    expect(screen.getByTestId('draw-calls-value').textContent).toBe('1384')
+  })
+
+  it('stops counting frames when it is removed', () => {
+    const pending = new Map<number, FrameRequestCallback>()
+    let nextId = 0
+    vi.spyOn(window, 'requestAnimationFrame').mockImplementation((callback) => {
+      pending.set(++nextId, callback)
+      return nextId
+    })
+    vi.spyOn(window, 'cancelAnimationFrame').mockImplementation((id) => void pending.delete(id))
+    const { unmount } = render(<HUD />)
+    const [id, callback] = [...pending][0]!
+    pending.delete(id)
+    callback(0)
+
+    unmount()
+
+    expect(pending.size).toBe(0)
+    vi.restoreAllMocks()
   })
 })

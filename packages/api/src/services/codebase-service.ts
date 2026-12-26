@@ -10,7 +10,9 @@
  */
 
 import { v4 as uuidv4 } from 'uuid'
+import type { IVMGraph } from '@diagram-builder/core'
 import { runQuery } from '../database/query-utils'
+import { deleteRepositoryGraph, storeGraph } from './graph-storage'
 import { NotFoundError, ValidationError } from '../errors'
 import { runParserPipeline, type RepositoryConfig } from '@diagram-builder/parser'
 import * as cache from '../cache/cache-utils'
@@ -94,6 +96,11 @@ export async function importCodebase(
     codebase.branch = input.branch
   }
   return codebase
+}
+
+/** Files the parser kept in the graph without their contents */
+function countUnparsedFiles(ivm: IVMGraph): number {
+  return ivm.nodes.filter((node) => node.metadata.properties?.['parseError'] !== undefined).length
 }
 
 /**
@@ -189,117 +196,16 @@ async function triggerParserImport(codebaseId: string, input: CreateCodebaseInpu
       }
     )
 
-    // Store IVM nodes in Neo4j (use MERGE to handle retries/duplicates)
-    const totalNodes = ivm.nodes.length
-    const totalEdges = ivm.edges.length
-
-    await updateCodebaseProgress(codebaseId, {
-      percentage: 85,
-      stage: 'storing',
-      message: `Storing ${totalNodes} nodes...`,
-      totalFiles,
-      filesProcessed: totalFiles,
-    })
-
-    for (const [i, node] of ivm.nodes.entries()) {
-      const nodeType = node.type.charAt(0).toUpperCase() + node.type.slice(1) // Capitalize for Neo4j label
-
-      await runQuery(
-        `
-        MATCH (r:Repository {id: $repoId})
-        MERGE (n:${nodeType} {id: $id})
-        SET n.label = $label,
-            n.path = $path,
-            n.type = $type,
-            n.x = $x,
-            n.y = $y,
-            n.z = $z,
-            n.lod = $lod,
-            n.parentId = $parentId,
-            n.language = $language,
-            n.loc = $loc,
-            n.complexity = $complexity,
-            n.visibility = $visibility,
-            n.methodCount = $methodCount,
-            n.metadata = $metadata
-        MERGE (r)-[:CONTAINS]->(n)
-        `,
-        {
-          repoId: repositoryId,
-          id: node.id,
-          label: node.metadata.label,
-          path: node.metadata.path,
-          type: node.type,
-          x: node.position.x,
-          y: node.position.y,
-          z: node.position.z,
-          lod: node.lod,
-          parentId: node.parentId || null,
-          language: node.metadata.language || null,
-          loc: node.metadata.loc || null,
-          complexity: node.metadata.complexity || null,
-          visibility: (node.metadata.properties?.['visibility'] as string | undefined) ?? null,
-          methodCount: (node.metadata.properties?.['methodCount'] as number | undefined) ?? null,
-          metadata: JSON.stringify(node.metadata || {}),
-        }
-      )
-
-      // Update progress every 20 nodes
-      if ((i + 1) % 20 === 0 || i === ivm.nodes.length - 1) {
-        const storingProgress = 85 + Math.round(((i + 1) / totalNodes) * 7)
-        await updateCodebaseProgress(codebaseId, {
-          percentage: storingProgress,
-          stage: 'storing',
-          message: `Storing nodes (${i + 1}/${totalNodes})`,
-          totalFiles,
-          filesProcessed: totalFiles,
-        })
-      }
-    }
-
-    // Store IVM edges in Neo4j (use MERGE to handle retries/duplicates)
-    await updateCodebaseProgress(codebaseId, {
-      percentage: 92,
-      stage: 'storing',
-      message: `Storing ${totalEdges} edges...`,
-      totalFiles,
-      filesProcessed: totalFiles,
-    })
-
-    for (const [i, edge] of ivm.edges.entries()) {
-      const edgeType = edge.type.toUpperCase().replace(/-/g, '_') // Format for Neo4j relationship
-
-      await runQuery(
-        `
-        MATCH (source {id: $sourceId})
-        MATCH (target {id: $targetId})
-        MERGE (source)-[rel:${edgeType} {id: $id}]->(target)
-        SET rel.label = $label,
-            rel.lod = $lod,
-            rel.metadata = $metadata
-        `,
-        {
-          id: edge.id,
-          sourceId: edge.source,
-          targetId: edge.target,
-          label: edge.metadata.label || null,
-          lod: edge.lod || null,
-          metadata: JSON.stringify(edge.metadata || {}),
-        }
-      )
-
-      // Update progress every 20 edges
-      if ((i + 1) % 20 === 0 || i === ivm.edges.length - 1) {
-        const storingProgress = 92 + Math.round(((i + 1) / Math.max(totalEdges, 1)) * 6)
-        await updateCodebaseProgress(codebaseId, {
-          percentage: storingProgress,
-          stage: 'storing',
-          message: `Storing edges (${i + 1}/${totalEdges})`,
-          totalFiles,
-          filesProcessed: totalFiles,
-        })
-      }
-    }
+    // Store the graph (85-98%)
+    await storeGraph(repositoryId, ivm, ({ percentage, message }) =>
+      updateCodebaseProgress(codebaseId, {
+        percentage,
+        stage: 'storing',
+        message,
+        totalFiles,
+        filesProcessed: totalFiles,
+      })
+    )
 
     await updateCodebaseProgress(codebaseId, {
       percentage: 98,
@@ -333,9 +239,14 @@ async function triggerParserImport(codebaseId: string, input: CreateCodebaseInpu
     })
 
     // Update codebase status to completed
+    const unparsedFileCount = countUnparsedFiles(ivm)
+    if (unparsedFileCount > 0) {
+      logger.warn('Some files could not be parsed', { codebaseId, unparsedFileCount })
+    }
     await updateCodebaseStatus(codebaseId, {
       status: 'completed',
       repositoryId,
+      unparsedFileCount,
     })
 
     const duration = Date.now() - startTime
@@ -385,6 +296,7 @@ export async function listWorkspaceCodebases(workspaceId: string): Promise<Codeb
            c.branch as branch,
            c.status as status,
            c.error as error,
+           c.unparsedFileCount as unparsedFileCount,
            r.id as repositoryId,
            c.importedAt as importedAt,
            c.updatedAt as updatedAt,
@@ -406,6 +318,7 @@ export async function listWorkspaceCodebases(workspaceId: string): Promise<Codeb
     branch: string | null
     status: 'pending' | 'processing' | 'completed' | 'failed'
     error: string | null
+    unparsedFileCount: number | null
     repositoryId: string | null
     importedAt: string
     updatedAt: string
@@ -428,6 +341,7 @@ export async function listWorkspaceCodebases(workspaceId: string): Promise<Codeb
     }
     if (row.branch) codebase.branch = row.branch
     if (row.error) codebase.error = row.error
+    if (row.unparsedFileCount) codebase.unparsedFileCount = row.unparsedFileCount
     if (row.repositoryId) codebase.repositoryId = row.repositoryId
     if (row.progressPercentage !== null && row.progressStage && row.progressMessage) {
       codebase.progress = {
@@ -469,6 +383,7 @@ export async function getCodebaseById(workspaceId: string, codebaseId: string): 
            c.branch as branch,
            c.status as status,
            c.error as error,
+           c.unparsedFileCount as unparsedFileCount,
            r.id as repositoryId,
            c.importedAt as importedAt,
            c.updatedAt as updatedAt,
@@ -493,6 +408,7 @@ export async function getCodebaseById(workspaceId: string, codebaseId: string): 
     branch: string | null
     status: 'pending' | 'processing' | 'completed' | 'failed'
     error: string | null
+    unparsedFileCount: number | null
     repositoryId: string | null
     importedAt: string
     updatedAt: string
@@ -524,6 +440,7 @@ export async function getCodebaseById(workspaceId: string, codebaseId: string): 
   }
   if (row.branch) codebase.branch = row.branch
   if (row.error) codebase.error = row.error
+  if (row.unparsedFileCount) codebase.unparsedFileCount = row.unparsedFileCount
   if (row.repositoryId) codebase.repositoryId = row.repositoryId
   if (row.progressPercentage !== null && row.progressStage && row.progressMessage) {
     codebase.progress = {
@@ -558,13 +475,7 @@ export async function deleteCodebase(workspaceId: string, codebaseId: string): P
 
     // Delete all nodes linked to the repository (File, Class, Function, etc.)
     // and the repository itself
-    await runQuery(
-      `
-      MATCH (r:Repository {id: $repositoryId})-[:CONTAINS]->(n)
-      DETACH DELETE n, r
-      `,
-      { repositoryId: codebase.repositoryId }
-    )
+    await deleteRepositoryGraph(codebase.repositoryId)
 
     logger.info('Repository and graph data deleted', {
       codebaseId,
@@ -621,13 +532,7 @@ export async function retryCodebaseImport(
       repositoryId: codebase.repositoryId,
     })
 
-    await runQuery(
-      `
-      MATCH (r:Repository {id: $repositoryId})-[:CONTAINS]->(n)
-      DETACH DELETE n, r
-      `,
-      { repositoryId: codebase.repositoryId }
-    )
+    await deleteRepositoryGraph(codebase.repositoryId)
   }
 
   // Reset codebase status to pending
@@ -680,6 +585,7 @@ export async function updateCodebaseStatus(
     MATCH (c:Codebase {id: $codebaseId})
     SET c.status = $status,
         c.error = $error,
+        c.unparsedFileCount = $unparsedFileCount,
         c.repositoryId = $repositoryId,
         c.updatedAt = $updatedAt,
         c.progressPercentage = null,
@@ -693,6 +599,7 @@ export async function updateCodebaseStatus(
       codebaseId,
       status: statusUpdate.status,
       error: statusUpdate.error || null,
+      unparsedFileCount: statusUpdate.unparsedFileCount ?? null,
       repositoryId: statusUpdate.repositoryId || null,
       updatedAt: new Date().toISOString(),
     }

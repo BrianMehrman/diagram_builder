@@ -1,4 +1,5 @@
 import type { Tree, SyntaxNode } from 'tree-sitter'
+import { measureFunction, type ElementMetrics } from './complexity'
 
 export interface ParameterDefinition {
   name: string
@@ -13,6 +14,7 @@ export interface FunctionDefinition {
   isGenerator: boolean
   isArrow: boolean
   isTopLevel: boolean
+  metrics: ElementMetrics
 }
 
 /**
@@ -148,6 +150,7 @@ function extractFunctionDefinition(
     isGenerator: isGenerator || false,
     isArrow,
     isTopLevel,
+    metrics: measureFunction(node),
   }
 }
 

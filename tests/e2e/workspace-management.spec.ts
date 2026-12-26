@@ -8,45 +8,25 @@
 import { test, expect } from '../support/fixtures'
 
 test.describe('Workspace Management @P1', () => {
-  test.skip('[P1] should display workspace switcher on canvas page', async ({
+  test('[P1] should show the current workspace in the switcher', async ({
     page,
-    mockGraph,
+    testWorkspace,
   }) => {
-    // SKIP: /canvas route doesn't exist, workspace switcher is in workspace page
-    // GIVEN: User is on canvas
-    await mockGraph()
-    await page.goto('/canvas')
+    await page.goto(`/workspace/${testWorkspace.id}`)
+    await page.getByTestId('toggle-left-panel').click()
 
-    // WHEN: Page loads
-    await page.waitForLoadState('networkidle')
-
-    // THEN: Workspace switcher is visible in sidebar
-    const workspaceSwitcher = page.locator(
-      '[data-testid="workspace-switcher"], .workspace-switcher'
+    await expect(page.getByTestId(`workspace-item-${testWorkspace.id}`)).toContainText(
+      testWorkspace.name
     )
-    await expect(workspaceSwitcher.first()).toBeVisible({ timeout: 10000 })
   })
 
-  test.skip('[P2] should persist workspace selection across page reloads', async ({
-    page,
-    mockGraph,
-  }) => {
-    // SKIP: Relies on /canvas route which doesn't exist
-    // GIVEN: User selects a workspace (if UI allows)
-    await mockGraph()
-    await page.goto('/canvas')
-    await page.waitForLoadState('networkidle')
-
-    // Note: This test validates persistence mechanism exists
-    // Actual workspace switching depends on authentication state
-
-    // WHEN: User reloads page
+  test('[P2] should stay on the workspace after a reload', async ({ page, testWorkspace }) => {
+    await page.goto(`/workspace/${testWorkspace.id}`)
     await page.reload()
-    await page.waitForLoadState('networkidle')
 
-    // THEN: Page loads successfully (workspace persistence doesn't break)
-    const canvas = page.locator('canvas')
-    await expect(canvas).toBeVisible()
+    await expect(page).toHaveURL(new RegExp(`/workspace/${testWorkspace.id}`))
+    await page.getByTestId('toggle-left-panel').click()
+    await expect(page.getByTestId(`workspace-item-${testWorkspace.id}`)).toBeVisible()
   })
 
   test('[P1] should display import codebase button', async ({ page, testWorkspace, mockGraph }) => {

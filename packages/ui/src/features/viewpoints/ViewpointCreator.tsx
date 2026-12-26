@@ -9,6 +9,9 @@ import { useCanvasStore } from '../canvas/store'
 import { useViewpointStore } from './store'
 
 interface ViewpointCreatorProps {
+  /** Show the form straight away instead of the Save Viewpoint button */
+  defaultOpen?: boolean
+  onCancel?: () => void
   className?: string
   onViewpointCreated?: (viewpointId: string) => void
 }
@@ -16,8 +19,13 @@ interface ViewpointCreatorProps {
 /**
  * ViewpointCreator component
  */
-export function ViewpointCreator({ className = '', onViewpointCreated }: ViewpointCreatorProps) {
-  const [isOpen, setIsOpen] = useState(false)
+export function ViewpointCreator({
+  className = '',
+  defaultOpen = false,
+  onViewpointCreated,
+  onCancel,
+}: ViewpointCreatorProps) {
+  const [isOpen, setIsOpen] = useState(defaultOpen)
   const [name, setName] = useState('')
   const [description, setDescription] = useState('')
 
@@ -60,6 +68,7 @@ export function ViewpointCreator({ className = '', onViewpointCreated }: Viewpoi
     setName('')
     setDescription('')
     setIsOpen(false)
+    onCancel?.()
   }
 
   if (!isOpen) {

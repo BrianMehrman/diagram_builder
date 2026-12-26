@@ -1,4 +1,5 @@
 import type { Tree, SyntaxNode } from 'tree-sitter'
+import { measureFunction, measureRange, type ElementMetrics } from './complexity'
 
 export interface ParameterDefinition {
   name: string
@@ -13,6 +14,7 @@ export interface MethodDefinition {
   isAsync: boolean
   isGenerator: boolean
   isStatic: boolean
+  metrics: ElementMetrics
 }
 
 export interface PropertyDefinition {
@@ -30,7 +32,12 @@ export interface ClassDefinition {
   extends: string | undefined
   implements: string[]
   isAbstract: boolean
+  /** Complexity is that of the most complex method */
+  metrics: ElementMetrics
 }
+
+/** AST node types that declare a class (TypeScript gives abstract classes their own) */
+export const CLASS_NODE_TYPES = ['class_declaration', 'abstract_class_declaration', 'class']
 
 /**
  * Extract class definitions from a Tree-sitter AST
@@ -48,7 +55,7 @@ export function extractClasses(tree: Tree): ClassDefinition[] {
   const cursor = tree.walk()
 
   function traverse(node: SyntaxNode): void {
-    if (node.type === 'class_declaration' || node.type === 'class') {
+    if (CLASS_NODE_TYPES.includes(node.type)) {
       const classDef = extractClassDefinition(node)
       if (classDef) {
         classes.push(classDef)
@@ -117,7 +124,7 @@ function extractClassDefinition(node: SyntaxNode): ClassDefinition | undefined {
       const member = bodyNode.child(i)
       if (!member) continue
 
-      if (member.type === 'method_definition') {
+      if (member.type === 'method_definition' || member.type === 'abstract_method_signature') {
         const method = extractMethodDefinition(member)
         if (method) {
           methods.push(method)
@@ -145,6 +152,10 @@ function extractClassDefinition(node: SyntaxNode): ClassDefinition | undefined {
     extends: extendsName,
     implements: implementsList,
     isAbstract,
+    metrics: {
+      ...measureRange(node),
+      complexity: Math.max(0, ...methods.map((m) => m.metrics.complexity)),
+    },
   }
 }
 
@@ -173,6 +184,7 @@ function extractMethodDefinition(node: SyntaxNode): MethodDefinition | undefined
     isAsync,
     isGenerator,
     isStatic,
+    metrics: measureFunction(node),
   }
 }
 

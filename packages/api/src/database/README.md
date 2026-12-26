@@ -130,6 +130,23 @@ RETURN labels(node) as type, node.name, node.id
 
 ## Database Schema
 
+### Identity
+
+Code element ids (`File`, `Class`, `Function`, `Method`, `Interface`) are derived from file
+paths, so importing the same source twice produces the same ids. They are unique **per
+repository**: always match on `{repositoryId, id}` or go through `(:Repository)-[:CONTAINS]->`.
+
+`initializeDatabase()` runs at API startup. It creates the `(repositoryId, id)` constraints and
+drops the id-only ones that earlier versions created.
+
+### Testing against a real database
+
+```bash
+docker compose --profile infra up -d neo4j
+NEO4J_INTEGRATION=1 NEO4J_URI=bolt://localhost:7687 NEO4J_USERNAME=neo4j \
+  NEO4J_PASSWORD=password123 npm test -w @diagram-builder/api -- graph-storage
+```
+
 ### Node Types
 
 #### Repository
@@ -146,7 +163,8 @@ RETURN labels(node) as type, node.name, node.id
 #### File
 ```cypher
 (:File {
-  id: string,          // Unique identifier
+  repositoryId: string, // Owning repository
+  id: string,          // Unique within the repository
   fileName: string,    // File name with extension
   filePath: string,    // Relative path from repo root
   language: string,    // Programming language
@@ -158,7 +176,8 @@ RETURN labels(node) as type, node.name, node.id
 #### Class
 ```cypher
 (:Class {
-  id: string,          // Unique identifier
+  repositoryId: string, // Owning repository
+  id: string,          // Unique within the repository
   name: string,        // Class name
   isAbstract: boolean, // Abstract class flag
   isExported: boolean  // Export flag
@@ -168,7 +187,8 @@ RETURN labels(node) as type, node.name, node.id
 #### Function
 ```cypher
 (:Function {
-  id: string,          // Unique identifier
+  repositoryId: string, // Owning repository
+  id: string,          // Unique within the repository
   name: string,        // Function name
   isAsync: boolean,    // Async function flag
   isExported: boolean, // Export flag

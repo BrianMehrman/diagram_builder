@@ -7,6 +7,7 @@
  * Coverage: Import codebase functionality (local and Git)
  */
 
+import path from 'node:path'
 import { test, expect } from '../support/fixtures'
 import type { Page, APIResponse } from '@playwright/test'
 
@@ -93,6 +94,19 @@ const groupNodesByType = (nodes: GraphNode[]): Record<string, number> => {
   }, {})
 }
 
+const IMPORT_TIMEOUT = 45_000
+
+/** Import mitt, a very small TypeScript repository, and return the open dialog */
+const submitGitImport = async (page: Page) => {
+  await page.getByTestId('import-codebase-button').click()
+  const dialog = page.getByRole('dialog')
+  await dialog.getByTestId('type-git').click()
+  await dialog.getByTestId('source-input').fill('https://github.com/developit/mitt.git')
+  await dialog.getByTestId('branch-input').clear()
+  await dialog.getByRole('button', { name: /^import$/i }).click()
+  return dialog
+}
+
 test.describe('Codebase Import @P1', () => {
   test.beforeEach(async ({ page, testWorkspace }) => {
     // Navigate directly to the fixture workspace
@@ -108,57 +122,20 @@ test.describe('Codebase Import @P1', () => {
   })
 
   test('[P1] should successfully import Git repository', async ({ page }) => {
-    // GIVEN: User is on workspace page
-    await expect(page.getByRole('button', { name: /import codebase/i })).toBeVisible()
+    const dialog = await submitGitImport(page)
 
-    // WHEN: User clicks Import Codebase button
-    const importButton = page.getByRole('button', { name: /import codebase/i })
-    await importButton.click()
-
-    // THEN: Import modal opens
-    await expect(page.locator('[role="dialog"]').or(page.locator('.modal'))).toBeVisible()
-    await expect(page.getByText(/import codebase/i).first()).toBeVisible()
-
-    // WHEN: User selects Git URL option
-    const gitRadio = page.locator('input[type="radio"][value="git"]')
-    await gitRadio.click()
-
-    // WHEN: User enters Git URL
-    const gitUrlInput = page
-      .locator('input[placeholder*="https://github.com"]')
-      .or(page.locator('input[name="gitUrl"]'))
-    await gitUrlInput.fill('https://github.com/ShiftLeftSecurity/x42.git')
-
-    // WHEN: User submits the form
-    const submitButton = page.getByRole('button', { name: /^import$/i })
-    await submitButton.click()
-
-    // THEN: Success message appears or modal closes
-    await page.waitForTimeout(1000)
-
-    // Check for success indicators
-    const successMessage = page.getByText(
-      /successfully imported|import successful|added successfully/i
-    )
-    const modalClosed = page.locator('[role="dialog"]').or(page.locator('.modal'))
-
-    // Either success message appears or modal closes (both indicate success)
-    await Promise.race([
-      expect(successMessage)
-        .toBeVisible({ timeout: 5000 })
-        .catch(() => {}),
-      expect(modalClosed)
-        .not.toBeVisible({ timeout: 5000 })
-        .catch(() => {}),
-    ])
+    await expect(page.getByText('Import Complete', { exact: true })).toBeVisible({
+      timeout: IMPORT_TIMEOUT,
+    })
+    await expect(dialog).not.toBeVisible()
   })
 
   test('[P1] should validate Git URL format', async ({ page }) => {
     // GIVEN: User is on workspace page
-    await expect(page.getByRole('button', { name: /import codebase/i })).toBeVisible()
+    await expect(page.getByTestId('import-codebase-button')).toBeVisible()
 
     // WHEN: User opens import modal
-    await page.getByRole('button', { name: /import codebase/i }).click()
+    await page.getByTestId('import-codebase-button').click()
     await expect(page.locator('[role="dialog"]').or(page.locator('.modal'))).toBeVisible()
 
     // WHEN: User selects Git URL option
@@ -181,55 +158,24 @@ test.describe('Codebase Import @P1', () => {
   })
 
   test('[P1] should show loading state during import', async ({ page }) => {
-    // GIVEN: User is on workspace page
-    await expect(page.getByRole('button', { name: /import codebase/i })).toBeVisible()
+    const dialog = await submitGitImport(page)
 
-    // WHEN: User opens import modal and enters Git URL
-    await page.getByRole('button', { name: /import codebase/i }).click()
-    await expect(page.locator('[role="dialog"]').or(page.locator('.modal'))).toBeVisible()
-
-    const gitRadio = page.locator('input[type="radio"][value="git"]')
-    await gitRadio.click()
-
-    const gitUrlInput = page
-      .locator('input[placeholder*="https://github.com"]')
-      .or(page.locator('input[name="gitUrl"]'))
-    await gitUrlInput.fill('https://github.com/ShiftLeftSecurity/x42.git')
-
-    // WHEN: User submits the form
-    const submitButton = page.getByRole('button', { name: /^import$/i })
-    await submitButton.click()
-
-    // THEN: Loading indicator appears briefly
-    const loadingIndicator = page
-      .getByText(/importing|loading|please wait/i)
-      .or(page.locator('.spinner, .loading, [role="progressbar"]'))
-
-    // Check if loading state appears (it might be brief)
-    await expect(loadingIndicator.first())
-      .toBeVisible({ timeout: 2000 })
-      .catch(() => {
-        // Loading might complete too quickly, that's ok
-      })
+    await expect(dialog.getByRole('progressbar')).toBeVisible()
   })
 
   test('[P2] should allow canceling import', async ({ page }) => {
-    // GIVEN: User is on workspace page with import modal open
-    await page.getByRole('button', { name: /import codebase/i }).click()
-    await expect(page.locator('[role="dialog"]').or(page.locator('.modal'))).toBeVisible()
+    await page.getByTestId('import-codebase-button').click()
+    const dialog = page.getByRole('dialog')
+    await expect(dialog).toBeVisible()
 
-    // WHEN: User clicks cancel/close button
-    const cancelButton = page.getByRole('button', { name: /cancel|close/i }).first()
-    await cancelButton.click()
+    await dialog.getByRole('button', { name: 'Cancel' }).click()
 
-    // THEN: Modal closes
-    const modal = page.locator('[role="dialog"]').or(page.locator('.modal'))
-    await expect(modal).not.toBeVisible()
+    await expect(dialog).not.toBeVisible()
   })
 
   test('[P1] should switch between local and Git import types', async ({ page }) => {
     // GIVEN: User has import modal open
-    await page.getByRole('button', { name: /import codebase/i }).click()
+    await page.getByTestId('import-codebase-button').click()
     await expect(page.locator('[role="dialog"]').or(page.locator('.modal'))).toBeVisible()
 
     // WHEN: User selects Local Path
@@ -253,34 +199,13 @@ test.describe('Codebase Import @P1', () => {
     await expect(gitUrlInput).toBeVisible()
   })
 
-  test('[P1] should display import history after successful import', async ({ page }) => {
-    // GIVEN: User successfully imports a repository
-    await page.getByRole('button', { name: /import codebase/i }).click()
-    await expect(page.locator('[role="dialog"]').or(page.locator('.modal'))).toBeVisible()
+  test('[P1] should list the codebase after a successful import', async ({ page }) => {
+    await submitGitImport(page)
 
-    const gitRadio = page.locator('input[type="radio"][value="git"]')
-    await gitRadio.click()
-
-    const gitUrlInput = page
-      .locator('input[placeholder*="https://github.com"]')
-      .or(page.locator('input[name="gitUrl"]'))
-    await gitUrlInput.fill('https://github.com/ShiftLeftSecurity/x42.git')
-
-    const submitButton = page.getByRole('button', { name: /^import$/i })
-    await submitButton.click()
-
-    // Wait for import to complete
-    await page.waitForTimeout(2000)
-
-    // WHEN: User opens import modal again
-    const importButton = page.getByRole('button', { name: /import codebase/i })
-    if (await importButton.isVisible()) {
-      await importButton.click()
-
-      // THEN: Previously imported codebase might be shown in history/list
-      // (This is implementation-dependent, so we just verify modal opens)
-      await expect(page.locator('[role="dialog"]').or(page.locator('.modal'))).toBeVisible()
-    }
+    await expect(page.getByRole('button', { name: 'mitt.git' })).toBeVisible({
+      timeout: IMPORT_TIMEOUT,
+    })
+    await expect(page.getByTestId('status-completed')).toBeVisible({ timeout: IMPORT_TIMEOUT })
   })
 
   // Story 5.5-9: End-to-End Codebase Import Validation
@@ -301,10 +226,10 @@ test.describe('Codebase Import @P1', () => {
     })
 
     // GIVEN: User is on workspace page (NO MOCKING - real end-to-end test)
-    await expect(page.getByRole('button', { name: /import codebase/i })).toBeVisible()
+    await expect(page.getByTestId('import-codebase-button')).toBeVisible()
 
     // WHEN: User imports the Git repository
-    const importButton = page.getByRole('button', { name: /import codebase/i })
+    const importButton = page.getByTestId('import-codebase-button')
     await importButton.click()
 
     await expect(page.locator('[role="dialog"]').or(page.locator('.modal'))).toBeVisible()
@@ -560,10 +485,10 @@ test.describe('Codebase Import @P1', () => {
   // Story 6-4 Task 5: E2E test validating 3D mesh rendering
   test('[P1] should render actual 3D meshes for imported graph nodes', async ({ page }) => {
     // GIVEN: Import has completed and graph data is loaded (same as P0 test setup)
-    await expect(page.getByRole('button', { name: /import codebase/i })).toBeVisible()
+    await expect(page.getByTestId('import-codebase-button')).toBeVisible()
 
     // Import the Git repository
-    const importButton = page.getByRole('button', { name: /import codebase/i })
+    const importButton = page.getByTestId('import-codebase-button')
     await importButton.click()
 
     await expect(page.locator('[role="dialog"]').or(page.locator('.modal'))).toBeVisible()
@@ -847,10 +772,10 @@ test.describe('Codebase Import @P1', () => {
     testWorkspace,
   }) => {
     // GIVEN: User is on workspace page
-    await expect(page.getByRole('button', { name: /import codebase/i })).toBeVisible()
+    await expect(page.getByTestId('import-codebase-button')).toBeVisible()
 
     // WHEN: User imports local test fixture
-    const importButton = page.getByRole('button', { name: /import codebase/i })
+    const importButton = page.getByTestId('import-codebase-button')
     await importButton.click()
 
     await expect(page.locator('[role="dialog"]').or(page.locator('.modal'))).toBeVisible()
@@ -860,8 +785,7 @@ test.describe('Codebase Import @P1', () => {
     await localRadio.click()
 
     // Enter absolute path to test fixture
-    const testFixturePath =
-      '/Users/brianmehrman/projects/diagram_builder/tests/fixtures/test-codebase'
+    const testFixturePath = path.resolve('tests/fixtures/test-codebase')
     const localPathInput = page
       .locator('input[placeholder*="path"]')
       .or(page.locator('input[name="localPath"]'))
@@ -955,9 +879,9 @@ test.describe('Codebase Import @P1', () => {
   // Task 5: Error Handling Tests
   test.describe('Error Handling Validation @P1', () => {
     test('[P1] should handle invalid local path gracefully', async ({ page, testWorkspace }) => {
-      await expect(page.getByRole('button', { name: /import codebase/i })).toBeVisible()
+      await expect(page.getByTestId('import-codebase-button')).toBeVisible()
 
-      await page.getByRole('button', { name: /import codebase/i }).click()
+      await page.getByTestId('import-codebase-button').click()
       await expect(page.locator('[role="dialog"]').or(page.locator('.modal'))).toBeVisible()
 
       const localRadio = page.locator('input[type="radio"][value="local"]')
@@ -1003,9 +927,9 @@ test.describe('Codebase Import @P1', () => {
     })
 
     test('[P1] should handle invalid Git URL gracefully', async ({ page, testWorkspace }) => {
-      await expect(page.getByRole('button', { name: /import codebase/i })).toBeVisible()
+      await expect(page.getByTestId('import-codebase-button')).toBeVisible()
 
-      await page.getByRole('button', { name: /import codebase/i }).click()
+      await page.getByTestId('import-codebase-button').click()
       await expect(page.locator('[role="dialog"]').or(page.locator('.modal'))).toBeVisible()
 
       const gitRadio = page.locator('input[type="radio"][value="git"]')
@@ -1056,7 +980,7 @@ test.describe('Codebase Import @P1', () => {
     testWorkspace,
   }) => {
     // GIVEN: User is on workspace page
-    await expect(page.getByRole('button', { name: /import codebase/i })).toBeVisible()
+    await expect(page.getByTestId('import-codebase-button')).toBeVisible()
 
     // Get count of existing codebases before import
     const beforeData = await fetchWorkspaceCodebases(page, testWorkspace.id)
@@ -1065,7 +989,7 @@ test.describe('Codebase Import @P1', () => {
     const startTime = Date.now()
 
     // WHEN: User imports small Git repository (mitt has 2-3 TypeScript files)
-    const importButton = page.getByRole('button', { name: /import codebase/i })
+    const importButton = page.getByTestId('import-codebase-button')
     await importButton.click()
 
     await expect(page.locator('[role="dialog"]').or(page.locator('.modal'))).toBeVisible()

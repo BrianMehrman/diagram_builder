@@ -1,4 +1,5 @@
 import type { Tree, SyntaxNode } from 'tree-sitter'
+import { CLASS_NODE_TYPES } from '../analysis/class-extractor'
 
 /**
  * Represents an inheritance or implementation relationship
@@ -34,7 +35,7 @@ export function extractInheritance(tree: Tree): InheritanceRelationship[] {
 
   function traverse(node: SyntaxNode): void {
     // Extract class extends and implements
-    if (node.type === 'class_declaration' || node.type === 'class') {
+    if (CLASS_NODE_TYPES.includes(node.type)) {
       const className = extractClassName(node)
       if (className) {
         // Extract extends relationships

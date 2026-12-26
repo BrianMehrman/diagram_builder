@@ -484,6 +484,7 @@ workspacesRouter.post(
       status: codebase.status,
       importedAt: codebase.importedAt,
       ...(codebase.error && { error: codebase.error }),
+      ...(codebase.unparsedFileCount && { unparsedFileCount: codebase.unparsedFileCount }),
       ...(codebase.repositoryId && { repositoryId: codebase.repositoryId }),
     })
   })
@@ -521,6 +522,7 @@ workspacesRouter.get(
         status: c.status,
         importedAt: c.importedAt,
         ...(c.error && { error: c.error }),
+        ...(c.unparsedFileCount && { unparsedFileCount: c.unparsedFileCount }),
         ...(c.repositoryId && { repositoryId: c.repositoryId }),
       })),
     })
@@ -561,6 +563,7 @@ workspacesRouter.get(
       status: codebase.status,
       importedAt: codebase.importedAt,
       ...(codebase.error && { error: codebase.error }),
+      ...(codebase.unparsedFileCount && { unparsedFileCount: codebase.unparsedFileCount }),
       ...(codebase.repositoryId && { repositoryId: codebase.repositoryId }),
     })
   })

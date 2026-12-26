@@ -8,6 +8,7 @@
 import { useState, useMemo } from 'react'
 import * as THREE from 'three'
 import { Text, Edges } from '@react-three/drei'
+import { BuildingLabel } from './BuildingLabel'
 import { useCanvasStore } from '../../store'
 import { getBuildingConfig } from '../buildingGeometry'
 import {
@@ -155,7 +156,7 @@ export function InterfaceBuilding({
           {methodCount} methods
         </Text>
       )}
-      <Text
+      <BuildingLabel
         position={[0, height + 0.5, 0]}
         fontSize={0.35}
         color="#94a3b8"
@@ -165,7 +166,7 @@ export function InterfaceBuilding({
         outlineColor="#000000"
       >
         {fileName}
-      </Text>
+      </BuildingLabel>
       {/* Method rooms — visible at LOD 3+ */}
       {showRooms && (
         <group position={[0, 0, 0]}>

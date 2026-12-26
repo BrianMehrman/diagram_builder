@@ -73,6 +73,13 @@ function complex(x) {
       expect(metrics.averageComplexity).toBe(3)
     })
 
+    it('should not count the function keyword as a separate function', () => {
+      const code = 'const f = function (x) { if (x > 0) { return 1 } if (x < 0) { return 2 } }'
+      const { tree } = parseContent(code, 'javascript')
+
+      expect(calculateMetrics(tree, code).averageComplexity).toBe(3)
+    })
+
     it('should calculate complexity with loops', () => {
       const code = `
 function loop(arr) {

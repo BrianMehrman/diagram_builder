@@ -229,6 +229,16 @@ export class RadialCityLayoutEngine implements LayoutEngine {
     const allInternalForHierarchy = [...fileNodes, ...nonFileNodes]
     const { fileBlocks, orphans } = buildFileBlockHierarchy(allInternalForHierarchy)
 
+    // Orphans that no file block holds, grouped once here rather than once per district
+    const placedIds = new Set([...fileBlocks.values()].flat().map((n) => n.id))
+    const orphansByDirectory = new Map<string, IVMNode[]>()
+    for (const orphan of orphans) {
+      if (placedIds.has(orphan.id)) continue
+      const dir = extractDirectory(orphan.metadata?.path ?? orphan.metadata.label ?? '')
+      orphansByDirectory.set(dir, [...(orphansByDirectory.get(dir) ?? []), orphan])
+    }
+    const nodesById = new Map(graph.nodes.map((n) => [n.id, n]))
+
     // === Phase A: Position file blocks on rings ===
     const districtLayouts: DistrictLayout[] = []
     const districtArcs: DistrictArcMetadata[] = []
@@ -256,7 +266,7 @@ export class RadialCityLayoutEngine implements LayoutEngine {
         if (isCompound && assignment.nodeIds.length <= 3) {
           // Create compound block for small districts
           const districtFileNodes = assignment.nodeIds
-            .map((id) => graph.nodes.find((n) => n.id === id))
+            .map((id) => nodesById.get(id))
             .filter((n): n is IVMNode => n !== undefined)
 
           const compoundPos: Position3D = {
@@ -328,68 +338,38 @@ export class RadialCityLayoutEngine implements LayoutEngine {
           }
         }
 
-        // Handle orphan nodes for this district
-        const districtOrphans = orphans.filter((o) => {
-          // Check if orphan's parentId chain leads to a node in this district
-          return assignment.nodeIds.some((fid) => {
-            const children = fileBlocks.get(fid)
-            return children?.some((c) => c.id === o.id)
-          })
-        })
-
         // Remaining orphans for this district — create homeless block
-        const unassignedOrphans = orphans.filter((o) => {
-          // Orphans not assigned to any file block
-          for (const [, children] of fileBlocks) {
-            if (children.some((c) => c.id === o.id)) return false
+        const allOrphansForDistrict = orphansByDirectory.get(assignment.districtId) ?? []
+        if (allOrphansForDistrict.length > 0) {
+          const orphanTypes = allOrphansForDistrict.map((o) => o.type)
+          const orphanFootprint = calculateBlockFootprint(allOrphansForDistrict.length, orphanTypes)
+          const orphanChildren = placeChildrenInGrid(allOrphansForDistrict, orphanFootprint)
+
+          // Position orphan block at the end of the arc
+          const orphanAngle = arc.arcEnd - 0.01
+          const orphanPos: Position3D = {
+            x: Math.cos(orphanAngle) * radius,
+            y: 0,
+            z: Math.sin(orphanAngle) * radius,
           }
-          return true
-        })
 
-        // Filter to orphans that belong to this district (by directory)
-        const districtDir = assignment.districtId
-        const districtOrphanNodes = unassignedOrphans.filter((o) => {
-          const path = o.metadata?.path ?? o.metadata.label ?? ''
-          const dir = extractDirectory(path)
-          return dir === districtDir
-        })
+          const orphanBlock: BlockLayout = {
+            fileId: `${assignment.districtId}/__orphans__`,
+            position: orphanPos,
+            footprint: orphanFootprint,
+            children: orphanChildren,
+            isMerged: false,
+          }
 
-        if (districtOrphanNodes.length > 0 || districtOrphans.length > 0) {
-          const allOrphansForDistrict = [...districtOrphanNodes]
-          if (allOrphansForDistrict.length > 0) {
-            const orphanTypes = allOrphansForDistrict.map((o) => o.type)
-            const orphanFootprint = calculateBlockFootprint(
-              allOrphansForDistrict.length,
-              orphanTypes
-            )
-            const orphanChildren = placeChildrenInGrid(allOrphansForDistrict, orphanFootprint)
+          blocks.push(orphanBlock)
 
-            // Position orphan block at the end of the arc
-            const orphanAngle = arc.arcEnd - 0.01
-            const orphanPos: Position3D = {
-              x: Math.cos(orphanAngle) * radius,
-              y: 0,
-              z: Math.sin(orphanAngle) * radius,
-            }
-
-            const orphanBlock: BlockLayout = {
-              fileId: `${assignment.districtId}/__orphans__`,
-              position: orphanPos,
-              footprint: orphanFootprint,
-              children: orphanChildren,
-              isMerged: false,
-            }
-
-            blocks.push(orphanBlock)
-
-            // Publish orphan child positions
-            for (const child of orphanChildren) {
-              positions.set(child.nodeId, {
-                x: orphanPos.x + child.localPosition.x,
-                y: orphanPos.y + child.localPosition.y,
-                z: orphanPos.z + child.localPosition.z,
-              })
-            }
+          // Publish orphan child positions
+          for (const child of orphanChildren) {
+            positions.set(child.nodeId, {
+              x: orphanPos.x + child.localPosition.x,
+              y: orphanPos.y + child.localPosition.y,
+              z: orphanPos.z + child.localPosition.z,
+            })
           }
         }
 

@@ -21,6 +21,7 @@ export interface Codebase {
   fileCount?: number | null
   nodeCount?: number | null
   errorMessage?: string | null
+  unparsedFileCount?: number
   progress?: ImportProgress | null
 }
 
@@ -41,6 +42,7 @@ function transformCodebase(apiCodebase: ApiCodebase): Codebase {
     repositoryId: apiCodebase.repositoryId ?? null,
     createdAt: new Date(apiCodebase.importedAt),
     errorMessage: apiCodebase.error ?? null,
+    unparsedFileCount: apiCodebase.unparsedFileCount ?? 0,
     progress: apiCodebase.progress ?? null,
     fileCount: apiCodebase.fileCount ?? null,
     nodeCount: apiCodebase.nodeCount ?? null,

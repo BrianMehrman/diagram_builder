@@ -19,7 +19,20 @@ test.describe('Basic3D Layout @P1', () => {
       route.fulfill({
         status: 200,
         contentType: 'application/json',
-        body: JSON.stringify({ codebases: [] }),
+        body: JSON.stringify({
+          count: 1,
+          codebases: [
+            {
+              codebaseId: 'codebase-basic3d',
+              workspaceId: testWorkspace.id,
+              source: '/repos/basic3d',
+              type: 'local',
+              status: 'completed',
+              repositoryId: 'test-repo-basic3d',
+              importedAt: '2026-01-01T00:00:00.000Z',
+            },
+          ],
+        }),
       })
     })
 
@@ -116,18 +129,16 @@ test.describe('Basic3D Layout @P1', () => {
     await page.locator('[data-testid="layout-switcher-basic3d"]').click()
     await page.waitForTimeout(200)
 
-    // THEN: LOD controls are still visible in the right panel
-    // The LOD buttons are aria-labeled as "LOD N: <description>"
-    const lod0Button = page.locator('[aria-label="LOD 0: Files only"]')
-    await expect(lod0Button).toBeVisible()
-
-    // THEN: Can interact with LOD controls (click LOD level 2)
-    const lod2Button = page.locator('[aria-label="LOD 2: + Functions"]')
-    await expect(lod2Button).toBeVisible()
+    // THEN: The LOD buttons still work
+    const lod2Button = page.getByRole('button', { name: /^LOD 2:/ })
     await lod2Button.click()
 
-    // THEN: No page errors after LOD change in basic3d mode
-    // (Verified implicitly — if click throws, test fails)
+    // THEN: The level is pinned and manual mode is on
+    await expect(page.getByText('Level 2', { exact: true })).toBeVisible()
+    await expect(page.getByRole('button', { name: 'Toggle manual LOD override' })).toHaveAttribute(
+      'aria-pressed',
+      'true'
+    )
   })
 
   // ── window.__canvasStore integration ─────────────────────────────

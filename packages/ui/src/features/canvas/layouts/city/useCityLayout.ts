@@ -7,7 +7,7 @@
  * Extracted from CityView to enable sharing across sub-orchestrators.
  */
 
-import { useMemo, useEffect, useRef } from 'react'
+import { useMemo, useEffect } from 'react'
 import { withSpan } from '../../../../lib/telemetry'
 import { RadialCityLayoutEngine } from '../../layout/engines/radialCityLayout'
 import { flattenHierarchicalLayout } from '../../layout/hierarchicalUtils'
@@ -54,6 +54,31 @@ export interface CityLayoutResult {
   externalZones: ExternalZoneLayout[]
 }
 
+function computeLayout(graph: IVMGraph, density: number) {
+  return withSpan('ui.layout.compute', { node_count: graph.nodes.length }, () => {
+    const result = new RadialCityLayoutEngine().layout(graph, { density })
+    return { ...result, flatPositions: flattenHierarchicalLayout(result) }
+  })
+}
+
+type ComputedLayout = ReturnType<typeof computeLayout>
+const layoutCache = new WeakMap<IVMGraph, { density: number; layout: ComputedLayout }>()
+
+/** Several components use the layout of the same graph; compute it once for all of them */
+function getSharedLayout(graph: IVMGraph, density: number): ComputedLayout {
+  const cached = layoutCache.get(graph)
+  if (cached?.density === density) return cached.layout
+  const layout = computeLayout(graph, density)
+  layoutCache.set(graph, { density, layout })
+  return layout
+}
+
+/** Recursively collect all Module-tier groups from the hierarchy root */
+function getModuleGroups(root: GroupNode): GroupNode[] {
+  if (root.tier === SemanticTier.Module) return [root]
+  return root.children.flatMap(getModuleGroups)
+}
+
 /**
  * Computes the radial city layout for a graph.
  *
@@ -92,16 +117,7 @@ export function useCityLayout(): CityLayoutResult & { graph: IVMGraph } {
     return resolver.getView({ baseTier: SemanticTier.Symbol, focalNodeId: selectedNodeId }).graph
   }, [resolver, lodLevel, focusedGroupId, selectedNodeId])
 
-  const layout = useMemo(
-    () =>
-      withSpan('ui.layout.compute', { node_count: graph.nodes.length }, () => {
-        const engine = new RadialCityLayoutEngine()
-        const result = engine.layout(graph, { density: layoutDensity })
-        const flatPositions = flattenHierarchicalLayout(result)
-        return { ...result, flatPositions }
-      }),
-    [graph, layoutDensity]
-  )
+  const layout = useMemo(() => getSharedLayout(graph, layoutDensity), [graph, layoutDensity])
 
   // Publish flattened layout positions to store so camera flight can use them
   useEffect(() => {
@@ -111,54 +127,45 @@ export function useCityLayout(): CityLayoutResult & { graph: IVMGraph } {
   // Centroid computation: determine closest module group to camera and set focusedGroupId
   const setFocusedGroupId = useCanvasStore((s) => s.setFocusedGroupId)
   const parseResult = useCanvasStore((s) => s.parseResult)
-  const cameraPosX = useCanvasStore((s) => s.camera.position.x)
-  const cameraPosY = useCanvasStore((s) => s.camera.position.y)
-  const cameraPosZ = useCanvasStore((s) => s.camera.position.z)
-  const debounceRef = useRef<ReturnType<typeof setTimeout> | null>(null)
 
+  // Subscribes to the store directly so camera movement does not re-render the city
   useEffect(() => {
     if (!parseResult || !layout.flatPositions.size) return
 
-    if (debounceRef.current) clearTimeout(debounceRef.current)
-    debounceRef.current = setTimeout(() => {
-      function getModuleGroups(root: GroupNode): GroupNode[] {
-        if (root.tier === SemanticTier.Module) return [root]
-        return root.children.flatMap(getModuleGroups)
-      }
+    const centroids = getModuleGroups(parseResult.hierarchy.root).flatMap((group) => {
+      const points = group.nodeIds.flatMap((id) => layout.flatPositions.get(id) ?? [])
+      if (!points.length) return []
+      const mean = (axis: 'x' | 'y' | 'z') =>
+        points.reduce((sum, point) => sum + point[axis], 0) / points.length
+      return [{ id: group.id, x: mean('x'), y: mean('y'), z: mean('z') }]
+    })
 
-      const cameraPosition = { x: cameraPosX, y: cameraPosY, z: cameraPosZ }
-      const moduleGroups = getModuleGroups(parseResult.hierarchy.root)
+    const focusClosestGroup = () => {
+      const { position } = useCanvasStore.getState().camera
       let closestId: string | null = null
       let closestDist = Infinity
-
-      for (const group of moduleGroups) {
-        const groupPositions = group.nodeIds
-          .map((id) => layout.flatPositions.get(id))
-          .filter(Boolean) as { x: number; y: number; z: number }[]
-        if (!groupPositions.length) continue
-
-        const cx = groupPositions.reduce((s, p) => s + p.x, 0) / groupPositions.length
-        const cy = groupPositions.reduce((s, p) => s + p.y, 0) / groupPositions.length
-        const cz = groupPositions.reduce((s, p) => s + p.z, 0) / groupPositions.length
-
-        const dx = cameraPosition.x - cx
-        const dy = cameraPosition.y - cy
-        const dz = cameraPosition.z - cz
-        const dist = Math.sqrt(dx * dx + dy * dy + dz * dz)
-
+      for (const { id, x, y, z } of centroids) {
+        const dist = Math.hypot(position.x - x, position.y - y, position.z - z)
         if (dist < closestDist) {
           closestDist = dist
-          closestId = group.id
+          closestId = id
         }
       }
-
       setFocusedGroupId(closestId)
-    }, 300)
+    }
+
+    let timer = setTimeout(focusClosestGroup, 300)
+    const unsubscribe = useCanvasStore.subscribe((state, previous) => {
+      if (state.camera.position === previous.camera.position) return
+      clearTimeout(timer)
+      timer = setTimeout(focusClosestGroup, 300)
+    })
 
     return () => {
-      if (debounceRef.current) clearTimeout(debounceRef.current)
+      unsubscribe()
+      clearTimeout(timer)
     }
-  }, [layout.flatPositions, parseResult, cameraPosX, cameraPosY, cameraPosZ, setFocusedGroupId])
+  }, [layout.flatPositions, parseResult, setFocusedGroupId])
 
   const groundWidth = layout.bounds.max.x - layout.bounds.min.x
   const groundDepth = layout.bounds.max.z - layout.bounds.min.z

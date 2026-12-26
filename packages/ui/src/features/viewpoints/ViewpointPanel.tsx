@@ -38,7 +38,12 @@ export function ViewpointPanel({ className = '' }: ViewpointPanelProps) {
       {/* Content */}
       <div className="p-4">
         {showCreator ? (
-          <ViewpointCreator onViewpointCreated={() => setShowCreator(false)} className="mb-4" />
+          <ViewpointCreator
+            defaultOpen
+            onViewpointCreated={() => setShowCreator(false)}
+            onCancel={() => setShowCreator(false)}
+            className="mb-4"
+          />
         ) : null}
 
         <ViewpointList />

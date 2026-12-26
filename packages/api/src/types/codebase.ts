@@ -76,6 +76,8 @@ export interface Codebase {
   status: CodebaseStatus
   /** Error message (if failed) */
   error?: string
+  /** Files kept in the graph without contents because they could not be parsed */
+  unparsedFileCount?: number
   /** Neo4j Repository node ID (when parsing completed) */
   repositoryId?: string
   /** Import timestamp */
@@ -122,6 +124,8 @@ export interface UpdateCodebaseStatusInput {
   status: CodebaseStatus
   /** Error message (if failed) */
   error?: string
+  /** Files kept in the graph without contents because they could not be parsed */
+  unparsedFileCount?: number
   /** Repository ID (if completed) */
   repositoryId?: string
 }

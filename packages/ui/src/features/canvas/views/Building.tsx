@@ -6,7 +6,7 @@
  */
 
 import { useState, useMemo } from 'react'
-import { Text } from '@react-three/drei'
+import { BuildingLabel } from '../components/buildings/BuildingLabel'
 import { useCanvasStore } from '../store'
 import { useTransitMapStyle } from '../hooks/useTransitMapStyle'
 import { useFocusedConnections } from '../hooks/useFocusedConnections'
@@ -107,7 +107,7 @@ export function Building({ node, position, encodingOptions, graph }: BuildingPro
       )}
 
       {/* Building label */}
-      <Text
+      <BuildingLabel
         position={[0, buildingHeight + 0.5, 0]}
         fontSize={0.35}
         color="#ffffff"
@@ -117,7 +117,7 @@ export function Building({ node, position, encodingOptions, graph }: BuildingPro
         outlineColor="#000000"
       >
         {fileName}
-      </Text>
+      </BuildingLabel>
     </group>
   )
 }

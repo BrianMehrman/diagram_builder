@@ -11,6 +11,7 @@
 import { useState, useMemo } from 'react'
 import * as THREE from 'three'
 import { Text } from '@react-three/drei'
+import { BuildingLabel } from './BuildingLabel'
 import { useCanvasStore } from '../../store'
 import { getBuildingConfig } from '../buildingGeometry'
 import { BASE_CLASS_COLOR, BASE_CLASS_EMISSIVE } from '../../views/colorUtils'
@@ -165,7 +166,7 @@ export function BaseClassBuilding({
           {methodCount} methods
         </Text>
       )}
-      <Text
+      <BuildingLabel
         position={[0, height + 0.5, 0]}
         fontSize={0.35}
         color={BASE_CLASS_COLOR}
@@ -175,7 +176,7 @@ export function BaseClassBuilding({
         outlineColor="#000000"
       >
         {fileName}
-      </Text>
+      </BuildingLabel>
       {sortedMethods && sortedMethods.length > 0 && (
         <FloorLabels
           methods={sortedMethods}

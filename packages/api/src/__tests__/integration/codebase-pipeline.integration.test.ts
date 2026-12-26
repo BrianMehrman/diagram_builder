@@ -9,9 +9,11 @@
  */
 
 import { describe, it, expect, beforeAll, afterAll, beforeEach, afterEach, vi } from 'vitest'
+import type { Server } from 'node:http'
 import request from 'supertest'
 import path from 'path'
-import app from '../../index'
+import api from '../../index'
+import { startTestServer } from '../../test-utils/test-server'
 import { generateToken } from '../../auth/jwt'
 import { getDriver } from '../../database/neo4j-config'
 import type { IVMGraph } from '@diagram-builder/core'
@@ -224,6 +226,7 @@ vi.mock('../../database/query-utils', () => ({
         branch: c.branch,
         status: c.status,
         error: c.error,
+        unparsedFileCount: c.unparsedFileCount,
         repositoryId: c.repositoryId,
         importedAt: c.importedAt,
         updatedAt: c.updatedAt,
@@ -284,6 +287,7 @@ vi.mock('../../database/query-utils', () => ({
           branch: codebase.branch,
           status: codebase.status,
           error: codebase.error,
+          unparsedFileCount: codebase.unparsedFileCount,
           repositoryId: codebase.repositoryId,
           importedAt: codebase.importedAt,
           updatedAt: codebase.updatedAt,
@@ -329,8 +333,8 @@ vi.mock('../../database/query-utils', () => ({
       return []
     }
 
-    // Edge storage: MATCH (source {id: $sourceId}) MATCH (target {id: $targetId}) MERGE (source)-[rel:TYPE {id: $id}]->(target)
-    if (query.includes('MATCH (source {id: $sourceId})')) {
+    // Edge storage: MATCH (source:Label {repositoryId, id: $sourceId}) MATCH (target ...) MERGE (source)-[rel:TYPE {id: $id}]->(target)
+    if (query.includes('id: $sourceId})')) {
       const edgeId = params.id as string
       const sourceId = params.sourceId as string
       // Find the repo this edge belongs to via its source node
@@ -453,6 +457,13 @@ vi.mock('../../database/query-utils', () => ({
 }))
 
 describe('[Integration] Codebase Import Pipeline', () => {
+  let app: Server
+
+  beforeAll(async () => {
+    app = await startTestServer(api)
+    return () => void app.close()
+  })
+
   let authToken: string
   let testWorkspaceId: string
   let testUserId: string
@@ -680,6 +691,27 @@ describe('[Integration] Codebase Import Pipeline', () => {
       expect(graph.metadata.stats.totalNodes).toBe(graph.nodes.length)
       expect(graph.metadata.stats.totalEdges).toBe(graph.edges.length)
     }, 60000) // 60 second timeout for full pipeline
+
+    it('should report how many files could not be parsed', async () => {
+      const base = `/api/workspaces/${testWorkspaceId}/codebases`
+      const importRes = await request(app)
+        .post(base)
+        .set('Authorization', `Bearer ${authToken}`)
+        .send({ source: SMALL_TS_REPO, type: 'local' })
+      const codebaseId = importRes.body.codebaseId as string
+      await vi.waitFor(() => expect(mockCodebases.get(codebaseId)?.status).toBe('completed'), 30000)
+      mockCodebases.get(codebaseId)!.unparsedFileCount = 2
+
+      const one = await request(app)
+        .get(`${base}/${codebaseId}`)
+        .set('Authorization', `Bearer ${authToken}`)
+      const list = await request(app).get(base).set('Authorization', `Bearer ${authToken}`)
+
+      expect(one.body.unparsedFileCount).toBe(2)
+      expect(
+        list.body.codebases.find((c: { codebaseId: string }) => c.codebaseId === codebaseId)
+      ).toMatchObject({ unparsedFileCount: 2 })
+    }, 60000)
 
     it('should handle multiple concurrent imports', async () => {
       // Import same repo twice concurrently

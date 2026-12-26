@@ -121,9 +121,7 @@ import { test, expect } from '../support/fixtures';
 
 test('my test', async ({ page, mockGraph }) => {
   // Mock graph data automatically
-  const graph = await mockGraph({
-    metadata: { totalNodes: 50 }
-  });
+  const graph = await mockGraph();
 
   await page.goto('/canvas');
   // ... test assertions
@@ -203,12 +201,12 @@ Reports are saved to:
 ## CI/CD
 
 In CI environments:
-- Tests run on all browsers (chromium, firefox, webkit)
+- Tests run on Chromium only
 - Retries: 2 attempts on failure
 - Workers: 1 (serial execution to avoid flakiness)
 
 ```bash
-CI=1 npm run test:e2e
+CI=1 npm run test:e2e -- --project=chromium
 ```
 
 ## Best Practices

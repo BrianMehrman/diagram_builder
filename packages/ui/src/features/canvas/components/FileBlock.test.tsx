@@ -75,4 +75,15 @@ describe('FileBlock', () => {
     )
     expect(container.textContent).not.toContain('AuthService.ts')
   })
+
+  it('draws the see-through ground once per frame, not once per side', () => {
+    const { container } = render(
+      <FileBlock block={mergedBlock} districtColor="#2d3a4a" lodLevel={1} />
+    )
+    const material = container.querySelector('meshbasicmaterial')!
+    // jsdom drops this unknown attribute, so read the prop React received
+    const key = Object.keys(material).find((k) => k.startsWith('__reactProps'))!
+    const props = (material as unknown as Record<string, { forceSinglePass?: boolean }>)[key]
+    expect(props?.forceSinglePass).toBe(true)
+  })
 })

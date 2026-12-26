@@ -503,4 +503,24 @@ describe('focusedGroupId centroid computation', () => {
     const focusedGroupId = useCanvasStore.getState().focusedGroupId
     expect(focusedGroupId).toBe('group:mod1')
   })
+
+  it('updates the focused group after the camera moves, without re-rendering', () => {
+    const parseResult = buildCentroidTestParseResult()
+    mockPositions.set('file:a', { x: 10, y: 0, z: 10 })
+    useCanvasStore.setState({ resolver: createViewResolver(parseResult), parseResult })
+    let renders = 0
+    renderHook(() => {
+      renders++
+      return useCityLayout()
+    })
+    vi.advanceTimersByTime(350)
+    useCanvasStore.setState({ focusedGroupId: null })
+    renders = 0
+
+    useCanvasStore.getState().setCameraPosition({ x: 5, y: 5, z: 5 })
+    expect(renders).toBe(0)
+
+    vi.advanceTimersByTime(350)
+    expect(useCanvasStore.getState().focusedGroupId).toBe('group:mod1')
+  })
 })

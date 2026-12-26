@@ -7,7 +7,8 @@
  */
 
 import { describe, it, expect, vi, beforeEach } from 'vitest'
-import { render } from '@testing-library/react'
+import { Profiler } from 'react'
+import { act, render } from '@testing-library/react'
 import { CityView } from './CityView'
 import { useCanvasStore } from '../../store'
 import type { IVMGraph, IVMNode, IVMEdge } from '../../../../shared/types'
@@ -143,7 +144,11 @@ vi.mock('../../components/signs', () => ({
   getSignType: () => 'nameplate',
   getSignVisibility: () => true,
   renderSign: (props: Record<string, unknown>) => (
-    <div key={props.key as string} data-testid={`sign-${props.key}`} />
+    <div
+      key={props.key as string}
+      data-testid={`sign-${props.key}`}
+      data-visible={String(props.visible)}
+    />
   ),
 }))
 
@@ -650,6 +655,40 @@ describe('CityView', () => {
       const edges = queryAllByTestId(/^city-edge-/)
       // Only the 2 imports edges, not the contains edge
       expect(edges.length).toBe(2)
+    })
+  })
+
+  describe('signs at city zoom', () => {
+    it.each([
+      [1, 'false'],
+      [2, 'true'],
+    ])('at LOD %i sets building sign visibility to %s', (lodLevel, visible) => {
+      const graph = createTestGraph()
+      setupPositions(graph)
+      useCanvasStore.getState().setLodLevel(lodLevel)
+
+      const { getByTestId, getAllByTestId } = render(<CityView />)
+
+      expect(getByTestId('sign-sign-class-b').dataset.visible).toBe(visible)
+      expect(getAllByTestId(/^sign-district-sign-/)[0]?.dataset.visible).toBe('true')
+    })
+  })
+
+  describe('camera movement', () => {
+    it('does not re-render the city when only the camera moves', () => {
+      const graph = createTestGraph()
+      setupPositions(graph)
+      const onRender = vi.fn()
+      render(
+        <Profiler id="city" onRender={onRender}>
+          <CityView />
+        </Profiler>
+      )
+      onRender.mockClear()
+
+      act(() => useCanvasStore.getState().setCameraPosition({ x: 40, y: 50, z: 60 }))
+
+      expect(onRender).not.toHaveBeenCalled()
     })
   })
 

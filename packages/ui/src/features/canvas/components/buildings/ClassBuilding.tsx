@@ -8,6 +8,7 @@
 import { useState, useMemo } from 'react'
 import * as THREE from 'three'
 import { Text } from '@react-three/drei'
+import { BuildingLabel } from './BuildingLabel'
 import { useCanvasStore } from '../../store'
 import { getBuildingConfig } from '../buildingGeometry'
 import { getDirectoryFromLabel, getDirectoryColor } from '../../views/colorUtils'
@@ -159,7 +160,7 @@ export function ClassBuilding({
           {methodCount} methods
         </Text>
       )}
-      <Text
+      <BuildingLabel
         position={[0, height + 0.5, 0]}
         fontSize={0.35}
         color="#ffffff"
@@ -169,7 +170,7 @@ export function ClassBuilding({
         outlineColor="#000000"
       >
         {fileName}
-      </Text>
+      </BuildingLabel>
       {/* Floor labels at LOD 3+ (alongside rooms) */}
       {sortedMethods && sortedMethods.length > 0 && (
         <FloorLabels

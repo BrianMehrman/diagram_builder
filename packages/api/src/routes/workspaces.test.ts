@@ -13,12 +13,14 @@
  */
 
 import { describe, it, expect, beforeAll, afterAll, vi, beforeEach } from 'vitest'
+import type { Server } from 'node:http'
 import request from 'supertest'
-import express, { Express } from 'express'
+import express from 'express'
 import { workspacesRouter } from './workspaces'
 import { errorHandler } from '../middleware/error-handler'
 import { generateToken } from '../auth/jwt'
 import * as cacheUtils from '../cache/cache-utils'
+import { startTestServer } from '../test-utils/test-server'
 
 // Mock data store for workspaces
 const mockWorkspaces = new Map<string, Record<string, unknown>>()
@@ -261,25 +263,28 @@ vi.mock('../cache/cache-utils', () => ({
 }))
 
 describe('Workspace Endpoints', () => {
-  let app: Express
+  let app: Server
   let authToken: string
   let authToken2: string
   const TEST_SECRET = 'test-secret-key-at-least-32-characters-long-for-testing'
   let originalEnv: NodeJS.ProcessEnv
 
-  beforeAll(() => {
+  beforeAll(async () => {
     originalEnv = { ...process.env }
     process.env.JWT_SECRET = TEST_SECRET
 
     // Create Express app for testing
-    app = express()
-    app.use(express.json())
-    app.use('/api/workspaces', workspacesRouter)
-    app.use(errorHandler)
+    const api = express()
+    api.use(express.json())
+    api.use('/api/workspaces', workspacesRouter)
+    api.use(errorHandler)
 
     // Generate JWT tokens for two different users
     authToken = generateToken({ userId: 'user-123', email: 'user1@example.com' })
     authToken2 = generateToken({ userId: 'user-456', email: 'user2@example.com' })
+
+    app = await startTestServer(api)
+    return () => void app.close()
   })
 
   afterAll(() => {

@@ -5,7 +5,7 @@
  * FOV indicator, and collapsible panel.
  */
 
-import { useState, useCallback } from 'react'
+import { useState, useCallback, type ComponentProps } from 'react'
 import { FileTreeView } from './FileTreeView'
 import { SpatialOverview } from './SpatialOverview'
 import { useCanvasStore } from '../canvas/store'
@@ -29,6 +29,14 @@ interface MiniMapProps {
 
 type ViewMode = 'tree' | 'spatial'
 
+/** Follows the camera here so its movement does not re-render the file tree */
+function LiveSpatialOverview(
+  props: Omit<ComponentProps<typeof SpatialOverview>, 'cameraPosition' | 'cameraTarget'>
+) {
+  const { position, target } = useCanvasStore((s) => s.camera)
+  return <SpatialOverview {...props} cameraPosition={position} cameraTarget={target} />
+}
+
 /**
  * MiniMap component
  */
@@ -38,12 +46,6 @@ export function MiniMap({ nodes = [], className = '' }: MiniMapProps) {
 
   const selectedNodeId = useCanvasStore((state) => state.selectedNodeId)
   const selectNode = useCanvasStore((state) => state.selectNode)
-  const cameraPosX = useCanvasStore((s) => s.camera.position.x)
-  const cameraPosY = useCanvasStore((s) => s.camera.position.y)
-  const cameraPosZ = useCanvasStore((s) => s.camera.position.z)
-  const cameraTargetX = useCanvasStore((s) => s.camera.target.x)
-  const cameraTargetY = useCanvasStore((s) => s.camera.target.y)
-  const cameraTargetZ = useCanvasStore((s) => s.camera.target.z)
 
   const { flyToNode } = useCameraFlight()
 
@@ -132,11 +134,9 @@ export function MiniMap({ nodes = [], className = '' }: MiniMapProps) {
                 selectedNodeId={selectedNodeId}
               />
             ) : (
-              <SpatialOverview
+              <LiveSpatialOverview
                 nodes={nodes}
                 selectedNodeId={selectedNodeId}
-                cameraPosition={{ x: cameraPosX, y: cameraPosY, z: cameraPosZ }}
-                cameraTarget={{ x: cameraTargetX, y: cameraTargetY, z: cameraTargetZ }}
                 onNodeClick={handleNodeClick}
               />
             )}

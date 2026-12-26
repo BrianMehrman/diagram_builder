@@ -15,8 +15,9 @@
  */
 
 import { useState, useMemo } from 'react'
-import { Text } from '@react-three/drei'
+import { BuildingLabel } from './BuildingLabel'
 import { useCanvasStore } from '../../store'
+import { KIOSK_AWNING_COLOR, KIOSK_COLOR, KIOSK_HOVER_COLOR } from './kioskColors'
 import { getBuildingConfig } from '../buildingGeometry'
 import { KIOSK_AWNING_OVERHANG, KIOSK_AWNING_THICKNESS } from '../../views/heightUtils'
 import { getNodeFocusOpacity } from '../../views/focusUtils'
@@ -24,13 +25,6 @@ import { useTransitMapStyle } from '../../hooks/useTransitMapStyle'
 import { useFocusedConnections } from '../../hooks/useFocusedConnections'
 import type { TypedBuildingProps } from './types'
 import type { EncodedHeightOptions } from '../../views/heightUtils'
-
-/** Base kiosk body colour (warm amber). */
-const KIOSK_COLOR = '#f59e0b'
-/** Awning colour (slightly darker amber). */
-const KIOSK_AWNING_COLOR = '#b45309'
-/** Hover highlight colour. */
-const KIOSK_HOVER_COLOR = '#fbbf24'
 
 interface FunctionShopProps extends TypedBuildingProps {
   encodingOptions?: EncodedHeightOptions
@@ -107,7 +101,7 @@ export function FunctionShop({ node, position, encodingOptions, graph }: Functio
         />
       </mesh>
 
-      <Text
+      <BuildingLabel
         position={[0, height + 0.4, 0]}
         fontSize={0.25}
         color="#ffffff"
@@ -117,7 +111,7 @@ export function FunctionShop({ node, position, encodingOptions, graph }: Functio
         outlineColor="#000000"
       >
         {fileName}
-      </Text>
+      </BuildingLabel>
     </group>
   )
 }

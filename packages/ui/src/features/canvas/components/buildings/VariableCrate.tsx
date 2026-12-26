@@ -5,7 +5,7 @@
  */
 
 import { useState, useMemo } from 'react'
-import { Text } from '@react-three/drei'
+import { BuildingLabel } from './BuildingLabel'
 import { useCanvasStore } from '../../store'
 import { getBuildingConfig } from '../buildingGeometry'
 import { useTransitMapStyle } from '../../hooks/useTransitMapStyle'
@@ -60,7 +60,7 @@ export function VariableCrate({ node, position, graph: _graph }: TypedBuildingPr
           transparent={transitStyle.transparent}
         />
       </mesh>
-      <Text
+      <BuildingLabel
         position={[0, width + 0.3, 0]}
         fontSize={0.25}
         color="#d4a574"
@@ -70,7 +70,7 @@ export function VariableCrate({ node, position, graph: _graph }: TypedBuildingPr
         outlineColor="#000000"
       >
         {fileName}
-      </Text>
+      </BuildingLabel>
     </group>
   )
 }

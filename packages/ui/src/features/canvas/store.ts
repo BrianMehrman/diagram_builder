@@ -228,6 +228,10 @@ interface CanvasState {
 
   setParseResult: (result: ParseResult) => void
   setActiveLayout: (layout: 'city' | 'basic3d') => void
+
+  // Draw calls in the last measured frame (shown in the HUD)
+  drawCalls: number
+  setDrawCalls: (drawCalls: number) => void
   setFocusedGroupId: (id: string | null) => void
 
   // Reset to defaults
@@ -493,6 +497,9 @@ export const useCanvasStore = create<CanvasState>((set) => ({
   focusedGroupId: null,
   setParseResult: (result) => set({ parseResult: result, resolver: createViewResolver(result) }),
   setActiveLayout: (layout) => set({ activeLayout: layout }),
+
+  drawCalls: 0,
+  setDrawCalls: (drawCalls) => set({ drawCalls }),
   setFocusedGroupId: (id) => set({ focusedGroupId: id }),
 
   // Reset

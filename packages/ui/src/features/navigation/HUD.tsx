@@ -4,10 +4,10 @@
  * Heads-up display showing real-time workspace statistics.
  * Uses semantic HTML (dl/dt/dd) with ARIA attributes for accessibility.
  *
- * Stats: Nodes, Files, FPS, Control Mode, LOD, Camera Coords, Selected/Hovered Node
+ * Stats: Nodes, Files, FPS, Draw Calls, Control Mode, LOD, Camera Coords, Selected/Hovered Node
  */
 
-import { useEffect, useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import { useCanvasStore } from '../canvas/store'
 import type { IVMNode } from '../../shared/types'
 
@@ -16,13 +16,21 @@ interface HUDProps {
   className?: string
 }
 
+/** Separate component so camera movement re-renders only this line */
+function CameraCoordinates() {
+  const { x, y, z } = useCanvasStore((state) => state.camera.position)
+  return (
+    <div className="font-mono text-[10px] text-gray-300">
+      {x.toFixed(2)}, {y.toFixed(2)}, {z.toFixed(2)}
+    </div>
+  )
+}
+
 export function HUD({ nodes = [], className = '' }: HUDProps) {
   const selectedNodeId = useCanvasStore((state) => state.selectedNodeId)
   const hoveredNodeId = useCanvasStore((state) => state.hoveredNodeId)
   const controlMode = useCanvasStore((state) => state.controlMode)
-  const cameraPosX = useCanvasStore((s) => s.camera.position.x)
-  const cameraPosY = useCanvasStore((s) => s.camera.position.y)
-  const cameraPosZ = useCanvasStore((s) => s.camera.position.z)
+  const drawCalls = useCanvasStore((state) => state.drawCalls)
   const lodLevel = useCanvasStore((state) => state.lodLevel)
   const layoutPositions = useCanvasStore((state) => state.layoutPositions)
   const [fps, setFps] = useState(0)
@@ -43,17 +51,17 @@ export function HUD({ nodes = [], className = '' }: HUDProps) {
         lastTime = currentTime
       }
 
-      requestAnimationFrame(measureFps)
+      rafId = requestAnimationFrame(measureFps)
     }
 
-    const rafId = requestAnimationFrame(measureFps)
+    let rafId = requestAnimationFrame(measureFps)
     return () => cancelAnimationFrame(rafId)
   }, [])
 
   const selectedNode = nodes.find((n) => n.id === selectedNodeId)
   const hoveredNode = nodes.find((n) => n.id === hoveredNodeId)
   const totalNodes = nodes.length
-  const fileCount = nodes.filter((n) => n.type === 'file').length
+  const fileCount = useMemo(() => nodes.filter((n) => n.type === 'file').length, [nodes])
 
   const fpsColorClass = fps > 30 ? 'text-green-400' : 'text-red-400'
   const modeLabel = controlMode === 'fly' ? 'Fly' : 'Orbit'
@@ -89,6 +97,14 @@ export function HUD({ nodes = [], className = '' }: HUDProps) {
           </dd>
         </div>
 
+        {/* Draw calls: what limits the frame rate */}
+        <div className="flex justify-between items-center">
+          <dt className="text-gray-400">Draws</dt>
+          <dd className="font-semibold" data-testid="draw-calls-value">
+            {drawCalls}
+          </dd>
+        </div>
+
         {/* Control Mode */}
         <div className="flex justify-between items-center">
           <dt className="text-gray-400">Mode</dt>
@@ -105,9 +121,7 @@ export function HUD({ nodes = [], className = '' }: HUDProps) {
       {/* Camera Coordinates */}
       <div className="border-t border-gray-600 mt-2 pt-2">
         <div className="text-gray-400 text-[10px] uppercase tracking-wide mb-1">Camera</div>
-        <div className="font-mono text-[10px] text-gray-300">
-          {cameraPosX.toFixed(2)}, {cameraPosY.toFixed(2)}, {cameraPosZ.toFixed(2)}
-        </div>
+        <CameraCoordinates />
       </div>
 
       {/* Selected Node Info */}
