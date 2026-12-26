@@ -67,8 +67,9 @@ export async function assertWorkspaceMember(
 /**
  * Requires that the repository belongs to a workspace the user is a member of.
  * A workspace owns a repository when one of its codebases was parsed into it, or when the
- * workspace lists it (as seeded sample repositories are). A repository that no workspace
- * owns is denied.
+ * workspace is linked to it with HAS_REPOSITORY (as seeded sample repositories are). The
+ * workspace's own `repositories` list is NOT used: callers can write it. A repository that no
+ * workspace owns is denied.
  *
  * @throws ForbiddenError (403) when the user has no access, including when no workspace owns it
  */
@@ -84,10 +85,10 @@ export async function assertRepositoryAccess(
     `
     MATCH (w:Workspace)
     WHERE EXISTS { (w)-[:CONTAINS]->(:Codebase)-[:PARSED_INTO]->(:Repository {id: $repositoryId}) }
-       OR w.repositories CONTAINS $quotedId
+       OR EXISTS { (w)-[:HAS_REPOSITORY]->(:Repository {id: $repositoryId}) }
     RETURN w.members AS members
     `,
-    { repositoryId, quotedId: JSON.stringify(repositoryId) }
+    { repositoryId }
   )
 
   if (rows.some((row) => includesUser(parseMembers(row.members), userId))) {

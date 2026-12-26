@@ -142,4 +142,89 @@ describe('runParseInChild', () => {
     ).rejects.toBeInstanceOf(ParseTimeoutError)
     expect(await leftoverClones()).toEqual(before)
   }, 30000)
+
+  describe('processes the worker starts', () => {
+    // A worker that starts a long-running grandchild (as `git clone` is) and then waits
+    const writeStandIn = async (dir: string): Promise<{ script: string; pidFile: string }> => {
+      const pidFile = path.join(dir, 'grandchild.pid')
+      const script = path.join(dir, 'worker.js')
+      await fs.writeFile(
+        script,
+        `const { spawn } = require('node:child_process')
+const fs = require('node:fs')
+const grandchild = spawn('sleep', ['300'], { stdio: 'ignore' })
+fs.writeFileSync(${JSON.stringify(pidFile)}, String(grandchild.pid))
+process.once('message', (m) => { if (m.name === 'finish') process.send({ type: 'error', message: 'done' }) })
+setInterval(() => {}, 1000)
+`
+      )
+      return { script, pidFile }
+    }
+    // A killed process is reaped by the system a moment later
+    const expectGone = async (pid: number): Promise<void> => {
+      for (let i = 0; i < 40 && processExists(pid); i++) await new Promise((r) => setTimeout(r, 50))
+      expect(processExists(pid)).toBe(false)
+    }
+    const readPid = async (file: string): Promise<number> => {
+      for (let i = 0; i < 50; i++) {
+        try {
+          return Number(await fs.readFile(file, 'utf8'))
+        } catch {
+          await new Promise((r) => setTimeout(r, 50))
+        }
+      }
+      throw new Error('stand-in grandchild never started')
+    }
+
+    it('ends a grandchild when the parse times out', async () => {
+      const dir = await fs.mkdtemp(path.join(os.tmpdir(), 'standin-'))
+      try {
+        const { script, pidFile } = await writeStandIn(dir)
+        const run = runParseInChild({ path: dir }, 'x', {
+          timeoutMs: 800,
+          worker: { script, execArgv: [] },
+        })
+        const grandchild = await readPid(pidFile)
+        expect(processExists(grandchild)).toBe(true)
+        await expect(run).rejects.toBeInstanceOf(ParseTimeoutError)
+        await expectGone(grandchild)
+      } finally {
+        await fs.rm(dir, { recursive: true, force: true })
+      }
+    }, 20000)
+
+    it('ends a grandchild when the worker crashes', async () => {
+      const dir = await fs.mkdtemp(path.join(os.tmpdir(), 'standin-'))
+      try {
+        const { script, pidFile } = await writeStandIn(dir)
+        const run = runParseInChild({ path: dir }, 'x', {
+          timeoutMs: 60000,
+          worker: { script, execArgv: [] },
+        })
+        const grandchild = await readPid(pidFile)
+        process.kill(activeParserPids()[0] as number, 'SIGKILL')
+        await expect(run).rejects.toThrow(/stopped unexpectedly/)
+        await expectGone(grandchild)
+      } finally {
+        await fs.rm(dir, { recursive: true, force: true })
+      }
+    }, 20000)
+
+    it('ends a grandchild when the API shuts down', async () => {
+      const dir = await fs.mkdtemp(path.join(os.tmpdir(), 'standin-'))
+      try {
+        const { script, pidFile } = await writeStandIn(dir)
+        const run = runParseInChild({ path: dir }, 'x', {
+          timeoutMs: 60000,
+          worker: { script, execArgv: [] },
+        })
+        const grandchild = await readPid(pidFile)
+        killActiveParsers()
+        await run.catch(() => undefined)
+        await expectGone(grandchild)
+      } finally {
+        await fs.rm(dir, { recursive: true, force: true })
+      }
+    }, 20000)
+  })
 })

@@ -55,7 +55,7 @@ export function errorHandler(err: Error, req: Request, res: Response, _next: Nex
     type,
     message: redactSecrets(err.message),
     path: req.path,
-    ...(process.env.NODE_ENV === 'development' && { stack: err.stack }),
+    ...(process.env.NODE_ENV === 'development' && err.stack && { stack: redactSecrets(err.stack) }),
   })
 
   // Send RFC 7807 response

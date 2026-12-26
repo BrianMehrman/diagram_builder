@@ -70,6 +70,22 @@ interface Neo4jEdge {
   circular?: boolean
   reference?: string
   properties?: Record<string, unknown>
+  /** The edge's stored metadata, as JSON text */
+  metadata?: string
+}
+
+/** Reads the custom properties (such as a call's `uncertain` flag) out of an edge's stored metadata */
+function edgeProperties(edge: Neo4jEdge): Record<string, unknown> | undefined {
+  if (edge.properties) return edge.properties
+  if (!edge.metadata) return undefined
+  try {
+    const parsed = JSON.parse(edge.metadata) as { properties?: Record<string, unknown> }
+    return parsed.properties && Object.keys(parsed.properties).length > 0
+      ? parsed.properties
+      : undefined
+  } catch {
+    return undefined
+  }
 }
 
 /**
@@ -174,7 +190,7 @@ export async function getFullGraph(repoId: string): Promise<IVMGraph | null> {
     RETURN coalesce(e.id, elementId(e)) as id, source.id as source, target.id as target,
            toLower(type(e)) as type, e.lod as lod, e.label as label,
            e.weight as weight, e.circular as circular, e.reference as reference,
-           e.properties as properties
+           e.properties as properties, e.metadata as metadata
   `
     const edgeResults = await tracedRunQuery<Neo4jEdge>('getFullGraph.edges', edgesQuery, {
       repoId,
@@ -223,20 +239,23 @@ export async function getFullGraph(repoId: string): Promise<IVMGraph | null> {
       }
     })
 
-    const edges: IVMEdge[] = edgeResults.map(withoutNulls).map((edge) => ({
-      id: edge.id,
-      source: edge.source,
-      target: edge.target,
-      type: edge.type,
-      lod: edge.lod ?? 3,
-      metadata: {
-        ...(edge.label && { label: edge.label }),
-        ...(edge.weight !== undefined && { weight: edge.weight }),
-        ...(edge.circular !== undefined && { circular: edge.circular }),
-        ...(edge.reference && { reference: edge.reference }),
-        ...(edge.properties && { properties: edge.properties }),
-      },
-    }))
+    const edges: IVMEdge[] = edgeResults.map(withoutNulls).map((edge) => {
+      const props = edgeProperties(edge)
+      return {
+        id: edge.id,
+        source: edge.source,
+        target: edge.target,
+        type: edge.type,
+        lod: edge.lod ?? 3,
+        metadata: {
+          ...(edge.label && { label: edge.label }),
+          ...(edge.weight !== undefined && { weight: edge.weight }),
+          ...(edge.circular !== undefined && { circular: edge.circular }),
+          ...(edge.reference && { reference: edge.reference }),
+          ...(props && { properties: props }),
+        },
+      }
+    })
 
     // Calculate statistics
     const stats = calculateGraphStats(nodes, edges)

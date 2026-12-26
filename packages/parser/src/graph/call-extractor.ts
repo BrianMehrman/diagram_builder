@@ -18,6 +18,20 @@ export interface FunctionCall {
   line: number
   /** Column number where the call occurs */
   column: number
+  /**
+   * The functions and methods the call sits inside, innermost first. Callbacks and nested
+   * functions are included, so the caller can pick the nearest one that has a graph node.
+   * Empty for a call at the top level of a file.
+   */
+  enclosing: EnclosingElement[]
+}
+
+/** A function or method around a call */
+export interface EnclosingElement {
+  kind: 'function' | 'method'
+  name: string
+  /** For a method: the class it belongs to */
+  className?: string
 }
 
 /**
@@ -135,7 +149,47 @@ function extractCallInfo(node: SyntaxNode, isConstructor: boolean): FunctionCall
     isConstructor,
     line: node.startPosition.row + 1,
     column: node.startPosition.column,
+    enclosing: findEnclosing(node),
   }
+}
+
+/**
+ * Walks up from a call to list the named functions and methods around it, innermost first
+ *
+ * @param node - The call node
+ * @returns Enclosing functions and methods
+ */
+function findEnclosing(node: SyntaxNode): EnclosingElement[] {
+  const result: EnclosingElement[] = []
+  for (let current = node.parent; current; current = current.parent) {
+    if (current.type === 'method_definition') {
+      const name = current.childForFieldName('name')?.text
+      let owner = current.parent
+      while (owner && owner.type !== 'class_declaration' && owner.type !== 'class') {
+        owner = owner.parent
+      }
+      const className = owner?.childForFieldName('name')?.text
+      if (name && className) result.push({ kind: 'method', name, className })
+    } else if (
+      current.type === 'function_declaration' ||
+      current.type === 'generator_function_declaration'
+    ) {
+      const name = current.childForFieldName('name')?.text
+      if (name) result.push({ kind: 'function', name })
+    } else if (
+      current.type === 'arrow_function' ||
+      current.type === 'function_expression' ||
+      current.type === 'function'
+    ) {
+      // const helper = () => {...}: named by the variable it is assigned to
+      const parent = current.parent
+      if (parent?.type === 'variable_declarator') {
+        const name = parent.childForFieldName('name')?.text
+        if (name) result.push({ kind: 'function', name })
+      }
+    }
+  }
+  return result
 }
 
 /**

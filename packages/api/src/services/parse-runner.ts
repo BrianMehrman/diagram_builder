@@ -30,6 +30,8 @@ export type ParseWorkerReply =
 export interface ParseRunOptions {
   /** Stop the parse after this many milliseconds */
   timeoutMs: number
+  /** Replaces the parse worker. For tests only. */
+  worker?: { script: string; execArgv: string[] }
 }
 
 export class ParseTimeoutError extends Error {
@@ -46,9 +48,25 @@ const activeChildren = new Set<ChildProcess>()
 /** Stops every running parse. Called when the API shuts down. */
 export function killActiveParsers(): void {
   for (const child of activeChildren) {
-    child.kill('SIGKILL')
+    killTree(child)
   }
   activeChildren.clear()
+}
+
+/**
+ * Kills the child and everything it started (the `git clone` in particular). The child runs in
+ * its own process group, so signalling the negative pid reaches all of it.
+ */
+function killTree(child: ChildProcess): void {
+  if (child.pid !== undefined && process.platform !== 'win32') {
+    try {
+      process.kill(-child.pid, 'SIGKILL')
+      return
+    } catch {
+      // The group is already gone, or was never made; fall through to the child itself
+    }
+  }
+  child.kill('SIGKILL')
 }
 
 process.once('exit', killActiveParsers)
@@ -94,7 +112,7 @@ export async function runParseInChild(
   const config: RepositoryConfig = { ...repoConfig, ...(cloneDir && { cloneDir }) }
 
   try {
-    return await runChild({ repoConfig: config, name }, options.timeoutMs, secrets)
+    return await runChild({ repoConfig: config, name }, options, secrets)
   } finally {
     if (cloneDir) {
       await fs.rm(cloneDir, { recursive: true, force: true }).catch((error: unknown) => {
@@ -109,14 +127,19 @@ export async function runParseInChild(
 
 function runChild(
   request: ParseWorkerRequest,
-  timeoutMs: number,
+  options: ParseRunOptions,
   secrets: Array<string | undefined>
 ): Promise<IVMGraph> {
   return new Promise<IVMGraph>((resolve, reject) => {
-    const worker = resolveWorker()
+    const { timeoutMs } = options
+    const worker = options.worker ?? resolveWorker()
     const child = fork(worker.script, [], {
       execArgv: worker.execArgv,
       serialization: 'advanced',
+      // Its own process group, so a timeout or shutdown can end git and anything else it started.
+      // The API ends it itself on Ctrl-C and shutdown (killActiveParsers), since a terminal's
+      // Ctrl-C no longer reaches it.
+      detached: true,
       // Parser metrics and traces are not wired to the API's exporters from a child process;
       // starting a second exporter in it would also fight for the same port.
       env: { ...process.env, OTEL_ENABLED: 'false' },
@@ -129,14 +152,19 @@ function runChild(
       settled = true
       clearTimeout(timer)
       activeChildren.delete(child)
-      action()
+      // End the child and anything it started (git), whatever the outcome, and only report once
+      // it is gone, so the caller removes the clone folder after nothing can write to it
+      killTree(child)
+      const gone = new Promise<void>((done) => {
+        if (child.exitCode !== null || child.signalCode !== null) return done()
+        child.once('exit', () => done())
+        setTimeout(done, 2000).unref()
+      })
+      void gone.then(action)
     }
 
     const timer = setTimeout(() => {
-      finish(() => {
-        child.kill('SIGKILL')
-        reject(new ParseTimeoutError(timeoutMs))
-      })
+      finish(() => reject(new ParseTimeoutError(timeoutMs)))
     }, timeoutMs)
 
     child.once('message', (message: ParseWorkerReply) => {
@@ -148,10 +176,9 @@ function runChild(
     })
 
     child.once('error', (error) => {
-      finish(() => {
-        child.kill('SIGKILL')
+      finish(() =>
         reject(new Error(`Could not start the parser: ${redactSecrets(error.message, secrets)}`))
-      })
+      )
     })
 
     // The channel closes after every message the child sent has been delivered, so a close
