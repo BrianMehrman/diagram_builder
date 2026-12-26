@@ -28,6 +28,12 @@ Status: not-started
   - test coverage (lit windows) → fireflies point cloud
   - complexity hotspot (smog) → blighted/withered canopy colors
   - export (rooftop sign) → fruit spheres
+- **Data fields (as built in Epic 12.5, story 12.5-7; read from `node.metadata.properties`):**
+  churn = `changeCount` (commits touching the file, from Git history), test coverage = `testCoverage`
+  (0-100, from an lcov report), deprecated = `isDeprecated`, export = `isExported`, complexity =
+  `metadata.complexity`. There is no field called `churn`. A field that is absent means "unknown"
+  (no history, no report, or an import made before the field existed) and must draw nothing, not
+  0 or false. Coverage and churn belong to the file; its classes and functions carry the same values.
 - **AC-2:** All indicators respect `atmosphereOverlays` store toggles exactly as the city does; zero geometry cost when toggled off (same guarantee Epic 10-22 made)
 - **AC-3:** Indicators are data-graceful: missing metrics render a plain healthy tree — no errors, no misleading defaults (matches city behavior)
 - **AC-4:** `GardenerAtmosphere` orchestrator registered; the last Architect-slot alias is removed — gardener skin is fully self-rendered
@@ -40,6 +46,7 @@ Status: not-started
 ## Tasks/Subtasks
 
 ### Task 1: Extract shared indicator thresholds (AC: 1, 3)
+- [ ] Use the field names under "Data fields" in AC-1 (`changeCount`, `testCoverage`, `isDeprecated`, `isExported`); the crane threshold is in `craneUtils.ts`, the smog threshold in `smogUtils.ts`
 - [ ] Locate the churn/complexity/coverage threshold logic used by CityAtmosphere (e.g. 75th-percentile smog rule); extract to shared pure functions if component-local
 
 ### Task 2: Indicator implementations (AC: 1, 2, 3, 6)

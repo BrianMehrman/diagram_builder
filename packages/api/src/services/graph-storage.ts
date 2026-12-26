@@ -60,6 +60,10 @@ export async function storeGraph(
           n.visibility = $visibility,
           n.isAbstract = $isAbstract,
           n.methodCount = $methodCount,
+          n.isExported = $isExported,
+          n.isDeprecated = $isDeprecated,
+          n.changeCount = $changeCount,
+          n.testCoverage = $testCoverage,
           n.metadata = $metadata
       MERGE (r)-[:CONTAINS]->(n)
       `,
@@ -82,6 +86,10 @@ export async function storeGraph(
         visibility: properties['visibility'] ?? null,
         isAbstract: properties['isAbstract'] ?? null,
         methodCount: properties['methodCount'] ?? null,
+        isExported: properties['isExported'] ?? null,
+        isDeprecated: properties['isDeprecated'] ?? null,
+        changeCount: properties['changeCount'] ?? null,
+        testCoverage: properties['testCoverage'] ?? null,
         metadata: JSON.stringify(metadata),
       }
     )

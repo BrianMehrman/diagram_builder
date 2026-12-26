@@ -77,6 +77,9 @@ Nothing falls back to a built-in default.
 | | `MAX_FILE_COUNT` | `10000` | Max files per repository |
 | | `MAX_FILE_SIZE_MB` | `10` | Max individual file size |
 | | `PARSE_TIMEOUT_MS` | `300000` | Parser timeout (5 minutes). Each import is parsed in a child process that is killed when this passes; the codebase is then marked failed |
+| | `HISTORY_WINDOW_DAYS` | `365` | Days of Git history used for the churn indicators (cranes, Change Frequency height). Git URL imports clone only this window, without file contents. `0` turns history off |
+| | `HISTORY_MAX_COMMITS` | `5000` | Newest commits read for churn |
+| | `HISTORY_TIMEOUT_MS` | `30000` | Reading history gives up after this long; the import still succeeds, without churn data |
 | **Security** | `ENABLE_SECRET_SCANNING` | `true` | Scan files for secrets (API keys, passwords) |
 | | `SECRET_ACTION` | `warn` | Action on secrets: warn\|redact\|fail |
 | | `RATE_LIMIT_ENABLED` | `true` | Enable API rate limiting |
@@ -220,6 +223,19 @@ docker scout cves diagram-builder-ui:local
 - Or use test credentials: `test@example.com` / `testpassword123`
 
 > **Note**: In production, authentication will be required for all endpoints.
+
+## City Indicators
+
+The Atmosphere and Building Height controls need data from the import. A control is disabled, with the reason shown, when the loaded codebase has none:
+
+| Control | Needs |
+|---|---|
+| Cranes, Change Frequency height | Git history: a Git URL, or a folder inside a Git repository (a subfolder works), with at least two commits in the last `HISTORY_WINDOW_DAYS` |
+| Lighting | An lcov report (`lcov.info`, for example `coverage/lcov.info`, also one per package in a monorepo) inside the imported folder or repository |
+| Deprecated | `@deprecated` tags in TypeScript or JavaScript doc comments (read on every import) |
+| Smog | Nothing extra (complexity) |
+
+A codebase imported before this data existed must be imported again.
 
 ## 3D Canvas Navigation
 

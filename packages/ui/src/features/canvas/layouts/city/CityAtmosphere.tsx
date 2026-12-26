@@ -20,13 +20,14 @@ import { CoverageLighting } from '../../components/atmosphere/CoverageLighting'
 import { SmogOverlay } from '../../components/atmosphere/SmogOverlay'
 import { DeprecatedOverlay } from '../../components/atmosphere/DeprecatedOverlay'
 import { shouldShowCrane, computeCraneThreshold } from '../../components/atmosphere/craneUtils'
+import { groupNodesByDirectory } from '../../components/atmosphere/smogUtils'
 import { getTestCoverage } from '../../components/atmosphere/coverageLightingUtils'
 import { isDeprecated } from '../../components/atmosphere/deprecatedUtils'
 import { getBuildingConfig } from '../../components/buildingGeometry'
 import { useCanvasStore } from '../../store'
 import { useCityLayout } from './useCityLayout'
 import { useCityFiltering } from './useCityFiltering'
-import type { IVMGraph, IVMNode } from '../../../../shared/types'
+import type { IVMGraph } from '../../../../shared/types'
 
 interface CityAtmosphereProps {
   graph: IVMGraph
@@ -40,7 +41,7 @@ export function CityAtmosphere({ graph }: CityAtmosphereProps) {
   const lodLevel = useCanvasStore((s) => s.lodLevel)
 
   const { positions, districtArcs } = useCityLayout()
-  const { internalNodes, districtGroups, nodeMap } = useCityFiltering(graph, positions)
+  const { internalNodes } = useCityFiltering(graph, positions)
 
   // All hooks must be called unconditionally (React rules of hooks)
   const buildingNodes = useMemo(() => {
@@ -52,16 +53,8 @@ export function CityAtmosphere({ graph }: CityAtmosphereProps) {
     [buildingNodes, overlays.cranes]
   )
 
-  const districtNodeMap = useMemo(() => {
-    const map = new Map<string, IVMNode[]>()
-    for (const [dir, nodeIds] of districtGroups) {
-      const nodes = nodeIds.map((id) => nodeMap.get(id)).filter((n): n is IVMNode => n != null)
-      if (nodes.length > 0) {
-        map.set(dir, nodes)
-      }
-    }
-    return map
-  }, [districtGroups, nodeMap])
+  // Districts are named by folder; the group hierarchy of an import has no folder groups
+  const districtNodeMap = useMemo(() => groupNodesByDirectory(internalNodes), [internalNodes])
 
   // AC-5: If all toggles are off OR LOD < 3, render nothing (zero cost)
   const anyEnabled = overlays.cranes || overlays.lighting || overlays.smog || overlays.deprecated

@@ -79,3 +79,23 @@ export function computeSmogOpacity(averageComplexity: number, threshold: number)
   // Clamp between 0.15 (barely visible) and 0.45 (clearly visible)
   return Math.min(0.45, Math.max(0.15, (ratio - 1) * 0.3 + 0.15))
 }
+
+/**
+ * Groups nodes by the folder of their file.
+ *
+ * The city layout names each district by that folder, so this finds the nodes of a district
+ * from its arc. The group hierarchy cannot be used for this: imports do not produce
+ * folder groups, so it has none.
+ */
+export function groupNodesByDirectory(nodes: IVMNode[]): Map<string, IVMNode[]> {
+  const groups = new Map<string, IVMNode[]>()
+  for (const node of nodes) {
+    const filePath = node.metadata?.path ?? node.metadata?.label ?? ''
+    const lastSlash = filePath.lastIndexOf('/')
+    const dir = lastSlash >= 0 ? filePath.substring(0, lastSlash) : 'root'
+    const group = groups.get(dir)
+    if (group) group.push(node)
+    else groups.set(dir, [node])
+  }
+  return groups
+}

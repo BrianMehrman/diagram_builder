@@ -105,6 +105,24 @@ Every code fact renders in both skins with equal fidelity. No indicator is secon
 | Test coverage | lit windows | fireflies/bioluminescence |
 | Complexity hotspot | smog | blight/withered canopy |
 
+### Where the indicator data comes from
+
+Both skins read the same fields from `node.metadata.properties`. The parser sets them on the
+nodes of each scanned file, and the classes, functions and methods inside it carry the file's
+value (Epic 12.5, story 12.5-7). A field that is absent means "unknown", which is different from
+0 or `false`: no skin may draw a value for it.
+
+| Fact | Field | Source | Notes |
+|---|---|---|---|
+| Churn | `changeCount` (commits touching the file) | Git history, a bounded window (`HISTORY_WINDOW_DAYS`, default 365; `HISTORY_MAX_COMMITS`) | Absent when there is no usable history: not a Git repository, fewer than two commits in the window, or history off. 0 means the history shows no change. The building height option "Change Frequency" reads the same field. |
+| Test coverage | `testCoverage` (0-100, line coverage) | An `lcov.info` report found under the imported folder | Absent without a report. Per file; classes and functions carry their file's value. |
+| Deprecated | `isDeprecated` (boolean) | A `@deprecated` tag in the doc comment above a class, function, constant or method | Set to `true` or `false` on classes, functions and methods of parsed TypeScript/JavaScript files; files and other languages have none. |
+| Export | `isExported` (boolean) | `export` statements | Set on files (exports anything), classes and functions. |
+| Complexity | `metadata.complexity` | Parser | Already present. |
+
+There is no `churn` field and no per-node `testCoverage` outside this table: older text that
+mentions them means `changeCount` and `testCoverage` above.
+
 An interactive mockup demonstrating all rows in both skins lives at
 `docs/mockups/one-world-two-skins.html` (open directly in a browser; self-contained,
 Three.js via CDN).

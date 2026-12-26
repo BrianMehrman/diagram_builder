@@ -8,6 +8,23 @@
  */
 
 import { test, expect } from '../support/fixtures'
+import { createGraph, createGraphNode } from '../support/factories/graph-factory'
+import { buildParseResult } from '../../packages/parser/src/ivm/build-parse-result'
+
+/** Loads a graph into the canvas as if a codebase had been imported */
+async function loadGraph(
+  page: import('@playwright/test').Page,
+  properties: Record<string, unknown>
+): Promise<void> {
+  const node = createGraphNode({ type: 'class' })
+  node.metadata.properties = properties
+  const parseResult = buildParseResult(createGraph(0, 0, { nodes: [node] }))
+  await page.waitForFunction(() => typeof window.__canvasStore === 'function')
+  await page.evaluate((result) => {
+    // The store accepts the same JSON the API sends
+    window.__canvasStore!().setParseResult(result as never)
+  }, parseResult)
+}
 
 test.describe('Right Panel Controls @P1', () => {
   test.beforeEach(async ({ page, testWorkspace, mockGraph }) => {
@@ -80,8 +97,42 @@ test.describe('Right Panel Controls @P1', () => {
     await expect(options.nth(4)).toHaveText('Change Frequency')
   })
 
+  test('[P1] should disable change frequency height with a reason when there is no history', async ({
+    page,
+  }) => {
+    const option = page.locator('[data-testid="height-encoding-selector"] select option').nth(4)
+    await expect(option).toBeDisabled()
+    await expect(page.locator('[data-testid="height-encoding-hint"]')).toContainText(
+      'No change history'
+    )
+
+    await loadGraph(page, { changeCount: 4 })
+
+    await expect(option).toBeEnabled()
+    await expect(page.locator('[data-testid="height-encoding-hint"]')).toHaveCount(0)
+  })
+
   // ── Atmosphere section ───────────────────────────────────────────
+  test('[P1] should disable atmosphere indicators that have no data, and say why', async ({
+    page,
+  }) => {
+    for (const key of ['cranes', 'lighting', 'smog', 'deprecated']) {
+      await expect(page.locator(`[data-testid="atmosphere-toggle-${key}"]`)).toBeDisabled()
+    }
+    await expect(page.locator('#atmosphere-reason-lighting')).toContainText('coverage')
+    await expect(
+      page.locator('[data-testid="atmosphere-toggle-lighting"]')
+    ).toHaveAccessibleDescription(/lcov/)
+
+    await loadGraph(page, { changeCount: 2, isDeprecated: false })
+
+    await expect(page.locator('[data-testid="atmosphere-toggle-cranes"]')).toBeEnabled()
+    await expect(page.locator('[data-testid="atmosphere-toggle-deprecated"]')).toBeEnabled()
+    await expect(page.locator('[data-testid="atmosphere-toggle-lighting"]')).toBeDisabled()
+  })
+
   test('[P1] should display atmosphere toggle panel with all checkboxes', async ({ page }) => {
+    await loadGraph(page, { changeCount: 1, testCoverage: 50, isDeprecated: false })
     const panel = page.locator('[data-testid="atmosphere-toggle-panel"]')
     await expect(panel).toBeVisible()
 
@@ -94,6 +145,7 @@ test.describe('Right Panel Controls @P1', () => {
   })
 
   test('[P1] should toggle atmosphere indicators on and off', async ({ page }) => {
+    await loadGraph(page, { changeCount: 1, testCoverage: 50, isDeprecated: false })
     const smog = page.locator('[data-testid="atmosphere-toggle-smog"]')
 
     // Toggle on
@@ -106,6 +158,7 @@ test.describe('Right Panel Controls @P1', () => {
   })
 
   test('[P1] should toggle atmosphere indicators independently', async ({ page }) => {
+    await loadGraph(page, { changeCount: 1, testCoverage: 50, isDeprecated: false })
     // Check cranes and deprecated
     await page.locator('[data-testid="atmosphere-toggle-cranes"]').check()
     await page.locator('[data-testid="atmosphere-toggle-deprecated"]').check()
