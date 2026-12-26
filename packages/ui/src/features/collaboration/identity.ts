@@ -21,11 +21,28 @@ interface LoginResponse {
   user: { userId: string }
 }
 
-/** The development identity for this browser tab */
+const DEV_USER_KEY = 'diagram-builder:dev-user'
+
+/**
+ * The development identity for this browser tab. The address parameter is remembered for the
+ * tab: the canvas rewrites the address as the camera moves, and joining again later must not
+ * turn the tab into someone else.
+ */
 export function getDevUserId(search: string = window.location.search): string {
   const requested = new URLSearchParams(search).get('devUser')?.trim()
-  return requested ? requested : 'dev-user'
+  try {
+    if (requested) {
+      window.sessionStorage.setItem(DEV_USER_KEY, requested)
+      return requested
+    }
+    return window.sessionStorage.getItem(DEV_USER_KEY) || 'dev-user'
+  } catch {
+    return requested ? requested : 'dev-user'
+  }
 }
+
+// Read the address now, while it is still the one the tab was opened with
+if (typeof window !== 'undefined' && import.meta.env.DEV) getDevUserId()
 
 export async function resolveSocketAuth(): Promise<SocketAuth> {
   const token = getToken()

@@ -18,7 +18,26 @@ let jwtToken: string | null = null
  * Automatically set to 'dev-user' in development environment
  */
 const isDevelopment = import.meta.env.MODE === 'development'
-const devAuthEnabled = import.meta.env.VITE_DEV_AUTH !== 'false'
+
+/**
+ * Browser tests of the sign-in flow need a signed-out session on the development server.
+ * `sessionStorage['diagram-builder:dev-auth'] = 'off'` turns automatic sign-in off for that tab.
+ * `isDevelopment` is fixed when the app is built, so production builds never read the key.
+ */
+export const DEV_AUTH_OFF_KEY = 'diagram-builder:dev-auth'
+
+function devAuthSwitchedOff(): boolean {
+  if (!isDevelopment) return false
+  try {
+    return window.sessionStorage.getItem(DEV_AUTH_OFF_KEY) === 'off'
+  } catch {
+    return false
+  }
+}
+
+function devAuthOn(): boolean {
+  return isDevelopment && import.meta.env.VITE_DEV_AUTH !== 'false' && !devAuthSwitchedOff()
+}
 
 /**
  * Decoded JWT payload shape
@@ -49,7 +68,7 @@ export function setToken(token: string): void {
  */
 export function getToken(): string | null {
   // In development mode, API will auto-assign dev-user if no token provided
-  if (isDevelopment && devAuthEnabled && !jwtToken) {
+  if (devAuthOn() && !jwtToken) {
     return null // API expects no token in dev mode
   }
 
@@ -70,7 +89,7 @@ export function clearToken(): void {
  */
 export function isAuthenticated(): boolean {
   // Development mode: auto-authenticated as dev-user
-  if (isDevelopment && devAuthEnabled) {
+  if (devAuthOn()) {
     return true
   }
 
@@ -83,7 +102,7 @@ export function isAuthenticated(): boolean {
  * Returns 'dev-user' in development mode, or decoded token userId in production
  */
 export function getCurrentUserId(): string | null {
-  if (isDevelopment && devAuthEnabled) {
+  if (devAuthOn()) {
     return 'dev-user'
   }
 
@@ -105,5 +124,5 @@ export function getCurrentUserId(): string | null {
  * Check if development mode authentication is enabled
  */
 export function isDevModeAuth(): boolean {
-  return isDevelopment && devAuthEnabled
+  return devAuthOn()
 }

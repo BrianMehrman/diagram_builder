@@ -61,11 +61,10 @@ export function CityView() {
         <>
           <CityBlocks graph={graph} />
           <CitySky graph={graph} />
+          {/* Atmospheric effects sit on the buildings, so they go with them */}
+          <CityAtmosphere graph={graph} />
         </>
       )}
-
-      {/* Atmospheric effects */}
-      <CityAtmosphere graph={graph} />
 
       {/* Underground dependency layer */}
       {cityVersion !== 'v2' && visibleLayers.underground && (

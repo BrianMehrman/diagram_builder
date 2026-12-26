@@ -109,8 +109,19 @@ export function useCityLayout(): CityLayoutResult & { graph: IVMGraph } {
     // making LOD 1/2/3 appear empty.
     if (lodLevel <= 2) return resolver.getTier(SemanticTier.Symbol)
     if (lodLevel === 3) {
-      if (!focusedGroupId) return resolver.getTier(SemanticTier.Symbol)
-      return resolver.getView({ baseTier: SemanticTier.Symbol, expand: [focusedGroupId] }).graph
+      const base = resolver.getTier(SemanticTier.Symbol)
+      if (!focusedGroupId) return base
+      const expanded = resolver.getView({
+        baseTier: SemanticTier.Symbol,
+        expand: [focusedGroupId],
+      }).graph
+      // The focused group changes whenever the camera nears another group. Expanding it adds
+      // nothing when the Symbol tier already holds its symbols, and a new graph object would
+      // get a new layout, which makes the canvas frame the whole city again: the camera would
+      // be pulled away from where the user (or a shared link) put it.
+      const sameContent =
+        expanded.nodes.length === base.nodes.length && expanded.edges.length === base.edges.length
+      return sameContent ? base : expanded
     }
     // lodLevel === 4
     if (!selectedNodeId) return resolver.getTier(SemanticTier.Symbol)

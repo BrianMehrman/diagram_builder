@@ -237,6 +237,13 @@ interface CanvasState {
   setDrawCalls: (drawCalls: number) => void
   setFocusedGroupId: (id: string | null) => void
 
+  /**
+   * Forget everything that belongs to the workspace on screen: the graph, its layout, selection,
+   * focus, and any flight or camera hold. Settings (layers, overlays, density) are kept.
+   * `holdCameraForSharedLink` is left alone: a link sets it as its page opens.
+   */
+  clearWorkspaceData: () => void
+
   // Reset to defaults
   reset: () => void
 }
@@ -507,6 +514,27 @@ export const useCanvasStore = create<CanvasState>((set) => ({
   drawCalls: 0,
   setDrawCalls: (drawCalls) => set({ drawCalls }),
   setFocusedGroupId: (id) => set({ focusedGroupId: id }),
+
+  clearWorkspaceData: () =>
+    set({
+      parseResult: null,
+      resolver: null,
+      layoutPositions: new Map<string, Position3D>(),
+      layoutState: 'idle' as LayoutState,
+      layoutProgress: 0,
+      clusters: new Map<string, ClusterData>(),
+      selectedNodeId: null,
+      hoveredNodeId: null,
+      highlightedNodeId: null,
+      nearestNodeId: null,
+      showRadialOverlay: false,
+      focusedNodeId: null,
+      focusHistory: [],
+      focusedGroupId: null,
+      isFlying: false,
+      flightTargetNodeId: null,
+      pendingFlyToNodeId: null,
+    }),
 
   // Reset
   reset: () =>

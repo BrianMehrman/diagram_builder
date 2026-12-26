@@ -1,7 +1,7 @@
 /**
  * Code points that NotoSans-Regular.ttf has a glyph for, as inclusive [first, last] ranges.
  *
- * Generated from the font's cmap table. `labelFontCoverage.test.ts` reads the font file and
+ * Generated from the font's cmap table. `labelFont.test.ts` reads the font file and
  * fails, printing the new table, when this list and the font disagree.
  */
 export const LABEL_FONT_RANGES: ReadonlyArray<readonly [number, number]> = [

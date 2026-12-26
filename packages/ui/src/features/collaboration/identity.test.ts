@@ -11,16 +11,24 @@ vi.mock('../../shared/api/auth', () => ({ getToken, getCurrentUserId, isDevModeA
 const { resolveSocketAuth, getDevUserId } = await import('./identity')
 
 describe('getDevUserId', () => {
+  beforeEach(() => window.sessionStorage.clear())
+
   it('is dev-user unless the address names someone', () => {
     expect(getDevUserId('')).toBe('dev-user')
-    expect(getDevUserId('?devUser=alice')).toBe('alice')
     expect(getDevUserId('?devUser=%20')).toBe('dev-user')
+    expect(getDevUserId('?devUser=alice')).toBe('alice')
+  })
+
+  it('stays the same person when the canvas rewrites the address', () => {
+    expect(getDevUserId('?devUser=alice')).toBe('alice')
+    expect(getDevUserId('?cx=1&cy=2')).toBe('alice')
   })
 })
 
 describe('resolveSocketAuth', () => {
   beforeEach(() => {
     vi.clearAllMocks()
+    window.sessionStorage.clear()
   })
 
   it('uses the token the app already holds', async () => {

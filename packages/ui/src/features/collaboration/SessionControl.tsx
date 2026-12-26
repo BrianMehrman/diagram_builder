@@ -43,11 +43,18 @@ function SessionControl({ workspaceId, className = '' }: SessionControlProps) {
             <p className="text-xs text-gray-600 mt-1">Live in this workspace</p>
           </div>
           <div className="flex items-center gap-2">
-            <div
+            <span
+              role="status"
               data-testid="collaboration-status"
-              className={`w-2 h-2 rounded-full ${isConnected ? 'bg-green-500' : 'bg-red-500'}`}
+              className="flex items-center gap-1 text-xs text-gray-600"
               title={isConnected ? 'Connected' : 'Disconnected'}
-            />
+            >
+              <span
+                aria-hidden="true"
+                className={`w-2 h-2 rounded-full ${isConnected ? 'bg-green-500' : 'bg-red-500'}`}
+              />
+              {isConnected ? 'Connected' : 'Disconnected'}
+            </span>
           </div>
         </div>
 

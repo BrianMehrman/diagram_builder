@@ -48,3 +48,16 @@ export function computeCraneThreshold(nodes: IVMNode[]): number {
 export function shouldShowCrane(node: IVMNode, threshold: number): boolean {
   return threshold < Infinity && getChangeCount(node) >= threshold
 }
+
+/** Size of a crane standing on a building of the given height (the building, not its plot) */
+export function computeCraneDimensions(buildingHeight: number): {
+  poleHeight: number
+  armLength: number
+  hookLength: number
+} {
+  return {
+    poleHeight: buildingHeight * 0.6,
+    armLength: buildingHeight * 0.5,
+    hookLength: buildingHeight * 0.15,
+  }
+}

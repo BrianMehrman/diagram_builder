@@ -32,12 +32,15 @@ describe('SessionControl', () => {
     expect(screen.getByText('Collaboration Session')).toBeTruthy()
     expect(screen.getByText('1 user in session')).toBeTruthy()
     expect(screen.getByTitle('Connected')).toBeTruthy()
+    // Not a colour alone: the state is written out for screen readers
+    expect(screen.getByRole('status').textContent).toBe('Connected')
   })
 
   it('shows a disconnected state', () => {
     useCollaborationStore.getState().joinSession('workspace-1')
     render(<SessionControl workspaceId="workspace-1" />)
     expect(screen.getByTitle('Disconnected')).toBeTruthy()
+    expect(screen.getByRole('status').textContent).toBe('Disconnected')
   })
 
   it('leaves the session', () => {

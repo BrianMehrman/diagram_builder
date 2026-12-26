@@ -3,7 +3,7 @@
  *
  * Orchestrates all atmospheric indicators on top of the city:
  * - ConstructionCrane: high-churn buildings (top 10% changeCount)
- * - CoverageLighting: test coverage point lights
+ * - CoverageGlow: test coverage as one instanced glow (no scene lights, so cost is flat)
  * - SmogOverlay: complexity haze over high-complexity districts
  * - DeprecatedOverlay: dark striped overlay on deprecated buildings
  *
@@ -16,7 +16,8 @@
 
 import { useMemo } from 'react'
 import { ConstructionCrane } from '../../components/atmosphere/ConstructionCrane'
-import { CoverageLighting } from '../../components/atmosphere/CoverageLighting'
+import { CoverageGlow } from '../../components/atmosphere/CoverageGlow'
+import type { CoverageGlowItem } from '../../components/atmosphere/coverageGlowUtils'
 import { SmogOverlay } from '../../components/atmosphere/SmogOverlay'
 import { DeprecatedOverlay } from '../../components/atmosphere/DeprecatedOverlay'
 import { shouldShowCrane, computeCraneThreshold } from '../../components/atmosphere/craneUtils'
@@ -67,6 +68,35 @@ export function CityAtmosphere({ graph }: CityAtmosphereProps) {
   )
   const districtArcs = useMemo(() => districts.map((d) => d.arc), [districts])
 
+  // One entry per building, drawn from the same inputs as the building itself
+  const glowItems = useMemo<CoverageGlowItem[]>(() => {
+    if (!overlays.lighting) return []
+    const items: CoverageGlowItem[] = []
+    for (const node of buildingNodes) {
+      const pos = positions.get(node.id)
+      const coverage = getTestCoverage(node)
+      if (!pos || coverage == null) continue
+      items.push({
+        coverage,
+        building: getDrawnBuilding(node, pos, {
+          encodingOptions: {
+            encoding: heightEncoding,
+            incomingEdgeCount: incomingEdgeCounts.get(node.id) ?? 0,
+          },
+          isBaseClass: baseClassIds.has(node.id),
+        }),
+      })
+    }
+    return items
+  }, [
+    overlays.lighting,
+    buildingNodes,
+    positions,
+    heightEncoding,
+    incomingEdgeCounts,
+    baseClassIds,
+  ])
+
   // AC-5: If all toggles are off OR LOD < 3, render nothing (zero cost)
   const anyEnabled = overlays.cranes || overlays.lighting || overlays.smog || overlays.deprecated
   if (!anyEnabled || lodLevel < 3) return null
@@ -89,12 +119,12 @@ export function CityAtmosphere({ graph }: CityAtmosphereProps) {
           <group key={`atmo-${node.id}`}>
             {/* Construction crane — high churn buildings; stands on the roof */}
             {overlays.cranes && shouldShowCrane(node, craneThreshold) && (
-              <ConstructionCrane node={node} position={pos} buildingHeight={drawn.roofY} />
-            )}
-
-            {/* Coverage lighting — test coverage point lights above the roof */}
-            {overlays.lighting && getTestCoverage(node) != null && (
-              <CoverageLighting node={node} position={pos} buildingHeight={drawn.roofY} />
+              <ConstructionCrane
+                node={node}
+                position={pos}
+                buildingHeight={drawn.height}
+                roofY={drawn.roofY}
+              />
             )}
 
             {/* Deprecated overlay — dark striped box around the drawn building */}
@@ -102,6 +132,9 @@ export function CityAtmosphere({ graph }: CityAtmosphereProps) {
           </group>
         )
       })}
+
+      {/* Coverage glow: one instanced mesh for the whole city */}
+      {overlays.lighting && <CoverageGlow items={glowItems} />}
 
       {/* Per-district indicator: smog overlay */}
       {overlays.smog && <SmogOverlay districts={districtArcs} districtNodeMap={districtNodeMap} />}

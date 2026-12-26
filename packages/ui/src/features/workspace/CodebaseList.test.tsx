@@ -525,4 +525,55 @@ describe('CodebaseList', () => {
       })
     })
   })
+
+  describe('Switching workspace', () => {
+    it('does not let a late answer for the old workspace replace the new list', async () => {
+      let releaseOld: (v: unknown) => void = () => {}
+      vi.mocked(api.codebases.list).mockImplementation((wsId: string) =>
+        wsId === 'old'
+          ? (new Promise((resolve) => (releaseOld = resolve)) as never)
+          : Promise.resolve({
+              codebases: [{ ...mockCodebases[0], source: 'github.com/u/newrepo' }],
+            } as never)
+      )
+
+      const { rerender } = render(<CodebaseList workspaceId="old" />)
+      rerender(<CodebaseList workspaceId="new" />)
+      await waitFor(() => expect(screen.getByText(/newrepo/i)).toBeInTheDocument())
+
+      await act(async () => {
+        releaseOld({ codebases: [{ ...mockCodebases[0], source: 'github.com/u/oldrepo' }] })
+        await Promise.resolve()
+      })
+
+      expect(screen.queryByText(/oldrepo/i)).not.toBeInTheDocument()
+      expect(screen.getByText(/newrepo/i)).toBeInTheDocument()
+    })
+
+    it('stops polling the old workspace', async () => {
+      vi.useFakeTimers({ shouldAdvanceTime: true })
+      try {
+        vi.mocked(api.codebases.list).mockImplementation((wsId: string) =>
+          Promise.resolve({
+            codebases: wsId === 'old' ? [mockCodebases[1]] : [mockCodebases[0]],
+          } as never)
+        )
+        const { rerender } = render(<CodebaseList workspaceId="old" />)
+        await waitFor(() => expect(screen.getByText(/repo2/i)).toBeInTheDocument())
+        rerender(<CodebaseList workspaceId="new" />)
+        await waitFor(() => expect(screen.getByText(/repo1/i)).toBeInTheDocument())
+        vi.mocked(api.codebases.list).mockClear()
+
+        await act(async () => {
+          await vi.advanceTimersByTimeAsync(6000)
+        })
+
+        expect(
+          vi.mocked(api.codebases.list).mock.calls.filter(([id]) => id === 'old')
+        ).toHaveLength(0)
+      } finally {
+        vi.useRealTimers()
+      }
+    })
+  })
 })
