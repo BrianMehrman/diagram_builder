@@ -1,6 +1,7 @@
 import { Request, Response, NextFunction } from 'express'
 import { HttpError } from '../errors'
 import { createModuleLogger } from '../logger'
+import { redactSecrets } from '@diagram-builder/parser'
 
 const log = createModuleLogger('error-handler')
 
@@ -32,12 +33,12 @@ export function errorHandler(err: Error, req: Request, res: Response, _next: Nex
       : `https://diagram-builder.io/errors/${err.name}`
 
   // Determine detail message
-  const detail = err instanceof HttpError && err.detail ? err.detail : err.message
+  const detail = redactSecrets(err instanceof HttpError && err.detail ? err.detail : err.message)
 
   // Build RFC 7807 Problem Details response
   const problemDetails: ProblemDetails = {
     type,
-    title: err.message,
+    title: redactSecrets(err.message),
     status,
     detail,
     instance: req.path,
@@ -45,14 +46,14 @@ export function errorHandler(err: Error, req: Request, res: Response, _next: Nex
 
   // Include stack trace ONLY in development mode
   if (process.env.NODE_ENV === 'development' && err.stack) {
-    problemDetails.stack = err.stack
+    problemDetails.stack = redactSecrets(err.stack)
   }
 
   // Log error for monitoring
   log.error('unhandled error', {
     status,
     type,
-    message: err.message,
+    message: redactSecrets(err.message),
     path: req.path,
     ...(process.env.NODE_ENV === 'development' && { stack: err.stack }),
   })

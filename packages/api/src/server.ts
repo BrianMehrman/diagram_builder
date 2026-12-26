@@ -18,6 +18,7 @@ import { seedDatabase } from './database/seed-db'
 import { connectRedis, disconnectRedis } from './cache/redis-client'
 import { createWebSocketServer, shutdownWebSocketServer } from './websocket/server'
 import { createModuleLogger } from './logger'
+import { killActiveParsers } from './services/parse-runner'
 
 const log = createModuleLogger('startup')
 
@@ -60,6 +61,9 @@ const server = httpServer.listen({ port: config.PORT, host: config.HOST }, () =>
 // Graceful shutdown handlers
 function shutdown(signal: string) {
   log.info('shutdown signal received', { signal })
+
+  // Stop parses still running in child processes
+  killActiveParsers()
 
   // Flush WebSocket batches and cleanup
   shutdownWebSocketServer()

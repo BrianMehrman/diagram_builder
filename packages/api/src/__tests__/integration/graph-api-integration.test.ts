@@ -18,6 +18,12 @@ import { startTestServer } from '../../test-utils/test-server'
 // Mock graph service
 vi.mock('../../services/graph-service')
 
+// Membership is covered in access-control.test.ts and routes/membership.test.ts
+vi.mock('../../services/access-control', () => ({
+  assertRepositoryAccess: vi.fn(async () => undefined),
+  assertWorkspaceMember: vi.fn(async () => undefined),
+}))
+
 describe('[Integration] Graph API Endpoints', () => {
   let app: Server
   let authToken: string

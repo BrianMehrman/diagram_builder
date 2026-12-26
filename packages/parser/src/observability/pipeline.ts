@@ -7,6 +7,9 @@ import { convertToIVM, type IVMConversionOptions } from '../ivm/ivm-converter'
 import type { IVMGraph } from '../../../core/src/ivm/types.js'
 import { parserFilesTotal, parserRunDuration, parserErrorsTotal } from './metrics'
 import { logger } from '../logger'
+import { getParserConfig } from '../config'
+import { shouldSkipLargeFile, validateFileCount } from '../validation/size-validator'
+import type { GraphBuildInput } from '../graph/graph-builder'
 
 function detectLanguage(filePath: string): string {
   const ext = path.extname(filePath).toLowerCase()
@@ -31,6 +34,9 @@ export async function runParserPipeline(
   ivmOptions: IVMConversionOptions
 ): Promise<IVMGraph> {
   const tracer = trace.getTracer('diagram-builder-parser')
+
+  // A cloned repository is removed whether the run succeeds, fails or is interrupted by an error
+  let cleanup: (() => Promise<void>) | undefined
 
   return tracer.startActiveSpan('parser.run', async (rootSpan) => {
     try {
@@ -57,6 +63,14 @@ export async function runParserPipeline(
         }
       })
 
+      cleanup = repoContext.cleanup
+
+      // Enforce MAX_FILE_COUNT before any file is read
+      const fileCountError = validateFileCount(repoContext.files.length)
+      if (fileCountError) {
+        throw new Error(fileCountError.message)
+      }
+
       const language = detectLanguage(repoContext.files[0] ?? '')
       parserRunDuration.record((Date.now() - scanStart) / 1000, { language, phase: 'scan' })
 
@@ -69,11 +83,21 @@ export async function runParserPipeline(
       // ── Phase 2: Parse ─────────────────────────────────────────────────────
       const parseStart = Date.now()
       const fileInputs = await tracer.startActiveSpan('parser.parse', async (parseSpan) => {
-        const inputs: Array<{ filePath: string; content: string }> = []
+        const inputs: GraphBuildInput[] = []
 
         for (const filePath of repoContext.files) {
           const lang = detectLanguage(filePath)
           try {
+            // Enforce MAX_FILE_SIZE_MB before the file is read; keep the file without contents
+            if (await shouldSkipLargeFile(filePath)) {
+              inputs.push({
+                filePath,
+                content: '',
+                skipReason: `File is larger than the ${getParserConfig().MAX_FILE_SIZE_MB} MB limit`,
+              })
+              parserFilesTotal.add(1, { language: lang, status: 'skipped' })
+              continue
+            }
             const content = await readFile(filePath, 'utf-8')
             if (content.includes('\0')) {
               parserFilesTotal.add(1, { language: lang, status: 'skipped' })
@@ -130,10 +154,6 @@ export async function runParserPipeline(
 
       rootSpan.setStatus({ code: SpanStatusCode.OK })
 
-      if (repoContext.cleanup) {
-        await repoContext.cleanup()
-      }
-
       return ivm
     } catch (err) {
       rootSpan.setStatus({
@@ -144,6 +164,9 @@ export async function runParserPipeline(
       throw err
     } finally {
       rootSpan.end()
+      if (cleanup) {
+        await cleanup()
+      }
     }
   })
 }

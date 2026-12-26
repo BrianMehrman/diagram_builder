@@ -16,6 +16,8 @@ export interface GraphBuildInput {
   filePath: string
   /** File content */
   content: string
+  /** Set when the file was not read (for example it is over the size limit); the file is kept without contents */
+  skipReason?: string
 }
 
 /**
@@ -41,6 +43,7 @@ export function buildDependencyGraph(files: GraphBuildInput[]): DependencyGraph 
 
     let analysis
     try {
+      if (file.skipReason) throw new Error(file.skipReason)
       analysis = analyzeContent(file.content, language)
     } catch (err) {
       logger.warn('Failed to analyze file, creating minimal node', {

@@ -10,7 +10,7 @@ import type { GraphOverrides, Repository } from '../factories'
 import type { IVMGraph } from '../../../packages/core/src/ivm/types'
 import { buildParseResult } from '../../../packages/parser/src/ivm/build-parse-result'
 
-const API_BASE_URL = process.env.API_BASE_URL ?? 'http://localhost:8741/api'
+const API_BASE_URL = process.env.API_BASE_URL || 'http://localhost:8741/api'
 
 /** Shape returned by POST /api/workspaces */
 export interface Workspace {

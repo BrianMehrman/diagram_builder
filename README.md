@@ -55,6 +55,10 @@ The application uses environment variables for configuration. Three example file
 - `JWT_SECRET` - Must be at least 32 characters (use a strong random string in production)
 - `NEO4J_PASSWORD` - Password for Neo4j database
 
+**Required in production** (`NODE_ENV=production`): the API refuses to start, and names what is missing, without these.
+Nothing falls back to a built-in default.
+- `TEST_USER_EMAIL`, `TEST_USER_PASSWORD` - The only login account. There are no real user accounts yet (follow-up story). Logging in with a bare `userId` is available only in development and test
+
 **Optional Variables:**
 
 | Category | Variable | Default | Description |
@@ -72,13 +76,31 @@ The application uses environment variables for configuration. Three example file
 | | `MAX_REPO_SIZE_MB` | `500` | Max repository size (DoS prevention) |
 | | `MAX_FILE_COUNT` | `10000` | Max files per repository |
 | | `MAX_FILE_SIZE_MB` | `10` | Max individual file size |
-| | `PARSE_TIMEOUT_MS` | `300000` | Parser timeout (5 minutes) |
+| | `PARSE_TIMEOUT_MS` | `300000` | Parser timeout (5 minutes). Each import is parsed in a child process that is killed when this passes; the codebase is then marked failed |
 | **Security** | `ENABLE_SECRET_SCANNING` | `true` | Scan files for secrets (API keys, passwords) |
 | | `SECRET_ACTION` | `warn` | Action on secrets: warn\|redact\|fail |
 | | `RATE_LIMIT_ENABLED` | `true` | Enable API rate limiting |
-| | `RATE_LIMIT_MAX_REQUESTS` | `100` | Max requests per window |
+| | `RATE_LIMIT_MAX_REQUESTS` | `100` in production, `10000` elsewhere | Max requests per window per address. A value you set applies everywhere. Over the limit: `429` with an RFC 7807 body |
+| | `AUTH_RATE_LIMIT_MAX_REQUESTS` | `10` in production, `1000` elsewhere | Login attempts per window per address |
 | | `RATE_LIMIT_WINDOW_MS` | `60000` | Rate limit window (1 minute) |
+| | `TRUST_PROXY` | none (trusts no proxy) | Proxies in front of the API: a count (`1` for nginx or an ingress) or an address list. Set it behind a proxy, or every user shares one rate limit. `true` is refused |
+| | `ALLOWED_GIT_HOSTS` | `github.com,gitlab.com,bitbucket.org` | Hosts imports may clone from. HTTPS only; matched exactly (never by suffix); no SSH, no credentials in the URL. Add a self-hosted server here |
+| | `LOCAL_IMPORT_ROOTS` | none | Folders local imports may read, comma-separated. Checked after resolving symbolic links, on whole path segments. Empty: no local imports in production, any folder in development and test |
 | **Logging** | `LOG_LEVEL` | `info` | Log level: debug\|info\|warn\|error |
+
+**Sample data:** development and test servers seed three sample workspaces, repositories, viewpoints and exports at startup. Production never seeds them. To remove them from a database that already has them, run this in Neo4j (cypher-shell or the browser):
+
+```cypher
+MATCH (r:Repository) WHERE r.id IN ['repo-sample-javascript', 'repo-sample-typescript', 'repo-sample-multilang']
+OPTIONAL MATCH (r)-[:CONTAINS*]->(n)
+DETACH DELETE n, r;
+MATCH (n) WHERE n.id IN [
+  'default-workspace', 'multi-repo-workspace', 'collab-workspace',
+  'viewpoint-overview-js', 'viewpoint-detailed-ts', 'viewpoint-collab',
+  'export-plantuml-1', 'export-mermaid-1', 'export-png-1'
+]
+DETACH DELETE n;
+```
 
 **Port Configuration:**
 - See [PORT-CONFIGURATION.md](./PORT-CONFIGURATION.md) for standard port assignments

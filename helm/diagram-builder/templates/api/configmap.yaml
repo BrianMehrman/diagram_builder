@@ -16,6 +16,12 @@ data:
   OTEL_SERVICE_VERSION: {{ .Values.api.config.otelServiceVersion | quote }}
   OTEL_EXPORTER_OTLP_ENDPOINT: "http://{{ include "diagram-builder.fullname" . }}-opentelemetry-collector:4317"
   CORS_ORIGIN: {{ .Values.api.config.corsOrigin | quote }}
+  # Proxies in front of the API (the ingress is one hop). Unset trusts nobody.
+  TRUST_PROXY: {{ .Values.api.config.trustProxy | default "" | quote }}
+  # Comma-separated; empty means github.com, gitlab.com, bitbucket.org
+  ALLOWED_GIT_HOSTS: {{ .Values.api.config.allowedGitHosts | default "" | quote }}
+  # Comma-separated folders local imports may read; empty means none in production
+  LOCAL_IMPORT_ROOTS: {{ .Values.api.config.localImportRoots | default "" | quote }}
   NEO4J_URI: "bolt://{{ .Release.Name }}-neo4j:7687"
   REDIS_HOST: "{{ .Release.Name }}-redis-master"
   REDIS_PORT: "6379"

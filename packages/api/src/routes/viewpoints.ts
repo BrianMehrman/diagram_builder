@@ -24,6 +24,7 @@ import {
 import { createViewpointSchema, updateViewpointSchema } from '../validation/viewpoint-schemas'
 import { ValidationError, NotFoundError, ForbiddenError } from '../errors'
 import { asyncHandler } from '../utils/async-handler'
+import { assertRepositoryAccess } from '../services/access-control'
 import type { CreateViewpointInput, UpdateViewpointInput } from '../types/viewpoint'
 
 const viewpointsRouter = Router()
@@ -53,6 +54,8 @@ viewpointsRouter.post(
     if (!userId) {
       throw new ValidationError('Invalid request', 'User ID not found in token')
     }
+
+    await assertRepositoryAccess(validation.data.repositoryId, userId)
 
     log.info('viewpoint.create', { userId })
     const viewpoint = await createViewpoint(validation.data as CreateViewpointInput, userId)
@@ -245,7 +248,7 @@ viewpointsRouter.get(
 )
 
 /**
- * GET /api/repositories/:repositoryId/viewpoints
+ * GET /api/viewpoints/repository/:repositoryId
  * List all viewpoints for a repository
  */
 viewpointsRouter.get(
@@ -259,6 +262,8 @@ viewpointsRouter.get(
     }
 
     const userId = req.user?.userId
+    await assertRepositoryAccess(repositoryId, userId)
+
     const viewpoints = await listViewpoints(repositoryId, userId)
 
     res.json({

@@ -30,6 +30,16 @@ describe('Server', () => {
     })
   })
 
+  describe('Removed routes', () => {
+    it('does not serve the old /api/repositories import path', async () => {
+      await request(app)
+        .post('/api/repositories')
+        .send({ url: 'https://github.com/a/b' })
+        .expect(404)
+      await request(app).get('/api/repositories/abc').expect(404)
+    })
+  })
+
   describe('Middleware Stack', () => {
     it('should apply CORS headers', async () => {
       const response = await request(app).get('/health').set('Origin', 'http://localhost:5173')

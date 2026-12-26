@@ -76,8 +76,8 @@ jobs:
       - name: Build workspace dependencies
         run: npm run build -w @diagram-builder/core -w @diagram-builder/parser
 
-      - name: Run graph storage tests against Neo4j
-        run: npm test -w @diagram-builder/api -- graph-storage
+      - name: Run graph storage and access control tests against Neo4j
+        run: npm test -w @diagram-builder/api -- graph-storage access-control
         env:
           NEO4J_INTEGRATION: '1'
           NEO4J_URI: bolt://localhost:7687

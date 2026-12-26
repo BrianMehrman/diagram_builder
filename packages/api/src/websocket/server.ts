@@ -16,6 +16,8 @@ import { authenticateSocket, type AuthenticatedSocket } from './auth'
 import { sessionManager, type UserPosition } from './session-manager'
 import { PositionBatcher } from './position-batcher'
 import { createModuleLogger } from '../logger'
+import { assertRepositoryAccess, assertWorkspaceMember } from '../services/access-control'
+import { ForbiddenError, NotFoundError } from '../errors'
 
 const log = createModuleLogger('websocket')
 
@@ -106,42 +108,67 @@ export function createWebSocketServer(
     // Session join handler
     authSocket.on('session.join', (data: { workspaceId: string; repositoryId?: string }) => {
       const { workspaceId, repositoryId } = data
-      try {
-        const sessionId = repositoryId ? `${workspaceId}:${repositoryId}` : workspaceId
+      void (async () => {
+        try {
+          // Only members of the workspace (and of the repository's workspace) may join
+          await assertWorkspaceMember(workspaceId, authSocket.userId)
+          if (repositoryId) {
+            await assertRepositoryAccess(repositoryId, authSocket.userId)
+          }
 
-        // Join Socket.io room
-        void authSocket.join(sessionId)
+          const sessionId = repositoryId ? `${workspaceId}:${repositoryId}` : workspaceId
 
-        // Register in session manager
-        const session = sessionManager.joinSession(sessionId, authSocket, workspaceId, repositoryId)
+          // Join Socket.io room
+          void authSocket.join(sessionId)
 
-        // Get all users in session
-        const users = sessionManager.getSessionUsers(sessionId).map((u) => ({
-          userId: u.userId,
-          username: u.username,
-          joinedAt: u.joinedAt,
-        }))
+          // Register in session manager
+          const session = sessionManager.joinSession(
+            sessionId,
+            authSocket,
+            workspaceId,
+            repositoryId
+          )
 
-        // Notify the joining user
-        authSocket.emit('session.joined', { sessionId, users })
+          // Get all users in session
+          const users = sessionManager.getSessionUsers(sessionId).map((u) => ({
+            userId: u.userId,
+            username: u.username,
+            joinedAt: u.joinedAt,
+          }))
 
-        // Notify other users in the session
-        authSocket.to(sessionId).emit('session.userJoined', {
-          userId: authSocket.userId,
-          username: undefined, // Can be enhanced with user profile lookup
-        })
+          // Notify the joining user
+          authSocket.emit('session.joined', { sessionId, users })
 
-        log.info('user joined session', {
-          userId: authSocket.userId,
-          sessionId,
-          userCount: session.users.size,
-        })
-      } catch (error) {
-        authSocket.emit('error', {
-          message: error instanceof Error ? error.message : 'Failed to join session',
-          code: 'SESSION_JOIN_ERROR',
-        })
-      }
+          // Notify other users in the session
+          authSocket.to(sessionId).emit('session.userJoined', {
+            userId: authSocket.userId,
+            username: undefined, // Can be enhanced with user profile lookup
+          })
+
+          log.info('user joined session', {
+            userId: authSocket.userId,
+            sessionId,
+            userCount: session.users.size,
+          })
+        } catch (error) {
+          if (error instanceof ForbiddenError || error instanceof NotFoundError) {
+            log.warn('session join denied', {
+              userId: authSocket.userId,
+              workspaceId,
+              repositoryId,
+            })
+            authSocket.emit('error', {
+              message: 'You do not have access to this workspace',
+              code: 'FORBIDDEN',
+            })
+            return
+          }
+          authSocket.emit('error', {
+            message: error instanceof Error ? error.message : 'Failed to join session',
+            code: 'SESSION_JOIN_ERROR',
+          })
+        }
+      })()
     })
 
     // Session leave handler

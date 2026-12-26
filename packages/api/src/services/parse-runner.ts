@@ -1,0 +1,183 @@
+/**
+ * Runs the parser pipeline in a child process (see parse-worker.ts) with a timeout.
+ *
+ * - The API process stays responsive while a repository is parsed.
+ * - When PARSE_TIMEOUT_MS passes, the child is killed, which stops the parse.
+ * - A crash, a kill or an error in the child rejects the promise; nothing is stored from it.
+ * - The clone directory is owned by this module and removed on every outcome.
+ */
+
+import { fork, type ChildProcess } from 'node:child_process'
+import { existsSync } from 'node:fs'
+import fs from 'node:fs/promises'
+import os from 'node:os'
+import path from 'node:path'
+import { randomUUID } from 'node:crypto'
+import type { IVMGraph } from '@diagram-builder/core'
+import type { RepositoryConfig } from '@diagram-builder/parser'
+import { redactSecrets } from '@diagram-builder/parser'
+import { logger } from '../logger'
+
+export interface ParseWorkerRequest {
+  repoConfig: RepositoryConfig
+  name: string
+}
+
+export type ParseWorkerReply =
+  | { type: 'result'; ivm: IVMGraph }
+  | { type: 'error'; message: string }
+
+export interface ParseRunOptions {
+  /** Stop the parse after this many milliseconds */
+  timeoutMs: number
+}
+
+export class ParseTimeoutError extends Error {
+  constructor(timeoutMs: number) {
+    super(
+      `Parsing timed out after ${timeoutMs >= 1000 ? `${Math.round(timeoutMs / 1000)} seconds` : `${timeoutMs} ms`} and was stopped`
+    )
+    this.name = 'ParseTimeoutError'
+  }
+}
+
+const activeChildren = new Set<ChildProcess>()
+
+/** Stops every running parse. Called when the API shuts down. */
+export function killActiveParsers(): void {
+  for (const child of activeChildren) {
+    child.kill('SIGKILL')
+  }
+  activeChildren.clear()
+}
+
+process.once('exit', killActiveParsers)
+
+/** Process ids of the parses running now */
+export function activeParserPids(): number[] {
+  return [...activeChildren].flatMap((child) => (child.pid === undefined ? [] : [child.pid]))
+}
+
+/**
+ * Where the worker is, and how to start it. Compiled builds have parse-worker.js next to this
+ * file. Under `tsx` (npm run dev) only the .ts file exists, and the child needs tsx too.
+ */
+export function resolveWorker(
+  directory: string = __dirname,
+  execArgv: string[] = process.execArgv
+): { script: string; execArgv: string[] } {
+  const compiled = path.join(directory, 'parse-worker.js')
+  if (existsSync(compiled)) {
+    return { script: compiled, execArgv }
+  }
+  const source = path.join(directory, 'parse-worker.ts')
+  const hasTsx = execArgv.some((arg) => arg.includes('tsx'))
+  return { script: source, execArgv: hasTsx ? execArgv : [...execArgv, '--import', 'tsx'] }
+}
+
+/**
+ * Parses a repository in a child process and returns its graph.
+ *
+ * @param repoConfig - What to parse. For Git sources a private clone directory is added.
+ * @param name - Repository name for the graph metadata
+ * @throws ParseTimeoutError when the time limit passes; Error for any other failure
+ */
+export async function runParseInChild(
+  repoConfig: RepositoryConfig,
+  name: string,
+  options: ParseRunOptions
+): Promise<IVMGraph> {
+  const secrets = [repoConfig.auth?.token]
+  const cloneDir = repoConfig.url
+    ? path.join(os.tmpdir(), `diagram-builder-import-${randomUUID()}`)
+    : undefined
+  const config: RepositoryConfig = { ...repoConfig, ...(cloneDir && { cloneDir }) }
+
+  try {
+    return await runChild({ repoConfig: config, name }, options.timeoutMs, secrets)
+  } finally {
+    if (cloneDir) {
+      await fs.rm(cloneDir, { recursive: true, force: true }).catch((error: unknown) => {
+        logger.warn('Failed to remove clone directory', {
+          cloneDir,
+          error: redactSecrets(error instanceof Error ? error.message : String(error), secrets),
+        })
+      })
+    }
+  }
+}
+
+function runChild(
+  request: ParseWorkerRequest,
+  timeoutMs: number,
+  secrets: Array<string | undefined>
+): Promise<IVMGraph> {
+  return new Promise<IVMGraph>((resolve, reject) => {
+    const worker = resolveWorker()
+    const child = fork(worker.script, [], {
+      execArgv: worker.execArgv,
+      serialization: 'advanced',
+      // Parser metrics and traces are not wired to the API's exporters from a child process;
+      // starting a second exporter in it would also fight for the same port.
+      env: { ...process.env, OTEL_ENABLED: 'false' },
+    })
+    activeChildren.add(child)
+
+    let settled = false
+    const finish = (action: () => void): void => {
+      if (settled) return
+      settled = true
+      clearTimeout(timer)
+      activeChildren.delete(child)
+      action()
+    }
+
+    const timer = setTimeout(() => {
+      finish(() => {
+        child.kill('SIGKILL')
+        reject(new ParseTimeoutError(timeoutMs))
+      })
+    }, timeoutMs)
+
+    child.once('message', (message: ParseWorkerReply) => {
+      if (message.type === 'result') {
+        finish(() => resolve(message.ivm))
+      } else {
+        finish(() => reject(new Error(redactSecrets(message.message, secrets))))
+      }
+    })
+
+    child.once('error', (error) => {
+      finish(() => {
+        child.kill('SIGKILL')
+        reject(new Error(`Could not start the parser: ${redactSecrets(error.message, secrets)}`))
+      })
+    })
+
+    // The channel closes after every message the child sent has been delivered, so a close
+    // with nothing settled means the child died without answering (crash, out of memory, kill)
+    child.once('disconnect', () => {
+      const explain = (): string =>
+        child.signalCode !== null
+          ? `signal ${child.signalCode}`
+          : child.exitCode !== null
+            ? `exit code ${child.exitCode}`
+            : 'no reply'
+      const fail = (): void =>
+        finish(() => reject(new Error(`The parser stopped unexpectedly (${explain()})`)))
+
+      // The exit status can arrive just after the channel closes
+      if (child.exitCode !== null || child.signalCode !== null) {
+        fail()
+      } else {
+        const wait = setTimeout(fail, 500)
+        child.once('exit', () => {
+          clearTimeout(wait)
+          fail()
+        })
+      }
+    })
+
+    child.send(request)
+  })
+}

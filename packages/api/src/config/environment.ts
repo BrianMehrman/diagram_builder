@@ -61,6 +61,10 @@ export function validateEnvironment(): EnvironmentConfig {
     config.HOST = '127.0.0.1'
   }
 
+  if (config.NODE_ENV === 'production') {
+    assertProductionSecrets(config)
+  }
+
   // Validate JWT_SECRET
   if (!config.JWT_SECRET) {
     throw new Error('JWT_SECRET environment variable is required')
@@ -84,4 +88,33 @@ export function validateEnvironment(): EnvironmentConfig {
   }
 
   return config
+}
+
+/** The built-in development password; it must never be the production one */
+const DEFAULT_TEST_PASSWORD = 'testpassword123'
+
+/**
+ * Production must be given its secrets. Nothing falls back to a built-in default, so a missing
+ * value stops the server at startup with a message that names it.
+ */
+function assertProductionSecrets(config: EnvironmentConfig): void {
+  const problems: string[] = []
+
+  if (config.JWT_SECRET.length < 32) {
+    problems.push(
+      config.JWT_SECRET ? 'JWT_SECRET must be at least 32 characters' : 'JWT_SECRET is not set'
+    )
+  }
+  if (!process.env.TEST_USER_EMAIL) {
+    problems.push('TEST_USER_EMAIL is not set')
+  }
+  if (!process.env.TEST_USER_PASSWORD) {
+    problems.push('TEST_USER_PASSWORD is not set')
+  } else if (process.env.TEST_USER_PASSWORD === DEFAULT_TEST_PASSWORD) {
+    problems.push('TEST_USER_PASSWORD must not be the built-in development password')
+  }
+
+  if (problems.length > 0) {
+    throw new Error(`Cannot start in production: ${problems.join('; ')}`)
+  }
 }

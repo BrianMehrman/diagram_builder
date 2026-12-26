@@ -22,6 +22,12 @@ import { generateToken } from '../auth/jwt'
 import * as cacheUtils from '../cache/cache-utils'
 import { startTestServer } from '../test-utils/test-server'
 
+// Membership is covered in access-control.test.ts and the *.membership.test.ts files
+vi.mock('../services/access-control', () => ({
+  assertRepositoryAccess: vi.fn(async () => undefined),
+  assertWorkspaceMember: vi.fn(async () => undefined),
+}))
+
 // Mock data store for workspaces
 const mockWorkspaces = new Map<string, Record<string, unknown>>()
 
