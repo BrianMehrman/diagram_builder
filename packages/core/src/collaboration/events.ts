@@ -30,7 +30,14 @@ export interface SessionMember {
 }
 
 /** Error codes the server puts in the `error` event */
-export type CollaborationErrorCode = 'FORBIDDEN' | 'SESSION_JOIN_ERROR' | 'POSITION_UPDATE_ERROR'
+export type CollaborationErrorCode =
+  | 'FORBIDDEN'
+  | 'SESSION_JOIN_ERROR'
+  | 'POSITION_UPDATE_ERROR'
+  /** The user was removed from the workspace, or it was deleted: the session is over */
+  | 'ACCESS_REVOKED'
+  /** The server refused what was sent: wrong shape, too long, or not a finite number */
+  | 'INVALID_PAYLOAD'
 
 export interface ServerToClientEvents {
   // Session events
