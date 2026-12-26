@@ -3,7 +3,6 @@ import { loggerMiddleware, requestLogger } from './middleware/logger'
 import { corsMiddleware } from './middleware/cors-config'
 import { errorHandler } from './middleware/error-handler'
 import { authRouter } from './routes/auth'
-import { repositoriesRouter } from './routes/repositories'
 import { graphRouter } from './routes/graph'
 import { viewpointsRouter } from './routes/viewpoints'
 import { exportRouter } from './routes/export'
@@ -25,9 +24,6 @@ app.get('/health', (_req, res) => {
 
 // Authentication routes
 app.use('/api/auth', authRouter)
-
-// Repository parsing routes
-app.use('/api/repositories', repositoriesRouter)
 
 // Graph query routes
 app.use('/api/graph', graphRouter)
