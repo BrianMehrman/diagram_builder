@@ -57,7 +57,7 @@ export type { SVGExportOptions, SVGNodeShape } from './svg.js'
 export { SVGExporter, createSVGExporter, exportToSVG, DEFAULT_SVG_OPTIONS } from './svg.js'
 
 // PNG exporter
-export type { PNGExportOptions, PNGRenderer, PNGRenderOptions } from './png.js'
+export type { PNGExportOptions, PNGRenderer, PNGRenderOptions, PuppeteerModule } from './png.js'
 
 export {
   PNGExporter,

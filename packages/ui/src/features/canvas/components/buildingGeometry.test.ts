@@ -24,7 +24,7 @@ import {
 function makeNode(
   type: IVMNode['type'],
   properties: Record<string, unknown> = {},
-  metadata: Partial<{ loc: number; complexity: number; churn: number }> = {}
+  metadata: Partial<{ loc: number; complexity: number }> = {}
 ): IVMNode {
   return {
     id: 'test-1',
@@ -181,7 +181,7 @@ describe('getBuildingConfig', () => {
     })
 
     it('abstract_class height is containment-driven with encoding', () => {
-      const node = makeNode('class', { isAbstract: true }, { churn: 15 })
+      const node = makeNode('class', { isAbstract: true, changeCount: 15 })
       const config = getBuildingConfig(node, { encoding: 'churn' })
       expect(config.geometry.height).toBe(getContainmentHeight(0))
       expect(config.geometry.width).toBeGreaterThan(CLASS_WIDTH)

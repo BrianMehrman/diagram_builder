@@ -20,13 +20,15 @@ import { CoverageLighting } from '../../components/atmosphere/CoverageLighting'
 import { SmogOverlay } from '../../components/atmosphere/SmogOverlay'
 import { DeprecatedOverlay } from '../../components/atmosphere/DeprecatedOverlay'
 import { shouldShowCrane, computeCraneThreshold } from '../../components/atmosphere/craneUtils'
+import { groupNodesByDistrict } from '../../components/atmosphere/smogUtils'
 import { getTestCoverage } from '../../components/atmosphere/coverageLightingUtils'
 import { isDeprecated } from '../../components/atmosphere/deprecatedUtils'
-import { getBuildingConfig } from '../../components/buildingGeometry'
+import { getDrawnBuilding } from '../../components/buildings/drawnBuilding'
+import { buildIncomingEdgeCounts, detectBaseClasses } from '../../views/inheritanceUtils'
 import { useCanvasStore } from '../../store'
 import { useCityLayout } from './useCityLayout'
 import { useCityFiltering } from './useCityFiltering'
-import type { IVMGraph, IVMNode } from '../../../../shared/types'
+import type { IVMGraph } from '../../../../shared/types'
 
 interface CityAtmosphereProps {
   graph: IVMGraph
@@ -39,8 +41,14 @@ export function CityAtmosphere({ graph }: CityAtmosphereProps) {
   const overlays = useCanvasStore((s) => s.citySettings.atmosphereOverlays)
   const lodLevel = useCanvasStore((s) => s.lodLevel)
 
-  const { positions, districtArcs } = useCityLayout()
-  const { internalNodes, districtGroups, nodeMap } = useCityFiltering(graph, positions)
+  const heightEncoding = useCanvasStore((s) => s.citySettings.heightEncoding)
+
+  const { positions, districts } = useCityLayout()
+  const { internalNodes, nodeMap } = useCityFiltering(graph, positions)
+
+  // Same inputs the buildings are drawn from (CityBlocks / CityDistricts)
+  const incomingEdgeCounts = useMemo(() => buildIncomingEdgeCounts(graph.edges), [graph.edges])
+  const baseClassIds = useMemo(() => detectBaseClasses(graph.edges), [graph.edges])
 
   // All hooks must be called unconditionally (React rules of hooks)
   const buildingNodes = useMemo(() => {
@@ -52,16 +60,12 @@ export function CityAtmosphere({ graph }: CityAtmosphereProps) {
     [buildingNodes, overlays.cranes]
   )
 
-  const districtNodeMap = useMemo(() => {
-    const map = new Map<string, IVMNode[]>()
-    for (const [dir, nodeIds] of districtGroups) {
-      const nodes = nodeIds.map((id) => nodeMap.get(id)).filter((n): n is IVMNode => n != null)
-      if (nodes.length > 0) {
-        map.set(dir, nodes)
-      }
-    }
-    return map
-  }, [districtGroups, nodeMap])
+  // A district's nodes are the ones the layout placed in it; the entry district is included
+  const districtNodeMap = useMemo(
+    () => groupNodesByDistrict(districts, nodeMap),
+    [districts, nodeMap]
+  )
+  const districtArcs = useMemo(() => districts.map((d) => d.arc), [districts])
 
   // AC-5: If all toggles are off OR LOD < 3, render nothing (zero cost)
   const anyEnabled = overlays.cranes || overlays.lighting || overlays.smog || overlays.deprecated
@@ -73,31 +77,28 @@ export function CityAtmosphere({ graph }: CityAtmosphereProps) {
       {buildingNodes.map((node) => {
         const pos = positions.get(node.id)
         if (!pos) return null
-        const config = getBuildingConfig(node)
-        const height = config.geometry.height
+        const drawn = getDrawnBuilding(node, pos, {
+          encodingOptions: {
+            encoding: heightEncoding,
+            incomingEdgeCount: incomingEdgeCounts.get(node.id) ?? 0,
+          },
+          isBaseClass: baseClassIds.has(node.id),
+        })
 
         return (
           <group key={`atmo-${node.id}`}>
-            {/* Construction crane — high churn buildings */}
+            {/* Construction crane — high churn buildings; stands on the roof */}
             {overlays.cranes && shouldShowCrane(node, craneThreshold) && (
-              <ConstructionCrane node={node} position={pos} buildingHeight={height} />
+              <ConstructionCrane node={node} position={pos} buildingHeight={drawn.roofY} />
             )}
 
-            {/* Coverage lighting — test coverage point lights */}
+            {/* Coverage lighting — test coverage point lights above the roof */}
             {overlays.lighting && getTestCoverage(node) != null && (
-              <CoverageLighting node={node} position={pos} buildingHeight={height} />
+              <CoverageLighting node={node} position={pos} buildingHeight={drawn.roofY} />
             )}
 
-            {/* Deprecated overlay — dark striped buildings */}
-            {overlays.deprecated && isDeprecated(node) && (
-              <DeprecatedOverlay
-                node={node}
-                position={pos}
-                buildingWidth={config.geometry.width}
-                buildingDepth={config.geometry.depth}
-                buildingHeight={height}
-              />
-            )}
+            {/* Deprecated overlay — dark striped box around the drawn building */}
+            {overlays.deprecated && isDeprecated(node) && <DeprecatedOverlay building={drawn} />}
           </group>
         )
       })}

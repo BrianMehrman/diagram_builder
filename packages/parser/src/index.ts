@@ -120,6 +120,9 @@ export {
 export type { UrlValidationResult, UrlValidationOptions } from './security/url-validator'
 export { redactSecrets, redactError } from './security/redact'
 
+// Logging
+export { setParserLogSilent } from './logger'
+
 // IVM Conversion
 export { convertToIVM } from './ivm/ivm-converter'
 export type { IVMConversionOptions } from './ivm/ivm-converter'

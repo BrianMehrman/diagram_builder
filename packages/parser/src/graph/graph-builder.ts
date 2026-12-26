@@ -94,6 +94,7 @@ export function buildDependencyGraph(files: GraphBuildInput[]): DependencyGraph 
         loc: analysis.metrics.loc,
         complexity: analysis.metrics.maxComplexity,
         metrics: analysis.metrics,
+        isExported: analysis.declarations.hasExports,
       },
     }
     graph.addNode(fileNode)
@@ -111,6 +112,8 @@ export function buildDependencyGraph(files: GraphBuildInput[]): DependencyGraph 
           methodCount: classInfo.methods.length,
           properties: classInfo.properties.map((p) => p.name),
           isAbstract: classInfo.isAbstract,
+          isExported: analysis.declarations.exportedNames.has(classInfo.name),
+          isDeprecated: analysis.declarations.deprecatedNames.has(classInfo.name),
           ...classInfo.metrics,
         },
       }
@@ -143,6 +146,9 @@ export function buildDependencyGraph(files: GraphBuildInput[]): DependencyGraph 
             isConstructor: methodInfo.name === 'constructor',
             parameters: methodInfo.parameters.length,
             returnType: methodInfo.returnType,
+            isDeprecated: analysis.declarations.deprecatedMethods.has(
+              `${classInfo.name}.${methodInfo.name}`
+            ),
             ...methodInfo.metrics,
           },
         }
@@ -170,6 +176,8 @@ export function buildDependencyGraph(files: GraphBuildInput[]): DependencyGraph 
           parameters: functionInfo.parameters.length,
           isAsync: functionInfo.isAsync,
           isGenerator: functionInfo.isGenerator,
+          isExported: analysis.declarations.exportedNames.has(functionInfo.name),
+          isDeprecated: analysis.declarations.deprecatedNames.has(functionInfo.name),
           ...functionInfo.metrics,
         },
       }

@@ -8,6 +8,7 @@ import type { IVMGraph } from '../../../core/src/ivm/types.js'
 import { parserFilesTotal, parserRunDuration, parserErrorsTotal } from './metrics'
 import { logger } from '../logger'
 import { getParserConfig } from '../config'
+import { addIndicatorData } from '../graph/indicator-data'
 import { shouldSkipLargeFile, validateFileCount } from '../validation/size-validator'
 import type { GraphBuildInput } from '../graph/graph-builder'
 
@@ -125,6 +126,15 @@ export async function runParserPipeline(
 
       // Build dependency graph (synchronous — no active span wrapper needed)
       const depGraph = buildDependencyGraph(fileInputs)
+
+      // Change history and test coverage, when the source has them (never fails the run)
+      const indicators = await addIndicatorData(depGraph, repoContext.path, repoContext.files)
+      rootSpan.setAttributes({
+        indicator_churn: indicators.churn,
+        indicator_coverage: indicators.coverage,
+        indicator_churn_ms: indicators.churnMs,
+        indicator_coverage_ms: indicators.coverageMs,
+      })
 
       // ── Phase 3: Graph ─────────────────────────────────────────────────────
       const graphStart = Date.now()

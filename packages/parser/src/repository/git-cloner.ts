@@ -15,8 +15,17 @@ export function hardenedGitConfig(): string[] {
 }
 
 /** simple-git refuses `protocol.*` settings unless told they come from us and not from a caller */
-function gitOptions(): { config: string[]; unsafe: { allowUnsafeProtocolOverride: true } } {
-  return { config: hardenedGitConfig(), unsafe: { allowUnsafeProtocolOverride: true } }
+export function gitOptions(): {
+  config: string[]
+  allowConfig: string[]
+  unsafe: { allowUnsafeProtocolOverride: true }
+} {
+  return {
+    config: hardenedGitConfig(),
+    // Ours, so simple-git need not warn that they are not on its list of known-safe keys
+    allowConfig: ['http.followRedirects'],
+    unsafe: { allowUnsafeProtocolOverride: true },
+  }
 }
 
 /**
@@ -29,6 +38,11 @@ export interface CloneOptions {
   targetDir?: string
   /** Clone depth (1 for shallow clone) */
   depth?: number
+  /**
+   * Keep this many days of history, without file contents (a blobless clone), so churn can be
+   * counted. Used instead of `depth`. If the server cannot do it, the clone is retried at depth 1.
+   */
+  historyDays?: number
   /** Authentication configuration */
   auth?: {
     /** OAuth token */
@@ -69,6 +83,8 @@ export async function cloneRepository(url: string, options: CloneOptions = {}): 
 
   const git = simpleGit(gitOptions())
 
+  const withHistory = (options.historyDays ?? 0) > 0 && options.depth === undefined
+
   // Build clone options
   const cloneArgs: string[] = []
 
@@ -76,7 +92,10 @@ export async function cloneRepository(url: string, options: CloneOptions = {}): 
     cloneArgs.push('--branch', options.branch)
   }
 
-  if (depth > 0) {
+  if (withHistory) {
+    const since = new Date(Date.now() - (options.historyDays ?? 0) * 86400_000).toISOString()
+    cloneArgs.push('--filter=blob:none', `--shallow-since=${since}`, '--no-tags')
+  } else if (depth > 0) {
     cloneArgs.push('--depth', depth.toString())
   }
 
@@ -88,7 +107,18 @@ export async function cloneRepository(url: string, options: CloneOptions = {}): 
   }
 
   try {
-    await git.clone(authUrl, targetPath, cloneArgs)
+    try {
+      await git.clone(authUrl, targetPath, cloneArgs)
+    } catch (error) {
+      // The server may not offer partial clones, or have no commit in the window
+      if (!withHistory || !/shallow|filter|no commits selected/i.test(String(error))) throw error
+      await fs.rm(targetPath, { recursive: true, force: true }).catch(() => undefined)
+      const plain = cloneArgs.filter(
+        (arg) =>
+          !arg.startsWith('--filter') && !arg.startsWith('--shallow-since') && arg !== '--no-tags'
+      )
+      await git.clone(authUrl, targetPath, [...plain, '--depth', '1'])
+    }
     if (authUrl !== url) {
       // The clone remembers the URL it came from, token included
       await simpleGit(targetPath, gitOptions()).remote(['set-url', 'origin', url])

@@ -238,10 +238,10 @@ development_status:
   12.5-4-docker-mode-repair: ready-for-dev  # nginx targets port 4000, API is on 8741; Docker Build fails on main
   12.5-5-dependency-vulnerabilities: ready-for-dev  # 57 production advisories: 3 critical, 14 high
   12.5-6-call-edges-from-callers: review  # Calls start at the calling function/method; name-only matches unique-or-dropped, marked uncertain - COMPLETE (2026-12-26)
-  12.5-7-indicator-data: backlog  # No source for churn, coverage, deprecation or exports; affects 13-11
+  12.5-7-indicator-data: review  # changeCount, testCoverage, isDeprecated, isExported stored and read; controls disabled without data; smog fixed and seen; deprecated overlay fixed and seen (shared building size); smog districts from the layout - COMPLETE (2026-12-26)
   12.5-8-api-hardening: review  # login, limits, import sources, membership, token redaction, child-process parse timeout - COMPLETE (2026-12-26)
   12.5-9-repositories-route: review  # /api/repositories import route removed - COMPLETE (2026-12-26)
-  12.5-10-cli-parse: backlog  # Command logs success but does nothing
+  12.5-10-cli-parse: review  # parse writes json/plantuml/mermaid/drawio/gltf/svg/png; clean failures; binary tested - COMPLETE (2026-12-26)
   12.5-11-collaboration-wiring: review  # Collaboration connected: shared protocol in core, one client path, JWT, two-browser test - COMPLETE (2026-12-26)
   12.5-12-docs-and-tracking-cleanup: review  # TASKS.md retired, paths fixed, env templates dropped from README, Epic 14 saved; Epic 13 first - COMPLETE (2026-12-26)
   12.5-13-react-key-warnings: review  # Key passed directly; test fails on key warnings - COMPLETE (2026-12-26)

@@ -94,3 +94,8 @@ export const logOperation = (operation: string, data?: Record<string, unknown>) 
     },
   }
 }
+
+/** Silences (or restores) the parser's own log output, for callers that print their own messages */
+export function setParserLogSilent(silent: boolean): void {
+  logger.silent = silent
+}

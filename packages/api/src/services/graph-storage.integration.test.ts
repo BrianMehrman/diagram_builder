@@ -151,6 +151,39 @@ describe.skipIf(process.env.NEO4J_INTEGRATION !== '1')('graph storage (real Neo4
     expect(byId.get(METHOD)).not.toHaveProperty('location')
   })
 
+  it('round-trips indicator data: false and 0 are kept, absent stays absent', async () => {
+    const graph = sampleGraph()
+    const [file, cls, method] = graph.nodes
+    file!.metadata.properties = { isExported: true, changeCount: 0, testCoverage: 0 }
+    cls!.metadata.properties = {
+      ...cls!.metadata.properties,
+      isExported: false,
+      isDeprecated: true,
+      changeCount: 7,
+      testCoverage: 62.5,
+    }
+    method!.metadata.properties = { visibility: 'public', isDeprecated: false }
+    await storeGraph(repoA, graph)
+
+    const byId = new Map(((await getFullGraph(repoA))?.nodes ?? []).map((n) => [n.id, n.metadata]))
+
+    expect(byId.get(FILE)?.properties).toMatchObject({
+      isExported: true,
+      changeCount: 0,
+      testCoverage: 0,
+    })
+    expect(byId.get(CLASS)?.properties).toMatchObject({
+      isExported: false,
+      isDeprecated: true,
+      changeCount: 7,
+      testCoverage: 62.5,
+    })
+    expect(byId.get(METHOD)?.properties).toMatchObject({ isDeprecated: false })
+    expect(byId.get(METHOD)?.properties).not.toHaveProperty('changeCount')
+    expect(byId.get(METHOD)?.properties).not.toHaveProperty('testCoverage')
+    expect(byId.get(FILE)?.properties).not.toHaveProperty('isDeprecated')
+  })
+
   it('counts total lines once when classes sit inside files', async () => {
     await storeGraph(repoA, sampleGraph())
     expect((await getFullGraph(repoA))?.metadata.stats.totalLoc).toBe(12)

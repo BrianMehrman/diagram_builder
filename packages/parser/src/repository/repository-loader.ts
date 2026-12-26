@@ -3,6 +3,7 @@ import { cloneRepository, type CloneOptions } from './git-cloner'
 import fs from 'fs/promises'
 import path from 'path'
 import { logger, logOperation } from '../logger'
+import { getParserConfig } from '../config'
 
 /**
  * Repository configuration for loading
@@ -238,7 +239,7 @@ async function loadGitRepository(
   }
 
   // Clone repository
-  const cloneOptions: CloneOptions = {}
+  const cloneOptions: CloneOptions = { historyDays: getParserConfig().HISTORY_WINDOW_DAYS }
 
   if (config.branch) {
     cloneOptions.branch = config.branch
