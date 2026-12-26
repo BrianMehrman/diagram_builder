@@ -121,6 +121,9 @@ interface CanvasState {
   // Camera state
   camera: CameraState
   setCamera: (camera: Partial<CameraState>) => void
+  /** A shared viewpoint set the camera: the next automatic framing of the city must not undo it */
+  holdCameraForSharedLink: boolean
+  setHoldCameraForSharedLink: (hold: boolean) => void
   setCameraPosition: (position: Position3D) => void
   setCameraTarget: (target: Position3D) => void
   setZoom: (zoom: number) => void
@@ -275,6 +278,9 @@ const DEFAULT_CAMERA: CameraState = {
 export const useCanvasStore = create<CanvasState>((set) => ({
   // Initial camera state
   camera: DEFAULT_CAMERA,
+
+  holdCameraForSharedLink: false,
+  setHoldCameraForSharedLink: (hold) => set({ holdCameraForSharedLink: hold }),
 
   // Camera setters
   setCamera: (camera) =>
@@ -506,6 +512,7 @@ export const useCanvasStore = create<CanvasState>((set) => ({
   reset: () =>
     set({
       camera: DEFAULT_CAMERA,
+      holdCameraForSharedLink: false,
       controlMode: 'orbit',
       selectedNodeId: null,
       hoveredNodeId: null,

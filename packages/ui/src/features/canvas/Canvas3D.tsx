@@ -59,6 +59,14 @@ function CameraController() {
 
     if (positions.length === 0) return
 
+    // A shared viewpoint set the camera: skip the framing until the city layout is ready
+    // (the first framing may come from the raw graph), then behave as usual
+    const canvas = useCanvasStore.getState()
+    if (canvas.holdCameraForSharedLink) {
+      if (layoutPositions.size > 0) canvas.setHoldCameraForSharedLink(false)
+      return
+    }
+
     const xs = positions.map((p) => p.x)
     const ys = positions.map((p) => p.y)
     const zs = positions.map((p) => p.z)
