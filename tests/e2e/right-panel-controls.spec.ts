@@ -11,19 +11,40 @@ import { test, expect } from '../support/fixtures'
 import { createGraph, createGraphNode } from '../support/factories/graph-factory'
 import { buildParseResult } from '../../packages/parser/src/ivm/build-parse-result'
 
-/** Loads a graph into the canvas as if a codebase had been imported */
+/** Imports a codebase whose nodes carry these properties, as the API would return it */
 async function loadGraph(
   page: import('@playwright/test').Page,
+  workspaceId: string,
   properties: Record<string, unknown>
 ): Promise<void> {
   const node = createGraphNode({ type: 'class' })
   node.metadata.properties = properties
   const parseResult = buildParseResult(createGraph(0, 0, { nodes: [node] }))
-  await page.waitForFunction(() => typeof window.__canvasStore === 'function')
-  await page.evaluate((result) => {
-    // The store accepts the same JSON the API sends
-    window.__canvasStore!().setParseResult(result as never)
-  }, parseResult)
+  await page.route(`**/api/workspaces/${workspaceId}/codebases`, (route) =>
+    route.fulfill({
+      json: {
+        count: 1,
+        codebases: [
+          {
+            codebaseId: 'cb-indicators',
+            workspaceId,
+            source: '/repo',
+            type: 'local',
+            status: 'completed',
+            repositoryId: 'repo-indicators',
+            importedAt: new Date().toISOString(),
+          },
+        ],
+      },
+    })
+  )
+  await page.route('**/api/graph/repo-indicators/parse-result', (route) =>
+    route.fulfill({ json: parseResult })
+  )
+  await page.reload()
+  await page.waitForFunction(() => window.__canvasStore?.().parseResult != null)
+  await page.locator('[data-testid="toggle-right-panel"]').click()
+  await page.waitForTimeout(350)
 }
 
 test.describe('Right Panel Controls @P1', () => {
@@ -99,6 +120,7 @@ test.describe('Right Panel Controls @P1', () => {
 
   test('[P1] should disable change frequency height with a reason when there is no history', async ({
     page,
+    testWorkspace,
   }) => {
     const option = page.locator('[data-testid="height-encoding-selector"] select option').nth(4)
     await expect(option).toBeDisabled()
@@ -106,7 +128,7 @@ test.describe('Right Panel Controls @P1', () => {
       'No change history'
     )
 
-    await loadGraph(page, { changeCount: 4 })
+    await loadGraph(page, testWorkspace.id, { changeCount: 4 })
 
     await expect(option).toBeEnabled()
     await expect(page.locator('[data-testid="height-encoding-hint"]')).toHaveCount(0)
@@ -115,6 +137,7 @@ test.describe('Right Panel Controls @P1', () => {
   // ── Atmosphere section ───────────────────────────────────────────
   test('[P1] should disable atmosphere indicators that have no data, and say why', async ({
     page,
+    testWorkspace,
   }) => {
     for (const key of ['cranes', 'lighting', 'smog', 'deprecated']) {
       await expect(page.locator(`[data-testid="atmosphere-toggle-${key}"]`)).toBeDisabled()
@@ -124,15 +147,22 @@ test.describe('Right Panel Controls @P1', () => {
       page.locator('[data-testid="atmosphere-toggle-lighting"]')
     ).toHaveAccessibleDescription(/lcov/)
 
-    await loadGraph(page, { changeCount: 2, isDeprecated: false })
+    await loadGraph(page, testWorkspace.id, { changeCount: 2, isDeprecated: false })
 
     await expect(page.locator('[data-testid="atmosphere-toggle-cranes"]')).toBeEnabled()
     await expect(page.locator('[data-testid="atmosphere-toggle-deprecated"]')).toBeEnabled()
     await expect(page.locator('[data-testid="atmosphere-toggle-lighting"]')).toBeDisabled()
   })
 
-  test('[P1] should display atmosphere toggle panel with all checkboxes', async ({ page }) => {
-    await loadGraph(page, { changeCount: 1, testCoverage: 50, isDeprecated: false })
+  test('[P1] should display atmosphere toggle panel with all checkboxes', async ({
+    page,
+    testWorkspace,
+  }) => {
+    await loadGraph(page, testWorkspace.id, {
+      changeCount: 1,
+      testCoverage: 50,
+      isDeprecated: false,
+    })
     const panel = page.locator('[data-testid="atmosphere-toggle-panel"]')
     await expect(panel).toBeVisible()
 
@@ -144,8 +174,12 @@ test.describe('Right Panel Controls @P1', () => {
     }
   })
 
-  test('[P1] should toggle atmosphere indicators on and off', async ({ page }) => {
-    await loadGraph(page, { changeCount: 1, testCoverage: 50, isDeprecated: false })
+  test('[P1] should toggle atmosphere indicators on and off', async ({ page, testWorkspace }) => {
+    await loadGraph(page, testWorkspace.id, {
+      changeCount: 1,
+      testCoverage: 50,
+      isDeprecated: false,
+    })
     const smog = page.locator('[data-testid="atmosphere-toggle-smog"]')
 
     // Toggle on
@@ -157,8 +191,15 @@ test.describe('Right Panel Controls @P1', () => {
     await expect(smog).not.toBeChecked()
   })
 
-  test('[P1] should toggle atmosphere indicators independently', async ({ page }) => {
-    await loadGraph(page, { changeCount: 1, testCoverage: 50, isDeprecated: false })
+  test('[P1] should toggle atmosphere indicators independently', async ({
+    page,
+    testWorkspace,
+  }) => {
+    await loadGraph(page, testWorkspace.id, {
+      changeCount: 1,
+      testCoverage: 50,
+      isDeprecated: false,
+    })
     // Check cranes and deprecated
     await page.locator('[data-testid="atmosphere-toggle-cranes"]').check()
     await page.locator('[data-testid="atmosphere-toggle-deprecated"]').check()
