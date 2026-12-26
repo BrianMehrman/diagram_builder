@@ -97,6 +97,11 @@ export function validateEnvironment(): EnvironmentConfig {
 /** The built-in development password; it must never be the production one */
 const DEFAULT_TEST_PASSWORD = 'testpassword123'
 
+/** Values copied from .env.example, the Helm chart or the README: public, so never secret */
+const PLACEHOLDER =
+  /change[-_ ]?(this|me)|replace[-_ ]?(this|me)|your[-_ ]?(secret|jwt|neo4j)|placeholder/i
+const KNOWN_DATABASE_PASSWORDS = new Set(['password', 'password123', 'neo4j', 'testpassword123'])
+
 /**
  * Production must be given its secrets. Nothing falls back to a built-in default, so a missing
  * value stops the server at startup with a message that names it.
@@ -108,6 +113,16 @@ function assertProductionSecrets(config: EnvironmentConfig): void {
     problems.push(
       config.JWT_SECRET ? 'JWT_SECRET must be at least 32 characters' : 'JWT_SECRET is not set'
     )
+  }
+  if (config.JWT_SECRET.length >= 32 && PLACEHOLDER.test(config.JWT_SECRET)) {
+    problems.push('JWT_SECRET is a placeholder from an example file; generate a random one')
+  }
+  if (
+    config.NEO4J_PASSWORD &&
+    (KNOWN_DATABASE_PASSWORDS.has(config.NEO4J_PASSWORD.toLowerCase()) ||
+      PLACEHOLDER.test(config.NEO4J_PASSWORD))
+  ) {
+    problems.push('NEO4J_PASSWORD is a well-known example password; set your own')
   }
   if (!process.env.TEST_USER_EMAIL) {
     problems.push('TEST_USER_EMAIL is not set')

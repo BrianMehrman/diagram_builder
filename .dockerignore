@@ -8,8 +8,17 @@ packages/*/dist
 # Environment secrets — injected at runtime via Docker / Kubernetes
 .env
 .env.local
+.env.development
 .env.production
 .env.*.local
+
+# Not part of the build
+.git
+.worktrees
+.claude
+.superpowers
+.obsidian
+tests/
 
 # Test output
 coverage/

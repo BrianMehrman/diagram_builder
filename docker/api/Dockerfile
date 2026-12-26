@@ -94,7 +94,14 @@ WORKDIR /app/packages/api
 
 # Defaults for a container: listen on all interfaces so other containers (the UI's nginx) can
 # reach the API. Publish the port on 127.0.0.1 only unless the API is meant to be public.
-ENV PORT=8741 \
+#
+# NODE_ENV=production: the image never starts in development mode by accident. Development mode
+# accepts a login with only a user id, imports any folder in the container, and skips the
+# secret checks. The API then refuses to start without JWT_SECRET (32+ characters),
+# NEO4J_PASSWORD, TEST_USER_EMAIL and TEST_USER_PASSWORD. docker-compose.yml with the example
+# .env sets NODE_ENV=development on purpose, for this machine only.
+ENV NODE_ENV=production \
+    PORT=8741 \
     HOST=0.0.0.0
 
 EXPOSE 8741
