@@ -153,7 +153,8 @@ export async function startImportRecovery(): Promise<void> {
     void (async () => {
       try {
         await Promise.all([renewLeases(), touchOwner()])
-        await failAbandonedImports()
+        // A process killed a moment ago still looks alive for a while, so look again later
+        await Promise.all([failAbandonedImports(), removeLeftoverFolders()])
       } catch (error) {
         logger.warn('Import lease upkeep failed', {
           error: error instanceof Error ? error.message : String(error),

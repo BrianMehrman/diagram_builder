@@ -36,6 +36,11 @@ export interface ParseRunOptions {
   worker?: { script: string; execArgv: string[] }
 }
 
+/** Why a parse was aborted, as an Error */
+function abortReason(signal: AbortSignal): Error {
+  return signal.reason instanceof Error ? signal.reason : new Error('The parse was aborted')
+}
+
 export class ParseTimeoutError extends Error {
   constructor(timeoutMs: number) {
     super(
@@ -134,7 +139,7 @@ function runChild(
   return new Promise<IVMGraph>((resolve, reject) => {
     const { timeoutMs, signal } = options
     if (signal?.aborted) {
-      reject(signal.reason)
+      reject(abortReason(signal))
       return
     }
     const worker = options.worker ?? resolveWorker()
@@ -172,7 +177,9 @@ function runChild(
       finish(() => reject(new ParseTimeoutError(timeoutMs)))
     }, timeoutMs)
 
-    signal?.addEventListener('abort', () => finish(() => reject(signal.reason)), { once: true })
+    signal?.addEventListener('abort', () => finish(() => reject(abortReason(signal))), {
+      once: true,
+    })
 
     child.once('message', (message: ParseWorkerReply) => {
       if (message.type === 'result') {

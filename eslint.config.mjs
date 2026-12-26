@@ -92,6 +92,8 @@ const nodeGlobals = {
   __dirname: 'readonly',
   __filename: 'readonly',
   NodeJS: 'readonly',
+  AbortController: 'readonly',
+  AbortSignal: 'readonly',
   module: 'readonly',
   require: 'readonly',
   exports: 'readonly',
