@@ -4,6 +4,7 @@ import fs from 'fs/promises'
 import path from 'path'
 import { logger, logOperation } from '../logger'
 import { getParserConfig } from '../config'
+import { assertRepositorySize } from './repo-size'
 
 /**
  * Repository configuration for loading
@@ -254,6 +255,14 @@ async function loadGitRepository(
   }
 
   const clonePath = await cloneRepository(config.url, cloneOptions)
+
+  // The limit cannot stop a download in progress, but nothing over it is scanned or kept
+  try {
+    await assertRepositorySize(clonePath, getParserConfig().MAX_REPO_SIZE_MB)
+  } catch (err) {
+    await fs.rm(clonePath, { recursive: true, force: true }).catch(() => undefined)
+    throw err
+  }
 
   // Scan cloned repository
   const scanOptions: ScanOptions = {

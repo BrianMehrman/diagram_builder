@@ -6,6 +6,7 @@
  */
 
 import { createModuleLogger } from '../logger'
+import { tokenExpiration } from '../auth/jwt'
 
 const log = createModuleLogger('config')
 
@@ -64,6 +65,9 @@ export function validateEnvironment(): EnvironmentConfig {
   if (config.NODE_ENV === 'production') {
     assertProductionSecrets(config)
   }
+
+  // Fail at start-up, not at the first login, when JWT_EXPIRES_IN is unusable
+  tokenExpiration()
 
   // Validate JWT_SECRET
   if (!config.JWT_SECRET) {

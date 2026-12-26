@@ -11,10 +11,21 @@ import { createModuleLogger } from '../logger'
 
 const log = createModuleLogger('redis')
 
+/** Seconds a cached item lives when the caller gives no TTL, and REDIS_TTL is not set */
+const FALLBACK_CACHE_TTL = 300
+
+/** REDIS_TTL in seconds: a whole number above zero, else the fallback */
+export function readDefaultCacheTtl(value: string | undefined = process.env.REDIS_TTL): number {
+  const seconds = Number(value)
+  return value !== undefined && Number.isInteger(seconds) && seconds > 0
+    ? seconds
+    : FALLBACK_CACHE_TTL
+}
+
 /**
- * Default TTL for cached items (5 minutes)
+ * Default TTL for cached items: REDIS_TTL seconds, 5 minutes when it is not set
  */
-export const DEFAULT_CACHE_TTL = 300
+export const DEFAULT_CACHE_TTL = readDefaultCacheTtl()
 
 /**
  * Retrieve a value from cache and parse as JSON

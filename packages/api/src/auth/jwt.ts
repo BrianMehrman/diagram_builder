@@ -18,9 +18,30 @@ export interface JWTPayload {
 }
 
 /**
- * Token expiration duration: 24 hours
+ * Token expiration duration when JWT_EXPIRES_IN is not set: 24 hours
  */
 export const TOKEN_EXPIRATION = '24h'
+
+/**
+ * How long a new token lives: JWT_EXPIRES_IN (seconds, or a number with s, m, h or d), else 24h.
+ *
+ * @throws Error when JWT_EXPIRES_IN is set to something else
+ */
+export function tokenExpiration(value: string | undefined = process.env.JWT_EXPIRES_IN): string {
+  if (value === undefined || value === '') return TOKEN_EXPIRATION
+  if (!/^[1-9]\d*[smhd]?$/.test(value)) {
+    throw new Error(`JWT_EXPIRES_IN must be seconds or a number with s, m, h or d, got "${value}"`)
+  }
+  return value
+}
+
+type SignExpiry = NonNullable<jwt.SignOptions['expiresIn']>
+
+/** The lifetime in the form jsonwebtoken reads: bare digits are seconds, not milliseconds */
+function signingLifetime(): SignExpiry {
+  const lifetime = tokenExpiration()
+  return /^\d+$/.test(lifetime) ? Number(lifetime) : (lifetime as SignExpiry)
+}
 
 /**
  * Generate a JWT token for the given user ID or payload
@@ -44,7 +65,7 @@ export function generateToken(
   const payload =
     typeof userIdOrPayload === 'string' ? { userId: userIdOrPayload } : userIdOrPayload
 
-  return jwt.sign(payload, jwtSecret, { expiresIn: TOKEN_EXPIRATION })
+  return jwt.sign(payload, jwtSecret, { expiresIn: signingLifetime() })
 }
 
 /**
