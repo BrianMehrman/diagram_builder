@@ -60,7 +60,7 @@ describe('assertRepositoryAccess', () => {
     await expect(assertRepositoryAccess('orphan', 'alice')).rejects.toBeInstanceOf(ForbiddenError)
   })
 
-  it('asks for workspaces through their codebases and their repository list, by exact id', async () => {
+  it('asks for workspaces through their codebases and HAS_REPOSITORY, never the writable list', async () => {
     vi.mocked(queryUtils.runQuery).mockResolvedValue([{ members: members('alice') }])
     await assertRepositoryAccess('repo-1', 'alice')
     const [cypher, params] = vi.mocked(queryUtils.runQuery).mock.calls[0] as [
@@ -68,8 +68,9 @@ describe('assertRepositoryAccess', () => {
       Record<string, unknown>,
     ]
     expect(cypher).toContain('PARSED_INTO')
-    expect(cypher).toContain('w.repositories CONTAINS')
-    expect(params).toMatchObject({ repositoryId: 'repo-1', quotedId: '"repo-1"' })
+    expect(cypher).toContain('HAS_REPOSITORY')
+    expect(cypher).not.toContain('w.repositories')
+    expect(params).toEqual({ repositoryId: 'repo-1' })
   })
 
   it('denies a request that has no user', async () => {

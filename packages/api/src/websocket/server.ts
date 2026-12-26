@@ -104,16 +104,25 @@ export function createWebSocketServer(
   io.on('connection', (socket) => {
     const authSocket = socket as AuthenticatedSocket
     log.info('user connected', { userId: authSocket.userId, socketId: authSocket.id })
+    let joinTickets = 0
 
     // Session join handler
     authSocket.on('session.join', (data: { workspaceId: string; repositoryId?: string }) => {
       const { workspaceId, repositoryId } = data
+      // The check below is asynchronous. If the socket leaves, disconnects or asks to join again
+      // meanwhile, this request is stale and must not register anyone.
+      const ticket = ++joinTickets
+      const isCurrent = (): boolean => authSocket.connected && ticket === joinTickets
       void (async () => {
         try {
           // Only members of the workspace (and of the repository's workspace) may join
           await assertWorkspaceMember(workspaceId, authSocket.userId)
           if (repositoryId) {
             await assertRepositoryAccess(repositoryId, authSocket.userId)
+          }
+          if (!isCurrent()) {
+            log.info('stale session join dropped', { userId: authSocket.userId, workspaceId })
+            return
           }
 
           const sessionId = repositoryId ? `${workspaceId}:${repositoryId}` : workspaceId
@@ -173,6 +182,7 @@ export function createWebSocketServer(
 
     // Session leave handler
     authSocket.on('session.leave', () => {
+      joinTickets++ // cancels a join still being checked
       handleSessionLeave(authSocket)
     })
 
@@ -260,6 +270,7 @@ export function createWebSocketServer(
 
     // Disconnect handler
     authSocket.on('disconnect', (reason) => {
+      joinTickets++
       log.info('user disconnected', { userId: authSocket.userId, reason })
       handleSessionLeave(authSocket)
     })

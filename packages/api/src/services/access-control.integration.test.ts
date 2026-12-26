@@ -92,10 +92,14 @@ describe.skipIf(process.env.NEO4J_INTEGRATION !== '1')('access control (real Neo
     expect(mine).toBeDefined()
   })
 
-  it('repository listed by the workspace (as seeded samples are)', async () => {
+  it('repository linked to the workspace with HAS_REPOSITORY (as seeded samples are)', async () => {
     const repo = id()
     await runQuery('CREATE (:Repository {id: $id})', { id: repo })
-    await workspace(['dev-user'], [repo])
+    const w = await workspace(['dev-user'])
+    await runQuery(
+      'MATCH (w:Workspace {id: $w}), (r:Repository {id: $repo}) MERGE (w)-[:HAS_REPOSITORY]->(r)',
+      { w, repo }
+    )
     await expect(assertRepositoryAccess(repo, 'dev-user')).resolves.toBeUndefined()
     await expect(assertRepositoryAccess(repo, 'mallory')).rejects.toBeInstanceOf(ForbiddenError)
   })
@@ -109,9 +113,10 @@ describe.skipIf(process.env.NEO4J_INTEGRATION !== '1')('access control (real Neo
     )
   })
 
-  it('a repository id that merely appears inside another id is not owned', async () => {
+  it('listing a repository id in the workspace`s own repositories grants nothing', async () => {
     const repo = id()
-    await workspace(['alice'], [`${repo}-extra`])
+    await runQuery('CREATE (:Repository {id: $id})', { id: repo })
+    await workspace(['alice'], [repo])
     await expect(assertRepositoryAccess(repo, 'alice')).rejects.toBeInstanceOf(ForbiddenError)
   })
 

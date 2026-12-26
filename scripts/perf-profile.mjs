@@ -5,7 +5,7 @@
  *
  * With --min-fps, exits with an error when any measurement after loading is slower.
  *
- * Needs the API and UI running (./scripts/init.sh). Opens the workspace in a separate
+ * Needs the API and UI running (./scripts/init.sh). BASE_URL picks another UI copy. Opens the workspace in a separate
  * browser window using the real graphics card; it only reads data.
  */
 /* global window, console, process, WebGL2RenderingContext, PerformanceObserver, requestAnimationFrame */
@@ -15,6 +15,8 @@ const args = process.argv.slice(2)
 const [workspaceId, layout = 'city'] = args.filter((arg) => !arg.startsWith('--'))
 const minFps = Number(args.find((arg) => arg.startsWith('--min-fps='))?.split('=')[1] ?? 0)
 const tooSlow = []
+// The UI to measure. Set BASE_URL to measure a copy other than the default one.
+const uiUrl = (process.env.BASE_URL || 'http://localhost:8742').replace(/\/$/, '')
 if (!workspaceId) {
   console.error('Usage: npm run perf -- <workspaceId> [city|basic3d] [--min-fps=60]')
   process.exit(1)
@@ -114,7 +116,7 @@ try {
 
   const start = Date.now()
   await measure('Loading', async () => {
-    await page.goto(`http://localhost:8742/workspace/${workspaceId}?layout=${layout}`)
+    await page.goto(`${uiUrl}/workspace/${workspaceId}?layout=${layout}`)
     await page.waitForFunction(() => window.__perf.draws > 200, null, { timeout: 120_000 })
     console.log(`City visible after ${((Date.now() - start) / 1000).toFixed(1)} s`)
   })
