@@ -168,8 +168,8 @@ export function validateBranchName(branch: string): string | null {
   if (branch.startsWith('-')) {
     return 'Branch name must not start with "-"'
   }
-  // eslint-disable-next-line no-control-regex
   if (
+    // eslint-disable-next-line no-control-regex
     /[\s\u0000-\u001f\u007f~^:?*[\\]/.test(branch) ||
     branch.includes('..') ||
     branch.includes('@{')
