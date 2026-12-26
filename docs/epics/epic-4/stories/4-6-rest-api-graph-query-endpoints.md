@@ -40,7 +40,7 @@ All endpoints require JWT authentication and return RFC 7807 formatted errors.
   - Returns 404 if node not found
   - Requires authentication
 
-- **AC-4:** POST /api/graph/:repoId/query - Custom Cypher query
+- **AC-4:** POST /api/graph/:repoId/query - Custom Cypher query (**removed in 12.5-8:** it could change or delete any data)
   - Accepts Cypher query in request body
   - Executes query against Neo4j
   - Returns query results as JSON

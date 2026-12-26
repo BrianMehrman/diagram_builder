@@ -60,6 +60,7 @@ The application uses environment variables for configuration. Three example file
 | Category | Variable | Default | Description |
 |----------|----------|---------|-------------|
 | **Server** | `PORT` | `8741` | API server port |
+| | `HOST` | `127.0.0.1`; all interfaces in production | Address the API listens on. Development needs no login, so keep it on this machine |
 | | `NODE_ENV` | `development` | Environment: development\|production\|test |
 | | `CORS_ORIGIN` | - | Allowed CORS origin (e.g., http://localhost:8742) |
 | **Database** | `NEO4J_URI` | `bolt://localhost:7687` | Neo4j connection URI |

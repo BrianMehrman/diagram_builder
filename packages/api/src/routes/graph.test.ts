@@ -5,7 +5,6 @@
  * - GET /api/graph/:repoId - Get full graph
  * - GET /api/graph/:repoId/node/:nodeId - Get node details
  * - GET /api/graph/:repoId/dependencies/:nodeId - Get dependencies
- * - POST /api/graph/:repoId/query - Custom Cypher query
  */
 
 import { describe, it, expect, beforeAll, afterAll, vi, beforeEach, afterEach } from 'vitest'
@@ -143,14 +142,6 @@ vi.mock('../database/query-utils', () => {
         return []
       }
 
-      // Mock custom query (only for queries that don't match above patterns)
-      if (
-        query.includes('MATCH (n)') &&
-        (query.includes('$repoId') || query.includes('{repoId}'))
-      ) {
-        return [{ result: 'custom-query-result' }]
-      }
-
       return []
     }),
   }
@@ -266,14 +257,6 @@ describe('Graph Query Endpoints', () => {
 
     it('should return 401 for unauthenticated GET /api/graph/:repoId/dependencies/:nodeId', async () => {
       const response = await request(app).get(`/api/graph/${mockRepoId}/dependencies/${mockNodeId}`)
-
-      expect(response.status).toBe(401)
-    })
-
-    it('should return 401 for unauthenticated POST /api/graph/:repoId/query', async () => {
-      const response = await request(app)
-        .post(`/api/graph/${mockRepoId}/query`)
-        .send({ query: 'MATCH (n) WHERE n.id = $repoId RETURN n' })
 
       expect(response.status).toBe(401)
     })
@@ -447,89 +430,24 @@ describe('Graph Query Endpoints', () => {
     })
   })
 
-  describe('POST /api/graph/:repoId/query', () => {
-    it('should execute valid custom query', async () => {
-      const response = await request(app)
-        .post(`/api/graph/${mockRepoId}/query`)
-        .set('Authorization', `Bearer ${authToken}`)
-        .send({
-          query: 'MATCH (n) WHERE n.id = $repoId RETURN n',
-          params: { limit: 10 },
-        })
+  it('should not run database queries written by the caller', async () => {
+    const { runQuery } = await import('../database/query-utils')
+    vi.mocked(runQuery).mockClear()
 
-      expect(response.status).toBe(200)
-      expect(response.body).toHaveProperty('count')
-      expect(response.body).toHaveProperty('results')
-      expect(Array.isArray(response.body.results)).toBe(true)
-    })
+    const response = await request(app)
+      .post(`/api/graph/${mockRepoId}/query`)
+      .set('Authorization', `Bearer ${authToken}`)
+      .send({ query: 'MATCH (n) WHERE n.id = $repoId RETURN n' })
 
-    it('should execute query without optional params', async () => {
-      const response = await request(app)
-        .post(`/api/graph/${mockRepoId}/query`)
-        .set('Authorization', `Bearer ${authToken}`)
-        .send({
-          query: 'MATCH (n) WHERE n.id = $repoId RETURN n',
-        })
-
-      expect(response.status).toBe(200)
-      expect(response.body).toHaveProperty('results')
-    })
-
-    it('should return 400 for query without $repoId parameter', async () => {
-      const response = await request(app)
-        .post(`/api/graph/${mockRepoId}/query`)
-        .set('Authorization', `Bearer ${authToken}`)
-        .send({
-          query: 'MATCH (n) RETURN n',
-        })
-
-      expect(response.status).toBe(400)
-      expect(response.body.type).toContain('validation')
-    })
-
-    it('should return 400 for empty query', async () => {
-      const response = await request(app)
-        .post(`/api/graph/${mockRepoId}/query`)
-        .set('Authorization', `Bearer ${authToken}`)
-        .send({
-          query: '',
-        })
-
-      expect(response.status).toBe(400)
-      expect(response.body.type).toContain('validation')
-    })
-
-    it('should return 400 for missing query field', async () => {
-      const response = await request(app)
-        .post(`/api/graph/${mockRepoId}/query`)
-        .set('Authorization', `Bearer ${authToken}`)
-        .send({})
-
-      expect(response.status).toBe(400)
-      expect(response.body.type).toContain('validation')
-    })
-
-    it('should cache custom query results', async () => {
-      const { set: cacheSet } = await import('../cache/cache-utils')
-
-      await request(app)
-        .post(`/api/graph/${mockRepoId}/query`)
-        .set('Authorization', `Bearer ${authToken}`)
-        .send({
-          query: 'MATCH (n) WHERE n.id = $repoId RETURN n',
-        })
-
-      // Verify cache was set
-      expect(cacheSet).toHaveBeenCalled()
-    })
+    expect(response.status).toBe(404)
+    expect(runQuery).not.toHaveBeenCalled()
   })
 
   describe('RFC 7807 Error Format', () => {
     it('should return RFC 7807 format for validation errors', async () => {
       const response = await request(app)
-        .post(`/api/graph/${mockRepoId}/query`)
+        .get(`/api/graph/${mockRepoId}/tier/9`)
         .set('Authorization', `Bearer ${authToken}`)
-        .send({})
 
       expect(response.status).toBe(400)
       expect(response.body).toHaveProperty('type')

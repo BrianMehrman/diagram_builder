@@ -31,9 +31,10 @@ const httpServer = createServer(app)
 const io = createWebSocketServer(httpServer)
 
 // Start server and connect to database
-const server = httpServer.listen(config.PORT, () => {
+const server = httpServer.listen({ port: config.PORT, host: config.HOST }, () => {
   log.info('server started', {
     port: config.PORT,
+    host: config.HOST ?? 'all interfaces',
     env: config.NODE_ENV,
     healthUrl: `http://localhost:${config.PORT}/health`,
     wsUrl: `ws://localhost:${config.PORT}`,

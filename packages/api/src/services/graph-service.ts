@@ -515,67 +515,6 @@ export async function getNodeDependencies(repoId: string, nodeId: string): Promi
 }
 
 /**
- * Execute a custom Cypher query
- * Query must be scoped to the specified repository for security
- *
- * @param repoId - Repository ID
- * @param cypherQuery - Cypher query string
- * @param params - Query parameters
- * @returns Query results as raw objects
- */
-export async function executeCustomQuery(
-  repoId: string,
-  cypherQuery: string,
-  params: Record<string, unknown> = {}
-): Promise<Record<string, unknown>[]> {
-  const start = Date.now()
-  logger.debug('executeCustomQuery start', { repoId })
-  try {
-    // Create cache key based on query and params
-    const queryHash = createQueryHash(cypherQuery, params)
-    const cacheKey = buildCacheKey('query', `${repoId}:${queryHash}`)
-
-    const cached = await cache.get<Record<string, unknown>[]>(cacheKey)
-    if (cached) {
-      return cached
-    }
-
-    // Inject repoId into params for security
-    const queryParams = { ...params, repoId }
-
-    // Validate that query references the repository (basic security check)
-    if (!cypherQuery.includes('$repoId') && !cypherQuery.includes('{repoId}')) {
-      throw new Error('Query must be scoped to repository using $repoId parameter')
-    }
-
-    // Execute query
-    const results = await tracedRunQuery<Record<string, unknown>>(
-      'executeCustomQuery',
-      cypherQuery,
-      queryParams
-    )
-
-    // Cache the result
-    await cache.set(cacheKey, results)
-
-    logger.info('executeCustomQuery complete', {
-      repoId,
-      resultCount: results.length,
-      durationMs: Date.now() - start,
-    })
-    return results
-  } catch (err) {
-    logger.error('executeCustomQuery failed', {
-      category: 'neo4j',
-      repoId,
-      error: (err as Error).message,
-      stack: (err as Error).stack,
-    })
-    throw err
-  }
-}
-
-/**
  * Calculate statistics for the graph
  */
 function calculateGraphStats(nodes: IVMNode[], edges: IVMEdge[]): GraphStats {
@@ -638,21 +577,4 @@ function calculateBoundingBox(nodes: IVMNode[]): BoundingBox {
       z: Math.max(...positions.map((p) => p.z)),
     },
   }
-}
-
-/**
- * Create a hash from query and params for caching
- */
-function createQueryHash(query: string, params: Record<string, unknown>): string {
-  const content = JSON.stringify({ query, params })
-
-  // Simple hash function (for production, use crypto.createHash)
-  let hash = 0
-  for (let i = 0; i < content.length; i++) {
-    const char = content.charCodeAt(i)
-    hash = (hash << 5) - hash + char
-    hash = hash & hash // Convert to 32-bit integer
-  }
-
-  return hash.toString(36)
 }

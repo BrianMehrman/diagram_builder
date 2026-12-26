@@ -182,7 +182,7 @@
 - [x] GET /api/graph/:repoId - Get full graph
 - [x] GET /api/graph/:repoId/node/:nodeId - Get node details
 - [x] GET /api/graph/:repoId/dependencies/:nodeId - Get dependencies
-- [x] POST /api/graph/:repoId/query - Custom Cypher query
+- [x] POST /api/graph/:repoId/query - Custom Cypher query (removed in 12.5-8)
 - [x] Implement Redis caching for all queries
 - [x] Write API integration tests
 
