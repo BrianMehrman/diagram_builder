@@ -2,7 +2,7 @@ import path from 'path'
 import { logger } from '../logger'
 import { getParserConfig } from '../config'
 import { readChurn } from '../repository/git-history'
-import { readCoverage } from '../coverage/lcov-reader'
+import { readCoverage } from '../lcov/lcov-reader'
 import type { DependencyGraph } from './dependency-graph'
 
 export interface IndicatorDataSummary {
