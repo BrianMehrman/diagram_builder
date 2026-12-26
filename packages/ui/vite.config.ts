@@ -2,6 +2,10 @@ import { defineConfig } from 'vite'
 import react from '@vitejs/plugin-react'
 import path from 'path'
 
+// Overridable so a second copy of the app can run beside the default one.
+const uiPort = Number(process.env.UI_PORT ?? 8742)
+const apiTarget = process.env.API_PROXY_TARGET ?? 'http://localhost:8741'
+
 export default defineConfig({
   plugins: [react()],
   resolve: {
@@ -14,15 +18,15 @@ export default defineConfig({
     },
   },
   server: {
-    port: 8742,
+    port: uiPort,
     strictPort: true,
     proxy: {
       '/api': {
-        target: 'http://localhost:8741',
+        target: apiTarget,
         changeOrigin: true,
       },
       '/socket.io': {
-        target: 'http://localhost:8741',
+        target: apiTarget,
         changeOrigin: true,
         ws: true,
       },
