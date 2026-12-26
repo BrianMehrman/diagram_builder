@@ -5,7 +5,13 @@
  */
 
 import { describe, it, expect } from 'vitest'
-import { validateRepositoryUrl, sanitizeFilePath } from './url-validator.js'
+import {
+  validateRepositoryUrl,
+  validateBranchName,
+  parseAllowedGitHosts,
+  DEFAULT_ALLOWED_GIT_HOSTS,
+  sanitizeFilePath,
+} from './url-validator.js'
 import path from 'path'
 import os from 'os'
 
@@ -33,19 +39,27 @@ describe('URL Validator', () => {
       expect(result.sanitizedUrl).toBe('https://bitbucket.org/user/repo.git')
     })
 
-    it('should accept git protocol URLs', () => {
-      const result = validateRepositoryUrl('git://github.com/user/repo.git')
-
-      expect(result.isValid).toBe(true)
+    it('should reject git:// and http:// URLs', () => {
+      expect(validateRepositoryUrl('git://github.com/user/repo.git').isValid).toBe(false)
+      const http = validateRepositoryUrl('http://github.com/user/repo.git')
+      expect(http.isValid).toBe(false)
+      expect(http.error).toContain('Only https')
     })
 
-    it('should remove auth credentials from URL', () => {
-      const result = validateRepositoryUrl('https://username:password@github.com/user/repo.git')
+    it('should reject SSH URLs in both forms', () => {
+      expect(validateRepositoryUrl('ssh://git@github.com/user/repo.git').isValid).toBe(false)
+      expect(validateRepositoryUrl('git@github.com:user/repo.git').isValid).toBe(false)
+    })
 
-      expect(result.isValid).toBe(true)
-      expect(result.sanitizedUrl).not.toContain('username')
-      expect(result.sanitizedUrl).not.toContain('password')
-      expect(result.sanitizedUrl).toBe('https://github.com/user/repo.git')
+    it('should reject embedded credentials', () => {
+      for (const url of [
+        'https://username:password@github.com/user/repo.git',
+        'https://token@github.com/user/repo.git',
+        'https://github.com@evil.example/user/repo.git',
+      ]) {
+        const result = validateRepositoryUrl(url)
+        expect(result.isValid, url).toBe(false)
+      }
     })
 
     it('should reject localhost URLs', () => {
@@ -63,10 +77,10 @@ describe('URL Validator', () => {
     })
 
     it('should reject AWS metadata endpoint', () => {
-      const result = validateRepositoryUrl('http://169.254.169.254/latest/meta-data/')
+      const result = validateRepositoryUrl('https://169.254.169.254/latest/meta-data/')
 
       expect(result.isValid).toBe(false)
-      expect(result.error).toContain('Blocked host')
+      expect(result.error).toContain('Blocked')
     })
 
     it('should reject private IP addresses (10.x.x.x)', () => {
@@ -118,16 +132,100 @@ describe('URL Validator', () => {
       expect(result.error).toContain('Invalid URL format')
     })
 
-    it('should handle URLs with ports', () => {
-      const result = validateRepositoryUrl('https://github.com:443/user/repo.git')
+    it('should accept the default port but not other ports', () => {
+      expect(validateRepositoryUrl('https://github.com:443/user/repo.git').isValid).toBe(true)
+      expect(validateRepositoryUrl('https://github.com:8443/user/repo.git').isValid).toBe(false)
+    })
 
-      expect(result.isValid).toBe(true)
+    it('should match hosts exactly, never by suffix or prefix', () => {
+      for (const url of [
+        'https://evilgithub.com/user/repo.git',
+        'https://github.com.evil.io/user/repo.git',
+        'https://notgithub.com/user/repo.git',
+        'https://api.github.com/user/repo.git',
+        'https://github.com.evil.io:443/user/repo.git',
+      ]) {
+        const result = validateRepositoryUrl(url)
+        expect(result.isValid, url).toBe(false)
+        expect(result.error).toContain('not allowed')
+      }
+    })
+
+    it('should treat upper case and a trailing dot as the same host', () => {
+      expect(validateRepositoryUrl('https://GitHub.COM/user/repo.git').isValid).toBe(true)
+      expect(validateRepositoryUrl('https://github.com./user/repo.git').isValid).toBe(true)
+    })
+
+    it('should reject odd URL forms that parse differently elsewhere', () => {
+      for (const url of [
+        'https://github.com\\@evil.example/user/repo.git',
+        ' https://github.com/user/repo.git',
+        'https://github.com/user/repo.git\n',
+        'https://git\thub.com/user/repo.git',
+        'https:\\\\github.com\\user\\repo.git',
+      ]) {
+        expect(validateRepositoryUrl(url).isValid, JSON.stringify(url)).toBe(false)
+      }
+    })
+
+    it('should reject IPv6 loopback and unique-local hosts', () => {
+      expect(validateRepositoryUrl('https://[::1]/repo.git').isValid).toBe(false)
+      expect(validateRepositoryUrl('https://[fd00::1]/repo.git').isValid).toBe(false)
+    })
+
+    it('should allow a self-hosted server listed in the configuration', () => {
+      const allowedHosts = parseAllowedGitHosts('git.example.com, git.example.com:8443')
+      expect(
+        validateRepositoryUrl('https://git.example.com/a/b.git', { allowedHosts }).isValid
+      ).toBe(true)
+      expect(
+        validateRepositoryUrl('https://git.example.com:8443/a/b.git', { allowedHosts }).isValid
+      ).toBe(true)
+      // listing a host replaces the defaults
+      expect(validateRepositoryUrl('https://github.com/a/b.git', { allowedHosts }).isValid).toBe(
+        false
+      )
+      // and still matches exactly
+      expect(
+        validateRepositoryUrl('https://x.git.example.com/a/b.git', { allowedHosts }).isValid
+      ).toBe(false)
+    })
+
+    it('should never allow loopback or private addresses, even when listed', () => {
+      const allowedHosts = ['127.0.0.1', '10.0.0.5', 'localhost']
+      for (const host of allowedHosts) {
+        expect(validateRepositoryUrl(`https://${host}/a/b.git`, { allowedHosts }).isValid).toBe(
+          false
+        )
+      }
     })
 
     it('should handle URLs with paths', () => {
       const result = validateRepositoryUrl('https://github.com/org/team/repo.git')
 
       expect(result.isValid).toBe(true)
+    })
+  })
+
+  describe('parseAllowedGitHosts', () => {
+    it('falls back to the defaults when empty or missing', () => {
+      expect(parseAllowedGitHosts(undefined)).toEqual([...DEFAULT_ALLOWED_GIT_HOSTS])
+      expect(parseAllowedGitHosts(' , ')).toEqual([...DEFAULT_ALLOWED_GIT_HOSTS])
+      expect(DEFAULT_ALLOWED_GIT_HOSTS).toEqual(['github.com', 'gitlab.com', 'bitbucket.org'])
+    })
+  })
+
+  describe('validateBranchName', () => {
+    it('accepts ordinary branch names', () => {
+      for (const name of ['main', 'feature/x-1', 'release_1.2', 'v1.0.0']) {
+        expect(validateBranchName(name), name).toBeNull()
+      }
+    })
+
+    it('rejects names git would read as options or refuse', () => {
+      for (const name of ['--upload-pack=touch /tmp/x', '-b', '', 'a b', 'a..b', 'a:b', 'a\nb']) {
+        expect(validateBranchName(name), JSON.stringify(name)).not.toBeNull()
+      }
     })
   })
 

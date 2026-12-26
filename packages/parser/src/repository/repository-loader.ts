@@ -18,6 +18,8 @@ export interface RepositoryConfig {
   extensions?: string[]
   /** Ignore patterns */
   ignorePatterns?: string[]
+  /** Directory to clone into (Git only). The caller owns it and removes it if the load is interrupted. */
+  cloneDir?: string
   /** Authentication */
   auth?: {
     token?: string
@@ -246,6 +248,10 @@ async function loadGitRepository(
     cloneOptions.auth = config.auth
   }
 
+  if (config.cloneDir) {
+    cloneOptions.targetDir = config.cloneDir
+  }
+
   const clonePath = await cloneRepository(config.url, cloneOptions)
 
   // Scan cloned repository
@@ -265,10 +271,6 @@ async function loadGitRepository(
     scanOptions.ignorePatterns = options.ignorePatterns
   }
 
-  const files = await scanDirectory(clonePath, scanOptions)
-
-  logFileProgress(files, config.url, start)
-
   // Create cleanup function
   const cleanup = async (): Promise<void> => {
     try {
@@ -281,6 +283,16 @@ async function loadGitRepository(
       })
     }
   }
+
+  let files: string[]
+  try {
+    files = await scanDirectory(clonePath, scanOptions)
+  } catch (err) {
+    await cleanup()
+    throw err
+  }
+
+  logFileProgress(files, config.url, start)
 
   const metadata: RepositoryContext['metadata'] = {
     type: 'git',

@@ -110,6 +110,16 @@ export {
 } from './repository/git-cloner'
 export type { CloneOptions } from './repository/git-cloner'
 
+// Import source security
+export {
+  validateRepositoryUrl,
+  validateBranchName,
+  parseAllowedGitHosts,
+  DEFAULT_ALLOWED_GIT_HOSTS,
+} from './security/url-validator'
+export type { UrlValidationResult, UrlValidationOptions } from './security/url-validator'
+export { redactSecrets, redactError } from './security/redact'
+
 // IVM Conversion
 export { convertToIVM } from './ivm/ivm-converter'
 export type { IVMConversionOptions } from './ivm/ivm-converter'
