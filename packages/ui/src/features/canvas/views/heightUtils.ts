@@ -32,7 +32,6 @@ export interface NodeWithMetadata {
   metadata: {
     loc?: number
     complexity?: number
-    churn?: number
     properties?: Record<string, unknown>
     label?: string
     path?: string
@@ -87,7 +86,7 @@ export function getFootprintScale(node: NodeWithMetadata, options: EncodedHeight
       rawValue = node.metadata?.complexity ?? 0
       break
     case 'churn':
-      rawValue = node.metadata?.churn ?? 0
+      rawValue = (node.metadata.properties?.changeCount as number | undefined) ?? 0
       break
   }
   if (rawValue <= 0) return 1.0
@@ -123,7 +122,7 @@ export function getEncodedHeight(
         : getMethodBasedHeight(mc, node.metadata.properties?.depth as number | undefined)
     }
     case 'churn': {
-      const churn = node.metadata?.churn ?? 0
+      const churn = (node.metadata.properties?.changeCount as number | undefined) ?? 0
       return churn > 0
         ? Math.max(Math.log2(churn + 1), 1) * FLOOR_HEIGHT
         : getMethodBasedHeight(mc, node.metadata.properties?.depth as number | undefined)

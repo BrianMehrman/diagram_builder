@@ -8,6 +8,7 @@ import {
   type ImportStatement,
   type ExportStatement,
 } from './import-export-extractor'
+import { extractDeclarationFlags, type DeclarationFlags } from './declaration-flags'
 import { calculateMetrics, type CodeMetrics } from './metrics-calculator'
 
 export interface FileAnalysis {
@@ -17,6 +18,7 @@ export interface FileAnalysis {
   functions: FunctionDefinition[]
   imports: ImportStatement[]
   exports: ExportStatement[]
+  declarations: DeclarationFlags
   metrics: CodeMetrics
 }
 
@@ -36,6 +38,7 @@ export async function analyzeFile(filePath: string): Promise<FileAnalysis> {
     functions: extractFunctions(tree),
     imports: extractImports(tree),
     exports: extractExports(tree),
+    declarations: extractDeclarationFlags(tree),
     metrics: calculateMetrics(tree, content),
   }
 }
@@ -61,6 +64,12 @@ export function analyzeContent(content: string, language: Language): FileAnalysi
       functions: [],
       imports: [],
       exports: [],
+      declarations: {
+        exportedNames: new Set(),
+        hasExports: false,
+        deprecatedNames: new Set(),
+        deprecatedMethods: new Set(),
+      },
       metrics: {
         loc: content.split('\n').length,
         classCount: 0,
@@ -79,6 +88,7 @@ export function analyzeContent(content: string, language: Language): FileAnalysi
     functions: extractFunctions(tree),
     imports: extractImports(tree),
     exports: extractExports(tree),
+    declarations: extractDeclarationFlags(tree),
     metrics: calculateMetrics(tree, content),
   }
 }

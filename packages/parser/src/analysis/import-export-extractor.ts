@@ -208,7 +208,11 @@ function extractExportStatement(node: SyntaxNode): ExportStatement | undefined {
     // Extract name from declaration
     let declarationName: string | undefined
 
-    if (declaration.type === 'function_declaration' || declaration.type === 'class_declaration') {
+    if (
+      declaration.type === 'function_declaration' ||
+      declaration.type === 'class_declaration' ||
+      declaration.type === 'abstract_class_declaration'
+    ) {
       const nameNode = declaration.childForFieldName('name')
       if (nameNode) {
         declarationName = nameNode.text
@@ -237,6 +241,12 @@ function extractExportStatement(node: SyntaxNode): ExportStatement | undefined {
         exported: declarationName,
       })
     }
+  }
+
+  // `export default name` exports an existing declaration
+  const defaultValue = node.childForFieldName('value')
+  if (isDefault && defaultValue?.type === 'identifier') {
+    specifiers.push({ local: defaultValue.text, exported: 'default' })
   }
 
   return {

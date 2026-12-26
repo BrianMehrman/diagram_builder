@@ -214,8 +214,8 @@ describe('cityViewUtils', () => {
       expect(scale).toBeGreaterThan(1.0)
     })
 
-    it('uses churn metadata', () => {
-      const node = { metadata: { churn: 30, properties: {} } }
+    it('uses the change count', () => {
+      const node = { metadata: { properties: { changeCount: 30 } } }
       const scale = getFootprintScale(node, { encoding: 'churn' })
       expect(scale).toBeGreaterThan(1.0)
     })
@@ -272,8 +272,10 @@ describe('cityViewUtils', () => {
       expect(h).toBe(getMethodBasedHeight(5, 2))
     })
 
-    it('uses churn metadata for churn encoding', () => {
-      const node = { metadata: { churn: 20, properties: { methodCount: 5, depth: 2 } } }
+    it('uses the change count for churn encoding', () => {
+      const node = {
+        metadata: { properties: { changeCount: 20, methodCount: 5, depth: 2 } },
+      }
       const h = getEncodedHeight(node, { encoding: 'churn' })
       expect(h).toBeCloseTo(Math.log2(21) * FLOOR_HEIGHT)
     })

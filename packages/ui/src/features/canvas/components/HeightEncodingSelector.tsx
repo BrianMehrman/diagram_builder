@@ -8,6 +8,7 @@
 
 import { useCanvasStore } from '../store'
 import type { HeightEncoding } from '../store'
+import { UNAVAILABLE_REASON, useIndicatorAvailability } from './atmosphere/indicatorAvailability'
 
 interface EncodingOption {
   value: HeightEncoding
@@ -39,6 +40,7 @@ export function HeightEncodingSelector() {
   const heightEncoding = useCanvasStore((s) => s.citySettings.heightEncoding)
   const setHeightEncoding = useCanvasStore((s) => s.setHeightEncoding)
   const viewMode = useCanvasStore((s) => s.viewMode)
+  const { churnHeight } = useIndicatorAvailability()
 
   // Only show in city view
   if (viewMode !== 'city') return null
@@ -54,13 +56,31 @@ export function HeightEncodingSelector() {
         onChange={(e) => setHeightEncoding(e.target.value as HeightEncoding)}
         className="w-full px-2 py-1.5 rounded text-xs font-medium bg-gray-700 text-gray-200 border border-gray-600 focus:border-blue-500 focus:outline-none cursor-pointer"
         aria-label="Building height encoding"
+        aria-describedby={churnHeight ? undefined : 'height-encoding-hint'}
       >
-        {ENCODING_OPTIONS.map((opt) => (
-          <option key={opt.value} value={opt.value} title={opt.tooltip}>
-            {opt.label}
-          </option>
-        ))}
+        {ENCODING_OPTIONS.map((opt) => {
+          const unavailable = opt.value === 'churn' && !churnHeight
+          return (
+            <option
+              key={opt.value}
+              value={opt.value}
+              title={unavailable ? UNAVAILABLE_REASON.churnHeight : opt.tooltip}
+              disabled={unavailable}
+            >
+              {opt.label}
+            </option>
+          )
+        })}
       </select>
+      {!churnHeight && (
+        <p
+          id="height-encoding-hint"
+          data-testid="height-encoding-hint"
+          className="text-[11px] leading-snug text-gray-400"
+        >
+          {UNAVAILABLE_REASON.churnHeight}
+        </p>
+      )}
     </div>
   )
 }
