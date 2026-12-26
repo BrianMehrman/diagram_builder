@@ -224,6 +224,22 @@ docker scout cves diagram-builder-ui:local
 
 > **Note**: In production, authentication will be required for all endpoints.
 
+## Command Line
+
+`diagram-builder parse <source> -o <file>` parses a folder or a Git repository without the web app and writes its graph, or an export of it. Build first with `npm run build`, then run `node packages/cli/dist/index.js` (or `diagram-builder` once the package is linked).
+
+```bash
+diagram-builder parse ./my-project -o graph.json
+diagram-builder parse ./my-project -o diagram.svg
+diagram-builder parse https://github.com/developit/mitt.git -o mitt.mmd
+diagram-builder parse ./my-project -o out.txt --format plantuml
+```
+
+- **Formats:** `json` (the graph itself), `plantuml` (`.puml`), `mermaid` (`.mmd`), `drawio`, `gltf`, `svg`, `png`. `--format` wins; otherwise the file extension decides. An unknown format is an error that lists the choices.
+- **Source:** any folder on your machine, or an HTTPS Git URL on an allowed host (`github.com`, `gitlab.com`, `bitbucket.org`, or `ALLOWED_GIT_HOSTS`). `--branch <name>` picks a branch. For a private repository, put an access token in `DIAGRAM_BUILDER_GIT_TOKEN`; it is never printed.
+- **PNG** needs `puppeteer`, which is not installed with the CLI: `npm install puppeteer`.
+- **Failures** print one `Error: ...` line, exit with code 1 and leave no output file (an existing file is not replaced). `--verbose` shows the parser's log lines and, for unexpected errors, the stack trace.
+
 ## City Indicators
 
 The Atmosphere and Building Height controls need data from the import. A control is disabled, with the reason shown, when the loaded codebase has none:

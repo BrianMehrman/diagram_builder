@@ -241,7 +241,7 @@ development_status:
   12.5-7-indicator-data: review  # changeCount, testCoverage, isDeprecated, isExported stored and read; controls disabled without data; smog fixed and seen; deprecated overlay not visible (open) - COMPLETE (2026-12-26)
   12.5-8-api-hardening: review  # login, limits, import sources, membership, token redaction, child-process parse timeout - COMPLETE (2026-12-26)
   12.5-9-repositories-route: review  # /api/repositories import route removed - COMPLETE (2026-12-26)
-  12.5-10-cli-parse: backlog  # Command logs success but does nothing
+  12.5-10-cli-parse: review  # parse writes json/plantuml/mermaid/drawio/gltf/svg/png; clean failures; binary tested - COMPLETE (2026-12-26)
   12.5-11-collaboration-wiring: backlog  # Join form only changes local state; Story 5-12 is marked done
   12.5-12-docs-and-tracking-cleanup: ready-for-dev  # CLAUDE.md points to a removed folder; a second Epic 13 is uncommitted
   12.5-13-react-key-warnings: review  # Key passed directly; test fails on key warnings - COMPLETE (2026-12-26)

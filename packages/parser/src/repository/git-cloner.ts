@@ -15,8 +15,17 @@ export function hardenedGitConfig(): string[] {
 }
 
 /** simple-git refuses `protocol.*` settings unless told they come from us and not from a caller */
-export function gitOptions(): { config: string[]; unsafe: { allowUnsafeProtocolOverride: true } } {
-  return { config: hardenedGitConfig(), unsafe: { allowUnsafeProtocolOverride: true } }
+export function gitOptions(): {
+  config: string[]
+  allowConfig: string[]
+  unsafe: { allowUnsafeProtocolOverride: true }
+} {
+  return {
+    config: hardenedGitConfig(),
+    // Ours, so simple-git need not warn that they are not on its list of known-safe keys
+    allowConfig: ['http.followRedirects'],
+    unsafe: { allowUnsafeProtocolOverride: true },
+  }
 }
 
 /**

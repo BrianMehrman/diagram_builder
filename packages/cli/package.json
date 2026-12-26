@@ -2,6 +2,7 @@
   "name": "@diagram-builder/cli",
   "version": "0.1.0",
   "description": "CLI tool",
+  "type": "module",
   "bin": {
     "diagram-builder": "./dist/index.js"
   },
