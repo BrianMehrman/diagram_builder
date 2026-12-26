@@ -53,6 +53,7 @@ describe('validateEnvironment', () => {
 
     it('should accept connections from every network in production', () => {
       process.env.NODE_ENV = 'production'
+      process.env.NEO4J_PASSWORD = 'a-real-database-password'
       process.env.TEST_USER_EMAIL = 'ops@example.com'
       process.env.TEST_USER_PASSWORD = 'a-long-production-password'
 
@@ -70,6 +71,7 @@ describe('validateEnvironment', () => {
   it('should accept production NODE_ENV', () => {
     process.env.NODE_ENV = 'production'
     process.env.JWT_SECRET = 'test-secret-key-at-least-32-characters-long'
+    process.env.NEO4J_PASSWORD = 'a-real-database-password'
     process.env.TEST_USER_EMAIL = 'ops@example.com'
     process.env.TEST_USER_PASSWORD = 'a-long-production-password'
 
@@ -186,6 +188,36 @@ describe('validateEnvironment', () => {
     it('rejects the built-in default password', () => {
       process.env.TEST_USER_PASSWORD = 'testpassword123'
       expect(() => validateEnvironment()).toThrow(/TEST_USER_PASSWORD/)
+    })
+
+    it.each([
+      'your-secret-key-change-this-in-production',
+      'changeme-changeme-changeme-changeme-changeme',
+      'replace-me-with-a-real-secret-of-32-chars-or-more',
+    ])('rejects the placeholder JWT_SECRET %s', (secret) => {
+      process.env.JWT_SECRET = secret
+      expect(() => validateEnvironment()).toThrow(/JWT_SECRET is a placeholder/)
+    })
+
+    it.each(['password123', 'changeme', 'neo4j', 'your-neo4j-password-here'])(
+      'rejects the well-known NEO4J_PASSWORD %s',
+      (password) => {
+        process.env.NEO4J_PASSWORD = password
+        expect(() => validateEnvironment()).toThrow(/NEO4J_PASSWORD is a well-known/)
+      }
+    )
+
+    it('names every placeholder at once', () => {
+      process.env.JWT_SECRET = 'your-secret-key-change-this-in-production'
+      process.env.NEO4J_PASSWORD = 'password123'
+      expect(() => validateEnvironment()).toThrow(/JWT_SECRET.*NEO4J_PASSWORD/s)
+    })
+
+    it('accepts the same values outside production', () => {
+      process.env.NODE_ENV = 'development'
+      process.env.JWT_SECRET = 'your-secret-key-change-this-in-production'
+      process.env.NEO4J_PASSWORD = 'password123'
+      expect(() => validateEnvironment()).not.toThrow()
     })
 
     it('does not require the test account outside production', () => {

@@ -10,6 +10,7 @@ import { runQuery } from '../database/query-utils'
 import { buildCacheKey } from '../cache/cache-keys'
 import * as cache from '../cache/cache-utils'
 import { createModuleLogger } from '../logger'
+import { evictWorkspace, evictWorkspaceMember } from '../websocket/eviction'
 import type {
   Workspace,
   CreateWorkspaceInput,
@@ -281,6 +282,9 @@ export async function deleteWorkspace(workspaceId: string, userId: string): Prom
   await cache.invalidate(buildCacheKey('workspace', workspaceId))
   await cache.invalidate(buildCacheKey('workspace', `user:${userId}:list`))
 
+  // Nobody keeps listening to a workspace that is gone
+  evictWorkspace(workspaceId)
+
   log.info('deleteWorkspace.complete', { workspaceId, userId })
   return true
 }
@@ -450,6 +454,9 @@ export async function removeWorkspaceMember(
 
   // Invalidate cache
   await cache.invalidate(buildCacheKey('workspace', workspaceId))
+
+  // Their open connections leave the session now, not at the next reconnect
+  evictWorkspaceMember(workspaceId, memberUserId)
 
   return updatedMembers
 }

@@ -22,6 +22,8 @@ data:
   ALLOWED_GIT_HOSTS: {{ .Values.api.config.allowedGitHosts | default "" | quote }}
   # Comma-separated folders local imports may read; empty means none in production
   LOCAL_IMPORT_ROOTS: {{ .Values.api.config.localImportRoots | default "" | quote }}
+  # Imports that run at once in each pod; the rest wait as pending
+  IMPORT_CONCURRENCY: {{ .Values.api.config.importConcurrency | default "2" | quote }}
   NEO4J_URI: "bolt://{{ .Release.Name }}-neo4j:7687"
   REDIS_HOST: "{{ .Release.Name }}-redis-master"
   REDIS_PORT: "6379"

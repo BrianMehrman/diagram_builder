@@ -72,5 +72,19 @@ spec:
             periodSeconds: 5
             timeoutSeconds: 3
             failureThreshold: 3
+          # The root filesystem is read-only. Git imports clone into /tmp and the logger writes
+          # to ./logs, so both get a scratch volume (emptied when the pod is replaced).
+          volumeMounts:
+            - name: tmp
+              mountPath: /tmp
+            - name: logs
+              mountPath: /app/packages/api/logs
           resources:
             {{- toYaml .Values.api.resources | nindent 12 }}
+      volumes:
+        - name: tmp
+          emptyDir:
+            sizeLimit: {{ .Values.api.tmp.sizeLimit | quote }}
+        - name: logs
+          emptyDir:
+            sizeLimit: {{ .Values.api.logs.sizeLimit | quote }}

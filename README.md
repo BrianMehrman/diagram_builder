@@ -49,7 +49,7 @@ The application uses environment variables for configuration. `.env.example` is 
 
 **Required Variables:**
 - `JWT_SECRET` - Must be at least 32 characters (use a strong random string in production)
-- `NEO4J_PASSWORD` - Password for Neo4j database
+- `NEO4J_PASSWORD` - Password for Neo4j database. `docker compose` also uses it to create the Neo4j container's login, so set it once in `.env`. Production refuses `password123` and other well-known values, and a `JWT_SECRET` copied from an example file
 
 **Required in production** (`NODE_ENV=production`): the API refuses to start, and names what is missing, without these.
 Nothing falls back to a built-in default.
@@ -64,12 +64,16 @@ Nothing falls back to a built-in default.
 | | `NODE_ENV` | `development` | Environment: development\|production\|test |
 | | `CORS_ORIGIN` | - | Allowed CORS origin (e.g., http://localhost:8742) |
 | **Database** | `NEO4J_URI` | `bolt://localhost:7687` | Neo4j connection URI |
-| | `NEO4J_USER` | `neo4j` | Neo4j username |
+| | `NEO4J_USERNAME` | `neo4j` | Neo4j username (`NEO4J_USER` also works) |
 | **Cache** | `REDIS_HOST` | `localhost` | Redis host |
 | | `REDIS_PORT` | `6379` | Redis port |
 | | `REDIS_PASSWORD` | - | Redis password (if required) |
-| **Parser** | `PARSER_TEMP_DIR` | `/tmp/diagram-builder` | Temp directory for cloned repos |
-| | `MAX_REPO_SIZE_MB` | `500` | Max repository size (DoS prevention) |
+| | `REDIS_DB` | `0` | Redis database number |
+| | `REDIS_TTL` | `300` | Seconds a cached item lives when its caller gives no other lifetime |
+| **Auth** | `JWT_EXPIRES_IN` | `24h` | Lifetime of new login tokens: seconds, or a number with `s`, `m`, `h` or `d`. A WebSocket also closes when its token expires |
+| **Parser** | `MAX_REPO_SIZE_MB` | `500` | Largest Git clone allowed (`.git` included). A bigger clone is removed and the import fails; it cannot stop the download itself |
+| | `IMPORT_CONCURRENCY` | `2` | Imports that run at once in one API process; the rest wait, shown as pending |
+| | `IMPORT_LEASE_SECONDS` | `30` | Each API process renews a lease on its imports; one whose lease ran out (the process is gone) is marked failed so Retry works |
 | | `MAX_FILE_COUNT` | `10000` | Max files per repository |
 | | `MAX_FILE_SIZE_MB` | `10` | Max individual file size |
 | | `PARSE_TIMEOUT_MS` | `300000` | Parser timeout (5 minutes). Each import is parsed in a child process that is killed when this passes; the codebase is then marked failed |
@@ -393,11 +397,15 @@ npm run build --workspace=@diagram-builder/api
 
 ## Docker Services
 
+Every port `docker-compose.yml` publishes (Neo4j, Redis, API, UI, and the observability tools) is bound to `127.0.0.1`, so only this machine can reach it. Redis has no password and Neo4j's is in `.env`; do not publish them on other interfaces.
+
+The API image defaults to `NODE_ENV=production`. The example `.env` sets `NODE_ENV=development`, which is what `docker compose` uses on this machine; a `.env` without it starts the container in production and needs the production variables above.
+
 ### Neo4j
 
 - **URL**: http://localhost:7474
 - **Bolt**: bolt://localhost:7687
-- **Credentials**: neo4j/password123
+- **Credentials**: neo4j / the `NEO4J_PASSWORD` in `.env` (`password123` in `.env.example`). Neo4j applies it when it creates the database: to change it for an existing data volume, change it in Neo4j first (`ALTER CURRENT USER SET PASSWORD FROM ... TO ...`), then in `.env`.
 
 ### Redis
 

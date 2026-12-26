@@ -23,6 +23,13 @@ import { PositionBatcher } from './position-batcher'
 import { createModuleLogger } from '../logger'
 import { assertRepositoryAccess, assertWorkspaceMember } from '../services/access-control'
 import { ForbiddenError, NotFoundError } from '../errors'
+import { registerSessionEvictor } from './eviction'
+import {
+  parseJoin,
+  parsePosition,
+  parseViewpointCreated,
+  parseViewpointId,
+} from './payload-validation'
 
 const log = createModuleLogger('websocket')
 
@@ -30,6 +37,23 @@ export type { ServerToClientEvents, ClientToServerEvents }
 
 // Global position batcher instance
 let positionBatcher: PositionBatcher | null = null
+let cleanupTimer: NodeJS.Timeout | null = null
+
+/** The longest a timer may wait */
+const MAX_TIMER_MS = 2 ** 31 - 1
+
+/** Origins the browser may connect from: the same list the REST API uses */
+function allowedOrigins(): string[] {
+  return (
+    process.env.CORS_ORIGIN?.split(',')
+      .map((origin) => origin.trim())
+      .filter(Boolean) ?? ['http://localhost:8742', 'http://localhost:5173']
+  )
+}
+
+function rejectPayload(socket: AuthenticatedSocket): void {
+  socket.emit('error', { message: 'Invalid request', code: 'INVALID_PAYLOAD' })
+}
 
 /**
  * Create and configure WebSocket server
@@ -42,7 +66,7 @@ export function createWebSocketServer(
 ): SocketIOServer<ClientToServerEvents, ServerToClientEvents> {
   const io = new SocketIOServer<ClientToServerEvents, ServerToClientEvents>(httpServer, {
     cors: {
-      origin: process.env.CORS_ORIGIN || '*',
+      origin: allowedOrigins(),
       methods: ['GET', 'POST'],
       credentials: true,
     },
@@ -60,14 +84,43 @@ export function createWebSocketServer(
   // Apply authentication middleware
   io.use(authenticateSocket)
 
+  // Access ended for these connections: they leave the session now, without a database query
+  const evict = (connections: Array<[string, string]>): void => {
+    for (const [socketId] of connections) {
+      const socket = io.sockets.sockets.get(socketId) as AuthenticatedSocket | undefined
+      if (!socket) continue
+      socket.emit('error', {
+        message: 'Your access to this workspace has ended',
+        code: 'ACCESS_REVOKED',
+      })
+      handleSessionLeave(socket)
+    }
+  }
+  registerSessionEvictor({
+    member: (workspaceId, userId) => evict(sessionManager.getUserConnections(workspaceId, userId)),
+    workspace: (workspaceId) => evict(sessionManager.getWorkspaceConnections(workspaceId)),
+  })
+
   // Connection handler
   io.on('connection', (socket) => {
     const authSocket = socket as AuthenticatedSocket
     log.info('user connected', { userId: authSocket.userId, socketId: authSocket.id })
     let joinTickets = 0
 
+    // The token decides how long this connection may last
+    const expiry = setTimeout(
+      () => {
+        log.info('token expired, closing socket', { userId: authSocket.userId })
+        authSocket.disconnect(true)
+      },
+      Math.min(Math.max(authSocket.tokenExpiresAt - Date.now(), 0), MAX_TIMER_MS)
+    )
+    expiry.unref()
+
     // Session join handler
-    authSocket.on('session.join', (data: { workspaceId: string; repositoryId?: string }) => {
+    authSocket.on('session.join', (raw: unknown) => {
+      const data = parseJoin(raw)
+      if (!data) return rejectPayload(authSocket)
       const { workspaceId, repositoryId } = data
       // The check below is asynchronous. If the socket leaves, disconnects or asks to join again
       // meanwhile, this request is stale and must not register anyone.
@@ -135,8 +188,14 @@ export function createWebSocketServer(
             })
             return
           }
+          // The message may carry database details: log it, tell the client nothing of it
+          log.error('session join failed', {
+            userId: authSocket.userId,
+            workspaceId,
+            error: error instanceof Error ? error.message : String(error),
+          })
           authSocket.emit('error', {
-            message: error instanceof Error ? error.message : 'Failed to join session',
+            message: 'Failed to join session',
             code: 'SESSION_JOIN_ERROR',
           })
         }
@@ -150,36 +209,31 @@ export function createWebSocketServer(
     })
 
     // Position update handler (with batching)
-    authSocket.on(
-      'position.update',
-      (data: {
-        position: { x: number; y: number; z: number }
-        target: { x: number; y: number; z: number }
-        color?: string
-      }) => {
-        try {
-          const position: UserPosition = {
-            userId: authSocket.userId,
-            position: data.position,
-            target: data.target,
-            ...(data.color !== undefined && { color: data.color }),
-            timestamp: Date.now(),
-          }
-
-          const session = sessionManager.updateUserPosition(authSocket, position)
-
-          if (session && positionBatcher) {
-            // Add to batch for performance (will be sent within 50ms)
-            positionBatcher.addUpdate(session.sessionId, position)
-          }
-        } catch {
-          authSocket.emit('error', {
-            message: 'Failed to update position',
-            code: 'POSITION_UPDATE_ERROR',
-          })
+    authSocket.on('position.update', (raw: unknown) => {
+      const data = parsePosition(raw)
+      if (!data) return rejectPayload(authSocket)
+      try {
+        const position: UserPosition = {
+          userId: authSocket.userId,
+          position: data.position,
+          target: data.target,
+          ...(data.color !== undefined && { color: data.color }),
+          timestamp: Date.now(),
         }
+
+        const session = sessionManager.updateUserPosition(authSocket, position)
+
+        if (session && positionBatcher) {
+          // Add to batch for performance (will be sent within 50ms)
+          positionBatcher.addUpdate(session.sessionId, position)
+        }
+      } catch {
+        authSocket.emit('error', {
+          message: 'Failed to update position',
+          code: 'POSITION_UPDATE_ERROR',
+        })
       }
-    )
+    })
 
     // Request all positions in session
     authSocket.on('positions.request', () => {
@@ -194,38 +248,38 @@ export function createWebSocketServer(
       }
     })
 
-    // Viewpoint created - broadcast to session
-    authSocket.on('viewpoint.created', (data: { viewpointId: string; name: string }) => {
-      const { viewpointId, name } = data
+    // Viewpoint events are relayed only for a socket that is still in a session
+    authSocket.on('viewpoint.created', (raw: unknown) => {
+      const data = parseViewpointCreated(raw)
+      if (!data) return rejectPayload(authSocket)
       const session = sessionManager.getSocketSession(authSocket.id)
       if (session) {
         authSocket.to(session.sessionId).emit('viewpoint.created', {
-          viewpointId,
-          name,
+          ...data,
           createdBy: authSocket.userId,
         })
       }
     })
 
-    // Viewpoint updated - broadcast to session
-    authSocket.on('viewpoint.updated', (data: { viewpointId: string }) => {
-      const { viewpointId } = data
+    authSocket.on('viewpoint.updated', (raw: unknown) => {
+      const data = parseViewpointId(raw)
+      if (!data) return rejectPayload(authSocket)
       const session = sessionManager.getSocketSession(authSocket.id)
       if (session) {
         authSocket.to(session.sessionId).emit('viewpoint.updated', {
-          viewpointId,
+          ...data,
           updatedBy: authSocket.userId,
         })
       }
     })
 
-    // Viewpoint deleted - broadcast to session
-    authSocket.on('viewpoint.deleted', (data: { viewpointId: string }) => {
-      const { viewpointId } = data
+    authSocket.on('viewpoint.deleted', (raw: unknown) => {
+      const data = parseViewpointId(raw)
+      if (!data) return rejectPayload(authSocket)
       const session = sessionManager.getSocketSession(authSocket.id)
       if (session) {
         authSocket.to(session.sessionId).emit('viewpoint.deleted', {
-          viewpointId,
+          ...data,
           deletedBy: authSocket.userId,
         })
       }
@@ -233,6 +287,7 @@ export function createWebSocketServer(
 
     // Disconnect handler
     authSocket.on('disconnect', (reason) => {
+      clearTimeout(expiry)
       joinTickets++
       log.info('user disconnected', { userId: authSocket.userId, reason })
       handleSessionLeave(authSocket)
@@ -245,15 +300,19 @@ export function createWebSocketServer(
   })
 
   // Periodic cleanup of stale sessions (every 10 minutes)
-  setInterval(
+  if (cleanupTimer) clearInterval(cleanupTimer)
+  cleanupTimer = setInterval(
     () => {
-      const cleaned = sessionManager.cleanupStaleSessions()
+      const cleaned = sessionManager.cleanupStaleSessions(
+        (socketId) => io.sockets.sockets.get(socketId)?.connected === true
+      )
       if (cleaned > 0) {
         log.info('cleaned up stale sessions', { count: cleaned })
       }
     },
     10 * 60 * 1000
   )
+  cleanupTimer.unref()
 
   return io
 }
@@ -295,6 +354,11 @@ export function getWebSocketStats() {
  * Shutdown WebSocket server and flush pending updates
  */
 export function shutdownWebSocketServer(): void {
+  registerSessionEvictor(null)
+  if (cleanupTimer) {
+    clearInterval(cleanupTimer)
+    cleanupTimer = null
+  }
   if (positionBatcher) {
     log.info('flushing pending position updates')
     positionBatcher.flushAll()

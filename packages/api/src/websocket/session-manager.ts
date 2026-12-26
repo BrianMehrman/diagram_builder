@@ -206,22 +206,64 @@ export class SessionManager {
   }
 
   /**
-   * Clean up stale sessions (no activity for > 1 hour)
+   * Connections of one user in the sessions of a workspace
+   *
+   * @returns `[socketId, sessionId]` pairs
    */
-  cleanupStaleSessions(): number {
+  getUserConnections(workspaceId: string, userId: string): Array<[string, string]> {
+    const found: Array<[string, string]> = []
+    for (const session of this.sessions.values()) {
+      if (session.workspaceId !== workspaceId) continue
+      for (const socketId of session.users.get(userId)?.socketIds ?? []) {
+        found.push([socketId, session.sessionId])
+      }
+    }
+    return found
+  }
+
+  /**
+   * Every connection in the sessions of a workspace
+   *
+   * @returns `[socketId, sessionId]` pairs
+   */
+  getWorkspaceConnections(workspaceId: string): Array<[string, string]> {
+    const found: Array<[string, string]> = []
+    for (const session of this.sessions.values()) {
+      if (session.workspaceId !== workspaceId) continue
+      for (const user of session.users.values()) {
+        for (const socketId of user.socketIds) found.push([socketId, session.sessionId])
+      }
+    }
+    return found
+  }
+
+  /**
+   * Clean up stale sessions (no activity for > 1 hour).
+   * A connection that is still open stays: someone watching without moving is not stale.
+   *
+   * @param isConnected - Whether a socket is still open
+   */
+  cleanupStaleSessions(isConnected: (socketId: string) => boolean = () => false): number {
     const now = Date.now()
     const staleThreshold = 60 * 60 * 1000 // 1 hour
     let cleaned = 0
 
     for (const [sessionId, session] of this.sessions.entries()) {
-      if (now - session.lastActivity > staleThreshold) {
-        // Remove all users from tracking
-        for (const user of session.users.values()) {
-          for (const socketId of user.socketIds) {
-            this.socketToSession.delete(socketId)
-          }
-        }
+      if (now - session.lastActivity <= staleThreshold) continue
 
+      for (const [userId, user] of session.users.entries()) {
+        for (const socketId of [...user.socketIds]) {
+          if (isConnected(socketId)) continue
+          user.socketIds.delete(socketId)
+          this.socketToSession.delete(socketId)
+        }
+        if (user.socketIds.size === 0) {
+          session.users.delete(userId)
+          wsActiveSessions.add(-1, { repository_id: session.repositoryId ?? 'unknown' })
+        }
+      }
+
+      if (session.users.size === 0) {
         this.sessions.delete(sessionId)
         cleaned++
       }
