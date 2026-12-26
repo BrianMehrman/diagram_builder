@@ -5,7 +5,6 @@
  * - GET /api/graph/:repoId - Get full graph
  * - GET /api/graph/:repoId/node/:nodeId - Get node details
  * - GET /api/graph/:repoId/dependencies/:nodeId - Get dependencies
- * - POST /api/graph/:repoId/query - Custom Cypher query
  */
 
 import { Router, Request, Response } from 'express'
@@ -15,10 +14,8 @@ import {
   getFullGraph,
   getNodeDetails,
   getNodeDependencies,
-  executeCustomQuery,
   getParseResult,
 } from '../services/graph-service'
-import { customQuerySchema } from '../validation/graph-schemas'
 import { ValidationError, NotFoundError } from '../errors'
 import { asyncHandler } from '../utils/async-handler'
 import { createViewResolver } from '@diagram-builder/core'
@@ -135,63 +132,6 @@ graphRouter.get(
       count: dependencies.length,
       dependencies,
     })
-  })
-)
-
-/**
- * POST /api/graph/:repoId/query
- * Execute a custom Cypher query scoped to a repository
- */
-graphRouter.post(
-  '/:repoId/query',
-  authenticate,
-  asyncHandler(async (req: Request, res: Response) => {
-    const { repoId } = req.params
-
-    if (!repoId) {
-      throw new ValidationError('Invalid request', 'Repository ID is required')
-    }
-
-    // Validate request body
-    const validation = customQuerySchema.safeParse(req.body)
-
-    if (!validation.success) {
-      throw new ValidationError(
-        'Invalid query request',
-        validation.error.issues
-          .map((issue) => `${issue.path.join('.')}: ${issue.message}`)
-          .join(', ')
-      )
-    }
-
-    const { query, params = {} } = validation.data
-
-    const start = Date.now()
-    logger.info('Graph query request', { repoId, route: 'POST /:repoId/query' })
-    try {
-      const results = await executeCustomQuery(repoId, query, params)
-
-      logger.info('Graph query complete', {
-        repoId,
-        route: 'POST /:repoId/query',
-        resultCount: results.length,
-        durationMs: Date.now() - start,
-      })
-      res.json({
-        count: results.length,
-        results,
-      })
-    } catch (error) {
-      logger.error('Graph query failed', {
-        category: 'neo4j',
-        repoId,
-        error: (error as Error).message,
-      })
-      if (error instanceof Error) {
-        throw new ValidationError('Query execution failed', error.message)
-      }
-      throw error
-    }
   })
 )
 

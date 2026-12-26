@@ -239,7 +239,7 @@ development_status:
   12.5-5-dependency-vulnerabilities: ready-for-dev  # 57 production advisories: 3 critical, 14 high
   12.5-6-call-edges-from-callers: backlog  # Call edges start at the file, so who-calls-what cannot be answered
   12.5-7-indicator-data: backlog  # No source for churn, coverage, deprecation or exports; affects 13-11
-  12.5-8-api-hardening: backlog  # Dev API open to the network and a route that runs any database query (do both first); no membership or import source checks; token for any user ID; limits unused
+  12.5-8-api-hardening: in-progress  # Dev API kept off the network, custom query route removed; remaining: no membership or import source checks; token for any user ID; limits unused
   12.5-9-repositories-route: backlog  # Second import path stores graphs the graph API cannot read
   12.5-10-cli-parse: backlog  # Command logs success but does nothing
   12.5-11-collaboration-wiring: backlog  # Join form only changes local state; Story 5-12 is marked done

@@ -35,6 +35,36 @@ describe('validateEnvironment', () => {
     expect(config.PORT).toBe(8080)
   })
 
+  describe('HOST', () => {
+    beforeEach(() => {
+      delete process.env.HOST
+      process.env.JWT_SECRET = 'test-secret-key-at-least-32-characters-long'
+    })
+
+    it.each(['development', 'test', 'staging', undefined])(
+      'should accept connections from this machine only when NODE_ENV is %s',
+      (nodeEnv) => {
+        if (nodeEnv === undefined) delete process.env.NODE_ENV
+        else process.env.NODE_ENV = nodeEnv
+
+        expect(validateEnvironment().HOST).toBe('127.0.0.1')
+      }
+    )
+
+    it('should accept connections from every network in production', () => {
+      process.env.NODE_ENV = 'production'
+
+      expect(validateEnvironment().HOST).toBeUndefined()
+    })
+
+    it('should use HOST when it is set', () => {
+      process.env.NODE_ENV = 'development'
+      process.env.HOST = '0.0.0.0'
+
+      expect(validateEnvironment().HOST).toBe('0.0.0.0')
+    })
+  })
+
   it('should accept production NODE_ENV', () => {
     process.env.NODE_ENV = 'production'
     process.env.JWT_SECRET = 'test-secret-key-at-least-32-characters-long'

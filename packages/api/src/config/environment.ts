@@ -11,6 +11,8 @@ const log = createModuleLogger('config')
 
 export interface EnvironmentConfig {
   PORT: number
+  /** Address to listen on; undefined means every network interface */
+  HOST: string | undefined
   NODE_ENV: 'development' | 'production' | 'test'
   CORS_ORIGIN: string | undefined
   JWT_SECRET: string
@@ -30,6 +32,7 @@ export interface EnvironmentConfig {
 export function validateEnvironment(): EnvironmentConfig {
   const config: EnvironmentConfig = {
     PORT: parseInt(process.env.PORT || '8741', 10),
+    HOST: process.env.HOST || undefined,
     NODE_ENV: (process.env.NODE_ENV as EnvironmentConfig['NODE_ENV']) || 'development',
     CORS_ORIGIN: process.env.CORS_ORIGIN,
     JWT_SECRET: process.env.JWT_SECRET || '',
@@ -51,6 +54,11 @@ export function validateEnvironment(): EnvironmentConfig {
   if (!['development', 'production', 'test'].includes(config.NODE_ENV)) {
     log.warn('NODE_ENV is not standard, defaulting to development', { nodeEnv: config.NODE_ENV })
     config.NODE_ENV = 'development'
+  }
+
+  // Development accepts requests without a login, so keep it off the network
+  if (!config.HOST && config.NODE_ENV !== 'production') {
+    config.HOST = '127.0.0.1'
   }
 
   // Validate JWT_SECRET

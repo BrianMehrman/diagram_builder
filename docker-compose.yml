@@ -55,6 +55,7 @@ services:
     environment:
       - NEO4J_URI=bolt://neo4j:7687
       - REDIS_HOST=redis
+      - HOST=0.0.0.0 # other containers must reach the API
       - OTEL_EXPORTER_OTLP_ENDPOINT=http://jaeger:4318
       - OTEL_ENABLED=true
       - OTEL_SERVICE_NAME=diagram-builder-api
@@ -63,7 +64,7 @@ services:
       - neo4j
       - redis
     ports:
-      - '8741:8741'
+      - '127.0.0.1:8741:8741' # this machine only
     networks:
       - diagram-builder-network
     restart: unless-stopped
@@ -82,7 +83,7 @@ services:
       - VITE_OTEL_ENABLED=true
       - VITE_OTEL_EXPORTER_OTLP_ENDPOINT=http://jaeger:4318
     ports:
-      - '8742:80'
+      - '127.0.0.1:8742:80' # this machine only; it also forwards /api
     networks:
       - diagram-builder-network
     restart: unless-stopped
