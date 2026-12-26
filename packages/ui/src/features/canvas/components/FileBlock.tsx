@@ -13,9 +13,9 @@
 
 import { useMemo, useState } from 'react'
 import * as THREE from 'three'
-import { Text } from '@react-three/drei'
 import { useCanvasStore } from '../store'
 import type { BlockLayout } from '../layout/types'
+import { LabelText } from './labels/LabelText'
 
 export interface FileBlockProps {
   block: BlockLayout
@@ -112,7 +112,7 @@ export function FileBlock({ block, districtColor, lodLevel }: FileBlockProps) {
 
       {/* 3. File name label (LOD 2+) */}
       {lodLevel >= 2 && (
-        <Text
+        <LabelText
           position={[0, 0.05, depth / 2 + 0.3]}
           fontSize={0.4}
           color="#ffffff"
@@ -123,7 +123,7 @@ export function FileBlock({ block, districtColor, lodLevel }: FileBlockProps) {
           frustumCulled
         >
           {fileName}
-        </Text>
+        </LabelText>
       )}
     </group>
   )

@@ -7,7 +7,7 @@
 
 import { useState, useMemo } from 'react'
 import * as THREE from 'three'
-import { Text, Edges } from '@react-three/drei'
+import { Edges } from '@react-three/drei'
 import { BuildingLabel } from './BuildingLabel'
 import { useCanvasStore } from '../../store'
 import { getBuildingConfig } from '../buildingGeometry'
@@ -26,6 +26,7 @@ import { calculateRoomLayout } from './roomLayout'
 import { useTransitMapStyle } from '../../hooks/useTransitMapStyle'
 import { useFocusedConnections } from '../../hooks/useFocusedConnections'
 import type { ClassBuildingProps } from './types'
+import { LabelText } from '../labels/LabelText'
 
 export function InterfaceBuilding({
   node,
@@ -144,7 +145,7 @@ export function InterfaceBuilding({
         />
       </mesh>
       {hovered && (
-        <Text
+        <LabelText
           position={[0, height + 1.0, 0]}
           fontSize={0.25}
           color="#fbbf24"
@@ -154,7 +155,7 @@ export function InterfaceBuilding({
           outlineColor="#000000"
         >
           {methodCount} methods
-        </Text>
+        </LabelText>
       )}
       <BuildingLabel
         position={[0, height + 0.5, 0]}

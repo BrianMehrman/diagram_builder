@@ -177,6 +177,32 @@ export default [
     },
   },
   {
+    // Labels go through LabelText: drei's Text would fetch fallback fonts from a CDN (12.5-18)
+    files: ['packages/ui/src/**/*.ts', 'packages/ui/src/**/*.tsx'],
+    ignores: ['packages/ui/src/features/canvas/components/labels/LabelText.tsx'],
+    rules: {
+      'no-restricted-imports': [
+        'error',
+        {
+          paths: [
+            {
+              name: '@react-three/drei',
+              importNames: ['Text'],
+              message:
+                'Use LabelText from features/canvas/components/labels: it serves the font from the app.',
+            },
+          ],
+          patterns: [
+            {
+              group: ['troika-three-text'],
+              message: 'Use LabelText from features/canvas/components/labels.',
+            },
+          ],
+        },
+      ],
+    },
+  },
+  {
     ignores: ['**/dist/**', '**/node_modules/**', '**/.git/**', '_bmad/**', '_bmad-output/**'],
   },
 ]

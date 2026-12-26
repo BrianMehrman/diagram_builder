@@ -7,9 +7,10 @@
  * Clicking a cluster flies the camera to its centroid (into LOD 3 range).
  */
 
-import { Text, Billboard } from '@react-three/drei'
+import { Billboard } from '@react-three/drei'
 import { useCanvasStore } from '../../store'
 import type { ClusterData } from './clusterBuilder'
+import { LabelText } from '../../components/labels/LabelText'
 
 // Colour per dominant node type — mirrors basic3dShapes.ts palette
 const TYPE_COLORS: Record<string, string> = {
@@ -62,7 +63,7 @@ function ClusterProxy({ cluster }: ClusterProxyProps) {
 
       {/* Label */}
       <Billboard>
-        <Text
+        <LabelText
           position={[0, radius + 2, 0]}
           fontSize={3}
           color="#FFFFFF"
@@ -71,7 +72,7 @@ function ClusterProxy({ cluster }: ClusterProxyProps) {
           data-testid="cluster-label"
         >
           {cluster.label}
-        </Text>
+        </LabelText>
       </Billboard>
     </group>
   )

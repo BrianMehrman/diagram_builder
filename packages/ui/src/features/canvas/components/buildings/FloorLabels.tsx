@@ -5,8 +5,8 @@
  * Visible only at LOD level 3 or higher.
  */
 
-import { Text } from '@react-three/drei'
 import type { IVMNode } from '../../../../shared/types'
+import { LabelText } from '../labels/LabelText'
 
 interface FloorLabelsProps {
   methods: IVMNode[]
@@ -29,7 +29,7 @@ export function FloorLabels({ methods, totalHeight, buildingWidth, lodLevel }: F
           (method.metadata.label ?? method.id).split('/').pop()?.split('.').pop() ?? method.id
 
         return (
-          <Text
+          <LabelText
             key={method.id}
             position={[buildingWidth / 2 + 0.3, y, 0]}
             fontSize={0.2}
@@ -40,7 +40,7 @@ export function FloorLabels({ methods, totalHeight, buildingWidth, lodLevel }: F
             outlineColor="#000000"
           >
             {label}
-          </Text>
+          </LabelText>
         )
       })}
     </>

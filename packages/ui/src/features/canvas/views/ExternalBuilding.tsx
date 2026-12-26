@@ -6,11 +6,11 @@
  */
 
 import { useState } from 'react'
-import { Text } from '@react-three/drei'
 import { useCanvasStore } from '../store'
 import { useTransitMapStyle } from '../hooks/useTransitMapStyle'
 import type { IVMNode, Position3D } from '../../../shared/types'
 import { EXTERNAL_COLOR } from './colorUtils'
+import { LabelText } from '../components/labels/LabelText'
 
 interface ExternalBuildingProps {
   node: IVMNode
@@ -69,7 +69,7 @@ export function ExternalBuilding({ node, position }: ExternalBuildingProps) {
       </mesh>
 
       {/* Package label */}
-      <Text
+      <LabelText
         position={[0, EXTERNAL_HEIGHT + 0.3, 0]}
         fontSize={0.28}
         color="#94a3b8"
@@ -79,7 +79,7 @@ export function ExternalBuilding({ node, position }: ExternalBuildingProps) {
         outlineColor="#000000"
       >
         {packageName}
-      </Text>
+      </LabelText>
     </group>
   )
 }

@@ -6,10 +6,10 @@
  */
 
 import { useState } from 'react'
-import { Text } from '@react-three/drei'
 import { useCanvasStore } from '../store'
 import type { IVMNode, Position3D } from '../../../shared/types'
 import { getRoomColor } from './buildingViewUtils'
+import { LabelText } from '../components/labels/LabelText'
 
 interface RoomProps {
   node: IVMNode
@@ -59,7 +59,7 @@ export function Room({ node, position }: RoomProps) {
       </mesh>
 
       {/* Room label */}
-      <Text
+      <LabelText
         position={[0, ROOM_SIZE / 2 + 0.3, 0]}
         fontSize={0.22}
         color="#e2e8f0"
@@ -69,7 +69,7 @@ export function Room({ node, position }: RoomProps) {
         outlineColor="#000000"
       >
         {node.metadata.label ?? ''}
-      </Text>
+      </LabelText>
     </group>
   )
 }

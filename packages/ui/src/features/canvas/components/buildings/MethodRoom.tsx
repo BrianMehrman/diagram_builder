@@ -7,10 +7,10 @@
  */
 
 import { useState } from 'react'
-import { Text } from '@react-three/drei'
 import { useCanvasStore } from '../../store'
 import { METHOD_ROOM_COLORS } from '../../views/heightUtils'
 import type { IVMNode } from '../../../../shared/types'
+import { LabelText } from '../labels/LabelText'
 
 export interface MethodRoomProps {
   method: IVMNode
@@ -81,7 +81,7 @@ export function MethodRoom({ method, position, size, opacity = 1 }: MethodRoomPr
         />
       </mesh>
       {hovered && (
-        <Text
+        <LabelText
           position={[0, size.height / 2 + 0.15, size.depth / 2 + 0.1]}
           fontSize={0.15}
           color="#fbbf24"
@@ -91,7 +91,7 @@ export function MethodRoom({ method, position, size, opacity = 1 }: MethodRoomPr
           outlineColor="#000000"
         >
           {label}
-        </Text>
+        </LabelText>
       )}
     </group>
   )

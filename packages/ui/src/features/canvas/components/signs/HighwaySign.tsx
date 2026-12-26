@@ -5,8 +5,8 @@
  * Visible from the farthest distance (LOD 1).
  */
 
-import { Text } from '@react-three/drei'
 import type { SignProps } from './types'
+import { LabelText } from '../labels/LabelText'
 
 const PANEL_COLOR = '#166534'
 const TEXT_COLOR = '#ffffff'
@@ -31,7 +31,7 @@ export function HighwaySign({ text, position, visible, color }: SignProps) {
         <meshStandardMaterial color={PANEL_COLOR} roughness={0.6} />
       </mesh>
       {/* White text */}
-      <Text
+      <LabelText
         position={[0, 0.15, 0.04]}
         fontSize={0.35}
         color={textColor}
@@ -42,7 +42,7 @@ export function HighwaySign({ text, position, visible, color }: SignProps) {
         frustumCulled
       >
         {text}
-      </Text>
+      </LabelText>
     </group>
   )
 }

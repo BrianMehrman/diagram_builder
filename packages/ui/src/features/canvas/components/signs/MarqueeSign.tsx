@@ -5,8 +5,8 @@
  * Bright emissive border with lit-up appearance.
  */
 
-import { Text } from '@react-three/drei'
 import type { SignProps } from './types'
+import { LabelText } from '../labels/LabelText'
 
 const DEFAULT_COLOR = '#fbbf24'
 const BORDER_COLOR = '#f59e0b'
@@ -36,7 +36,7 @@ export function MarqueeSign({ text, position, visible, color }: SignProps) {
         <meshStandardMaterial color="#0f172a" roughness={0.9} />
       </mesh>
       {/* Illuminated text */}
-      <Text fontSize={0.3} color={textColor} anchorX="center" anchorY="middle" frustumCulled>
+      <LabelText fontSize={0.3} color={textColor} anchorX="center" anchorY="middle" frustumCulled>
         {text}
         <meshStandardMaterial
           attach="material"
@@ -45,7 +45,7 @@ export function MarqueeSign({ text, position, visible, color }: SignProps) {
           emissiveIntensity={0.4}
           toneMapped={false}
         />
-      </Text>
+      </LabelText>
     </group>
   )
 }

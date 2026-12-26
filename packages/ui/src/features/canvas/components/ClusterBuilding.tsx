@@ -7,9 +7,9 @@
  */
 
 import { useState } from 'react'
-import { Text } from '@react-three/drei'
 import type { Position3D } from '../../../shared/types'
 import { getDistrictColor } from './districtGroundUtils'
+import { LabelText } from './labels/LabelText'
 
 interface ClusterBuildingProps {
   position: Position3D
@@ -57,7 +57,7 @@ export function ClusterBuilding({ position, nodeCount, districtName, size }: Clu
       </mesh>
 
       {/* Count badge */}
-      <Text
+      <LabelText
         position={[0, height + 0.8, 0]}
         fontSize={0.8}
         color="#ffffff"
@@ -68,10 +68,10 @@ export function ClusterBuilding({ position, nodeCount, districtName, size }: Clu
         fontWeight="bold"
       >
         {`${nodeCount} files`}
-      </Text>
+      </LabelText>
 
       {/* District label */}
-      <Text
+      <LabelText
         position={[0, height + 0.2, 0]}
         fontSize={0.4}
         color="#9ca3af"
@@ -81,7 +81,7 @@ export function ClusterBuilding({ position, nodeCount, districtName, size }: Clu
         outlineColor="#000000"
       >
         {districtName}
-      </Text>
+      </LabelText>
     </group>
   )
 }

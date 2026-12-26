@@ -4,8 +4,8 @@
  * 3D avatar representing another user in the collaboration session
  */
 
-import { Text } from '@react-three/drei'
 import type { User } from './store'
+import { LabelText } from '../canvas/components/labels/LabelText'
 
 interface SpatialAvatarProps {
   user: User
@@ -38,7 +38,7 @@ function SpatialAvatar({ user }: SpatialAvatarProps) {
       </mesh>
 
       {/* Username label */}
-      <Text
+      <LabelText
         position={[0, 0.9, 0]}
         fontSize={0.2}
         color="#ffffff"
@@ -48,7 +48,7 @@ function SpatialAvatar({ user }: SpatialAvatarProps) {
         outlineColor="#000000"
       >
         {username}
-      </Text>
+      </LabelText>
 
       {/* Activity indicator ring */}
       {isActive && (

@@ -5,9 +5,9 @@
  */
 
 import { useState } from 'react'
-import { Text } from '@react-three/drei'
 import { useCanvasStore } from '../../store'
 import type { InfrastructureProps } from './types'
+import { LabelText } from '../labels/LabelText'
 
 const BASE_COLOR = '#a3a3a3'
 const DOME_COLOR = '#d4d4d4'
@@ -64,7 +64,7 @@ export function MunicipalBuilding({ node, position }: InfrastructureProps) {
         <sphereGeometry args={[DOME_R, 24, 16, 0, Math.PI * 2, 0, Math.PI / 2]} />
         <meshStandardMaterial color={DOME_COLOR} roughness={0.4} metalness={0.5} />
       </mesh>
-      <Text
+      <LabelText
         position={[0, BASE_H + DOME_R + 0.5, 0]}
         fontSize={0.3}
         color="#fbbf24"
@@ -74,7 +74,7 @@ export function MunicipalBuilding({ node, position }: InfrastructureProps) {
         outlineColor="#000000"
       >
         {label}
-      </Text>
+      </LabelText>
     </group>
   )
 }

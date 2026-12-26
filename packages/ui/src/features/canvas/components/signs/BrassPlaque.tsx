@@ -5,8 +5,8 @@
  * Subtle, only visible at close range.
  */
 
-import { Text } from '@react-three/drei'
 import type { SignProps } from './types'
+import { LabelText } from '../labels/LabelText'
 
 const DEFAULT_COLOR = '#b8860b'
 
@@ -22,9 +22,9 @@ export function BrassPlaque({ text, position, visible, color }: SignProps) {
         <planeGeometry args={[Math.min(text.length * 0.15 + 0.3, 3), 0.35]} />
         <meshStandardMaterial color="#8B7355" roughness={0.3} metalness={0.8} />
       </mesh>
-      <Text fontSize={0.18} color={signColor} anchorX="center" anchorY="middle" frustumCulled>
+      <LabelText fontSize={0.18} color={signColor} anchorX="center" anchorY="middle" frustumCulled>
         {text}
-      </Text>
+      </LabelText>
     </group>
   )
 }
