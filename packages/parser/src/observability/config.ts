@@ -17,3 +17,13 @@ export function getParserConfig(): ParserObservabilityConfig {
     LOKI_HOST: process.env.LOKI_HOST ?? 'http://localhost:3100',
   }
 }
+
+/**
+ * Address the metrics endpoint listens on. It follows HOST, like the API itself: a container sets
+ * 0.0.0.0 so Prometheus can reach it, a developer's machine stays private. `localhost` becomes
+ * 127.0.0.1, because it may resolve to ::1 only. (The exporter's own default is `localhost`.)
+ */
+export function metricsHost(env: NodeJS.ProcessEnv = process.env): string {
+  if (env.HOST) return env.HOST === 'localhost' ? '127.0.0.1' : env.HOST
+  return env.NODE_ENV === 'production' ? '0.0.0.0' : '127.0.0.1'
+}

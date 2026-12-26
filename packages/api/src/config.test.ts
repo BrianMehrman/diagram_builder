@@ -5,6 +5,7 @@
  */
 
 import { describe, it, expect, beforeEach, afterEach } from 'vitest'
+import { metricsHost } from './config'
 import { loadApiConfig, getApiConfig, resetApiConfig, type ApiConfig } from './config.js'
 
 describe('API Configuration', () => {
@@ -259,5 +260,18 @@ describe('API Configuration', () => {
       process.env.OTEL_METRICS_PORT = '19464'
       expect(loadApiConfig().OTEL_METRICS_PORT).toBe(19464)
     })
+  })
+})
+
+describe('metricsHost', () => {
+  it('follows HOST, so a container can be scraped', () => {
+    expect(metricsHost({ HOST: '0.0.0.0' })).toBe('0.0.0.0')
+  })
+  it('uses IPv4 loopback for localhost and when HOST is unset in development', () => {
+    expect(metricsHost({ HOST: 'localhost' })).toBe('127.0.0.1')
+    expect(metricsHost({ NODE_ENV: 'development' })).toBe('127.0.0.1')
+  })
+  it('listens on all interfaces in production when HOST is unset, like the API', () => {
+    expect(metricsHost({ NODE_ENV: 'production' })).toBe('0.0.0.0')
   })
 })

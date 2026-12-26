@@ -15,7 +15,7 @@ import { PrometheusExporter } from '@opentelemetry/exporter-prometheus'
 import { getNodeAutoInstrumentations } from '@opentelemetry/auto-instrumentations-node'
 import { resourceFromAttributes } from '@opentelemetry/resources'
 import { trace } from '@opentelemetry/api'
-import { getApiConfig } from '../config'
+import { getApiConfig, metricsHost } from '../config'
 
 let sdk: NodeSDK | null = null
 
@@ -45,6 +45,7 @@ export function initTracing(): void {
     traceExporter,
     metricReaders: [
       new PrometheusExporter({
+        host: metricsHost(),
         port: config.OTEL_METRICS_PORT,
         // Promote service.name and service.version from the resource onto every metric
         // so Prometheus/Grafana can filter by service without joining target_info.
