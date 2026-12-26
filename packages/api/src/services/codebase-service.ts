@@ -407,8 +407,15 @@ export async function getCodebaseById(workspaceId: string, codebaseId: string): 
   // Check cache first
   const cacheKey = buildCacheKey('codebase', codebaseId)
   const cached = await cache.get<Codebase>(cacheKey)
-  if (cached) {
+  // The key has no workspace in it, so a hit must still belong to the asked workspace
+  if (cached && cached.workspaceId === workspaceId) {
     return cached
+  }
+  if (cached) {
+    throw new NotFoundError(
+      'Codebase not found',
+      `Codebase ${codebaseId} not found in workspace ${workspaceId}`
+    )
   }
 
   const rows = await runQuery(
