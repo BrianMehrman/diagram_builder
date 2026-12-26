@@ -113,15 +113,33 @@ describe('seedDatabase', () => {
       expect(members.map((m) => m.userId)).toContain('dev-user')
     }
 
-    // The development API signs requests in as dev-user, so it must reach every sample repository
-    const owned = new Set(workspaces.flatMap((w) => JSON.parse(w.repositories) as string[]))
+    // The development API signs requests in as dev-user, so it must reach every sample repository,
+    // through a link the seeder writes (not the workspace's writable `repositories` list)
+    const linked = new Set(
+      calls
+        .filter(([query]) => query.includes('MERGE (w)-[:HAS_REPOSITORY]->(r)'))
+        .map(([, params]) => (params as { repositoryId: string }).repositoryId)
+    )
     const seededRepositories = calls
       .filter(([query]) => query.includes('CREATE (r:Repository'))
       .map(([, params]) => (params as { id: string }).id)
     expect(seededRepositories.length).toBeGreaterThanOrEqual(3)
     for (const id of seededRepositories) {
-      expect(owned.has(id), id).toBe(true)
+      expect(linked.has(id), id).toBe(true)
     }
+  })
+
+  it('adds the repository links even when everything was already seeded', async () => {
+    vi.mocked(queryUtils.runQuery).mockImplementation(async (query: string) => {
+      if (query.includes('count')) return [{ count: 5 }]
+      if (query.includes('MATCH') && !query.includes('MERGE')) return [{ id: 'existing' }]
+      return []
+    })
+    await seedDatabase()
+    const merges = vi
+      .mocked(queryUtils.runQuery)
+      .mock.calls.filter(([query]) => query.includes('MERGE (w)-[:HAS_REPOSITORY]->(r)'))
+    expect(merges.length).toBeGreaterThanOrEqual(3)
   })
 
   it('should create multiple workspaces with different configs', async () => {

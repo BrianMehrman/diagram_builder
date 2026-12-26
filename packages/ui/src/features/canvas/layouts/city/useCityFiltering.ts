@@ -101,8 +101,22 @@ export function useCityFiltering(
         map.set(id, dir)
       }
     }
+    // Groups list files. A function, method or class sits in the district of its file, which
+    // matters now that call edges start at functions and methods instead of at files.
+    const districtByPath = new Map<string, string>()
+    for (const node of graph.nodes) {
+      const district = map.get(node.id)
+      if (node.type === 'file' && district && node.metadata.path) {
+        districtByPath.set(node.metadata.path, district)
+      }
+    }
+    for (const node of graph.nodes) {
+      if (map.has(node.id) || !node.metadata.path) continue
+      const district = districtByPath.get(node.metadata.path)
+      if (district) map.set(node.id, district)
+    }
     return map
-  }, [districtGroups])
+  }, [districtGroups, graph.nodes])
 
   // Compute cluster metadata for districts that exceed the threshold.
   // Uses fileDistrictGroups so counts and centroids match the layout engine's districts.

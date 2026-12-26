@@ -521,6 +521,42 @@ describe('useCityFiltering', () => {
       expect(result.current.visibleEdges).toHaveLength(0)
     })
 
+    it('places a function or method in its file`s district when hiding intra-district calls', () => {
+      useCanvasStore.getState().setCityVersion('v2')
+
+      // Hierarchy groups list files; the functions inside take their file's district
+      const fileA = createNode('a', 'file', 'src/features')
+      const fileB = createNode('b', 'file', 'src/features')
+      const fileC = createNode('c', 'file', 'src/utils')
+      const fnA = createNode('fnA', 'function', 'src/features', { path: fileA.metadata.path })
+      const fnB = createNode('fnB', 'function', 'src/features', { path: fileB.metadata.path })
+      const fnC = createNode('fnC', 'function', 'src/utils', { path: fileC.metadata.path })
+      const parseResult = buildParseResult(
+        [fileA, fileB, fileC],
+        [],
+        [
+          { id: 'group:features', label: 'features', nodeIds: [fileA.id, fileB.id] },
+          { id: 'group:utils', label: 'utils', nodeIds: [fileC.id] },
+        ]
+      )
+      useCanvasStore.setState((s) => ({
+        ...s,
+        parseResult,
+        resolver: createViewResolver(parseResult),
+      }))
+
+      const nodes = [fileA, fileB, fileC, fnA, fnB, fnC]
+      const graph = makeGraph(nodes, [
+        createEdge('fnA', 'fnB', 'calls'),
+        createEdge('fnA', 'fnC', 'calls'),
+      ])
+      const positions = buildPositions(nodes)
+
+      const { result } = renderHook(() => useCityFiltering(graph, positions))
+
+      expect(result.current.visibleEdges.map((e) => e.target)).toEqual(['fnC'])
+    })
+
     it('shows cross-district imports in v2 mode', () => {
       useCanvasStore.getState().setCityVersion('v2')
 

@@ -111,6 +111,31 @@ describe.skipIf(process.env.NEO4J_INTEGRATION !== '1')('graph storage (real Neo4
     expect(graph?.edges.map((e) => e.id).sort()).toEqual(['e-calls', 'e-exports'])
   })
 
+  it('stores a method-to-method call and reads it back with its uncertain flag', async () => {
+    const graph = sampleGraph()
+    const other = 'method:/it/a.ts:A.step'
+    graph.nodes.push({
+      id: other,
+      type: 'method',
+      position: { x: 0, y: 0, z: 0 },
+      lod: 3,
+      parentId: CLASS,
+      metadata: { label: 'A.step', path: '/it/a.ts' },
+    })
+    graph.edges.push({
+      id: 'e-method-call',
+      source: METHOD,
+      target: other,
+      type: 'calls',
+      lod: 3,
+      metadata: { properties: { callee: 'step', line: 4, uncertain: true } },
+    })
+    await storeGraph(repoA, graph)
+    const edge = (await getFullGraph(repoA))?.edges.find((e) => e.id === 'e-method-call')
+    expect(edge).toMatchObject({ source: METHOD, target: other, type: 'calls' })
+    expect(edge?.metadata.properties).toEqual({ callee: 'step', line: 4, uncertain: true })
+  })
+
   it('round-trips code metrics, keeping zeros and omitting absent values', async () => {
     await storeGraph(repoA, sampleGraph())
     const nodes = (await getFullGraph(repoA))?.nodes ?? []

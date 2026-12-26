@@ -22,9 +22,16 @@ import type { ServerToClientEvents, ClientToServerEvents } from './server'
 import { ForbiddenError } from '../errors'
 import * as access from '../services/access-control'
 
+const slowRelease: { resolve: () => void } = vi.hoisted(() => ({ resolve: () => undefined }))
+
 // Membership has its own tests; here it allows everything except one workspace
 vi.mock('../services/access-control', () => ({
   assertWorkspaceMember: vi.fn(async (workspaceId: string) => {
+    if (workspaceId === 'slow-workspace') {
+      await new Promise<void>((resolve) => {
+        slowRelease.resolve = resolve
+      })
+    }
     if (workspaceId === 'private-workspace') {
       throw new ForbiddenError('Access denied', 'not a member')
     }
@@ -246,6 +253,28 @@ describe('WebSocket Server', () => {
       })
       expect(outcome).toBe('FORBIDDEN')
       expect(access.assertWorkspaceMember).toHaveBeenCalledWith('private-workspace', 'user-123')
+    })
+
+    it('does not register a user who left while the membership check was running', async () => {
+      const { sessionManager } = await import('./session-manager')
+      client1.emit('session.join', { workspaceId: 'slow-workspace' })
+      await new Promise((r) => setTimeout(r, 100))
+      client1.emit('session.leave')
+      await new Promise((r) => setTimeout(r, 100))
+      slowRelease.resolve()
+      await new Promise((r) => setTimeout(r, 200))
+      expect(sessionManager.getUserSession('user-123')).toBeUndefined()
+    })
+
+    it('does not register a user who disconnected while the check was running', async () => {
+      const { sessionManager } = await import('./session-manager')
+      client1.emit('session.join', { workspaceId: 'slow-workspace' })
+      await new Promise((r) => setTimeout(r, 100))
+      client1.disconnect()
+      await new Promise((r) => setTimeout(r, 100))
+      slowRelease.resolve()
+      await new Promise((r) => setTimeout(r, 200))
+      expect(sessionManager.getUserSession('user-123')).toBeUndefined()
     })
 
     it('refuses to join with a repository the user cannot access', async () => {

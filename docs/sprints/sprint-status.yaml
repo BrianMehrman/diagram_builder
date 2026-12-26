@@ -237,7 +237,7 @@ development_status:
   12.5-3-e2e-suite-repair: review  # 88 of 88 Chromium tests pass; CI job added, first GitHub run will be on the pull request - COMPLETE (2026-12-25)
   12.5-4-docker-mode-repair: ready-for-dev  # nginx targets port 4000, API is on 8741; Docker Build fails on main
   12.5-5-dependency-vulnerabilities: ready-for-dev  # 57 production advisories: 3 critical, 14 high
-  12.5-6-call-edges-from-callers: backlog  # Call edges start at the file, so who-calls-what cannot be answered
+  12.5-6-call-edges-from-callers: review  # Calls start at the calling function/method; name-only matches unique-or-dropped, marked uncertain - COMPLETE (2026-12-26)
   12.5-7-indicator-data: backlog  # No source for churn, coverage, deprecation or exports; affects 13-11
   12.5-8-api-hardening: review  # login, limits, import sources, membership, token redaction, child-process parse timeout - COMPLETE (2026-12-26)
   12.5-9-repositories-route: review  # /api/repositories import route removed - COMPLETE (2026-12-26)
