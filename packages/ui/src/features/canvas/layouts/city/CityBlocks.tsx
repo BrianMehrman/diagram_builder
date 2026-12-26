@@ -26,6 +26,7 @@ import { useCanvasStore } from '../../store'
 import { CityDistricts } from './CityDistricts'
 import { useCityLayout } from './useCityLayout'
 import { useCityFiltering } from './useCityFiltering'
+import { ENTRY_DISTRICT_ID } from '../../layout/engines/radialCityLayout'
 import { useDistrictMap } from '../../hooks/useDistrictMap'
 import { computeXRayWallOpacity, shouldShowXRayDetail } from '../../xrayUtils'
 import type { IVMGraph } from '../../../../shared/types'
@@ -34,6 +35,9 @@ import type { EncodedHeightOptions } from '../../views/heightUtils'
 interface CityBlocksProps {
   graph: IVMGraph
 }
+
+/** Ground extends this far past the outermost corner of the top-level plots */
+const ENTRY_GROUND_MARGIN = 1
 
 /** Distance threshold for showing x-ray internal detail */
 const XRAY_DETAIL_DISTANCE = 30
@@ -70,6 +74,21 @@ export function CityBlocks({ graph }: CityBlocksProps) {
           label={arc.id}
         />
       ))}
+
+      {/* Ground under the plots of the top-most folder, like the districts have */}
+      {districts.map((district, index) =>
+        district.id === ENTRY_DISTRICT_ID ? (
+          <DistrictGround
+            key={`ground-${district.id}`}
+            arcStart={district.arc.arcStart}
+            arcEnd={district.arc.arcEnd}
+            innerRadius={district.arc.innerRadius}
+            outerRadius={district.arc.outerRadius + ENTRY_GROUND_MARGIN}
+            color={getDistrictColor(district.id, index)}
+            label="top-level files"
+          />
+        ) : null
+      )}
 
       {/* District highway signs (LOD-controlled) — shared by v1 and v2 */}
       {districtArcs.map((arc) => {

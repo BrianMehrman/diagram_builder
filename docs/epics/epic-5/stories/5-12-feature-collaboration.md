@@ -57,5 +57,19 @@ Implement real-time collaboration features using WebSocket client. Shows spatial
 
 ## Status
 
-**Current Status:** ready-for-dev
+**Current Status:** done (connected in Story 12.5-11, 2026-12-26)
 **Created:** 2025-12-29
+
+---
+
+## Update 2026-12-26 (Story 12.5-11)
+
+Until now this feature was marked done but was not connected: the client used other event names than the server, never sent `session.join`, used a hard-coded address and no token, and nothing called it. Story 12.5-11 connected it. What works now:
+
+- Socket client with a JWT and the server's MessagePack parser, to the page's own origin (Task 1)
+- Join and leave the session of the open workspace; a refused join shows the server's reason (Task 2)
+- Other users drawn as avatars in the city, memoised so a moving teammate redraws only their avatar (Task 3)
+- Camera position sent at most every 100 ms and received in batches (Task 4)
+- User list with "(You)" and a colour per user, the same in every browser (Task 5)
+
+Not done from the original text: avatars are labelled with the user id, not a chosen name; there is no per-user online/offline state beyond present or not present. Event names and payloads are defined once in `packages/core/src/collaboration/events.ts`.

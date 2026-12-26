@@ -6,7 +6,6 @@
 
 export * from './api'
 export * from './workspace'
-export * from './collaboration'
 
 // Re-export IVM types from core for UI consumers
 export type {

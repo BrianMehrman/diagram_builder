@@ -4,11 +4,11 @@
  * 3D avatar representing another user in the collaboration session
  */
 
-import type { User } from './store'
+import type { PositionedUser } from './store'
 import { LabelText } from '../canvas/components/labels/LabelText'
 
 interface SpatialAvatarProps {
-  user: User
+  user: PositionedUser
 }
 
 /**
