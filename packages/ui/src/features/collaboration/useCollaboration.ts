@@ -22,6 +22,14 @@ declare global {
 export function useCollaboration(workspaceId: string | null, repositoryId?: string): void {
   const inSession = useCollaborationStore((state) => state.currentSession !== null)
 
+  // A session belongs to the page and workspace it was started on. Joining shares the camera,
+  // so it is never carried over: leaving the page or changing workspace ends it.
+  useEffect(() => {
+    return () => {
+      useCollaborationStore.getState().reset()
+    }
+  }, [workspaceId])
+
   useEffect(() => {
     if (!import.meta.env.DEV) return
     window.__collaborationStore = useCollaborationStore.getState
@@ -74,6 +82,8 @@ export function useCollaboration(workspaceId: string | null, repositoryId?: stri
 
         socket.on('session.userJoined', ({ userId: joined, username }) => {
           store().addUser(username ? { userId: joined, username } : { userId: joined })
+          // Their first position may have been sent before we knew them; ask again
+          socket.emit('positions.request')
         })
 
         socket.on('session.userLeft', ({ userId: left }) => {

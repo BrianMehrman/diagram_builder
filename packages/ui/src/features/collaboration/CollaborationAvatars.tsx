@@ -6,10 +6,15 @@
  */
 
 import { memo } from 'react'
-import { useCollaborationStore } from './store'
+import { useCollaborationStore, type PositionedUser, type User } from './store'
 import SpatialAvatar from './SpatialAvatar'
 
 const MemoAvatar = memo(SpatialAvatar)
+
+/** A new member is not drawn at the origin while we wait for their first position */
+function hasPosition(user: User): boolean {
+  return user.position !== null
+}
 
 export function CollaborationAvatars() {
   const users = useCollaborationStore((state) => state.users)
@@ -18,7 +23,7 @@ export function CollaborationAvatars() {
   return (
     <>
       {Object.values(users)
-        .filter((user) => user.id !== currentUserId)
+        .filter((user): user is PositionedUser => user.id !== currentUserId && hasPosition(user))
         .map((user) => (
           <MemoAvatar key={user.id} user={user} />
         ))}

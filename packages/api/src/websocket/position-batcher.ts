@@ -75,6 +75,28 @@ export class PositionBatcher {
   }
 
   /**
+   * Forget a user's pending position, for when they have left the session
+   *
+   * @param sessionId - Session identifier
+   * @param userId - User who left
+   */
+  removeUser(sessionId: string, userId: string): void {
+    const sessionUpdates = this.pendingUpdates.get(sessionId)
+    if (!sessionUpdates) {
+      return
+    }
+    sessionUpdates.delete(userId)
+    if (sessionUpdates.size === 0) {
+      this.pendingUpdates.delete(sessionId)
+      const timer = this.batchTimers.get(sessionId)
+      if (timer) {
+        clearTimeout(timer)
+        this.batchTimers.delete(sessionId)
+      }
+    }
+  }
+
+  /**
    * Flush pending updates for a session
    *
    * @param sessionId - Session identifier

@@ -28,6 +28,43 @@ async function openAndJoin(browser: Browser, url: string): Promise<Page> {
 const peers = (page: Page) =>
   page.evaluate(() => Object.keys(window.__collaborationStore?.().users ?? {}).sort())
 
+async function showCity(
+  page: Page,
+  workspaceId: string,
+  mockGraph: (graph?: { nodes: ReturnType<typeof createGraphNode>[] }) => Promise<unknown>
+): Promise<void> {
+  await page.route(`**/api/workspaces/${workspaceId}/codebases`, (route) =>
+    route.fulfill({
+      json: {
+        count: 1,
+        codebases: [
+          {
+            codebaseId: 'collab-codebase',
+            workspaceId: workspaceId,
+            source: '/repos/collab',
+            type: 'local',
+            status: 'completed',
+            repositoryId: 'collab-repo',
+            importedAt: '2026-01-01T00:00:00.000Z',
+          },
+        ],
+      },
+    })
+  )
+  await mockGraph({
+    nodes: [
+      createGraphNode({ id: 'f1', path: 'src/a.ts' }),
+      createGraphNode({ id: 'f2', path: 'src/b.ts' }),
+    ],
+  })
+  await page.goto(`/workspace/${workspaceId}`)
+  await expect
+    .poll(() => page.evaluate(() => window.__canvasStore?.().layoutPositions.size ?? 0), {
+      timeout: 60_000,
+    })
+    .toBeGreaterThan(0)
+}
+
 test.describe('Collaboration @P1', () => {
   test.slow()
 
@@ -44,36 +81,7 @@ test.describe('Collaboration @P1', () => {
     expect(added.ok()).toBe(true)
 
     // dev-user has a city on screen
-    await page.route(`**/api/workspaces/${testWorkspace.id}/codebases`, (route) =>
-      route.fulfill({
-        json: {
-          count: 1,
-          codebases: [
-            {
-              codebaseId: 'collab-codebase',
-              workspaceId: testWorkspace.id,
-              source: '/repos/collab',
-              type: 'local',
-              status: 'completed',
-              repositoryId: 'collab-repo',
-              importedAt: '2026-01-01T00:00:00.000Z',
-            },
-          ],
-        },
-      })
-    )
-    await mockGraph({
-      nodes: [
-        createGraphNode({ id: 'f1', path: 'src/a.ts' }),
-        createGraphNode({ id: 'f2', path: 'src/b.ts' }),
-      ],
-    })
-    await page.goto(`/workspace/${testWorkspace.id}`)
-    await expect
-      .poll(() => page.evaluate(() => window.__canvasStore?.().layoutPositions.size ?? 0), {
-        timeout: 60_000,
-      })
-      .toBeGreaterThan(0)
+    await showCity(page, testWorkspace.id, mockGraph)
     await page.getByTestId('toggle-left-panel').click()
     await page.getByRole('button', { name: 'Join Session' }).click()
     await expect(page.getByTestId('collaboration-status')).toHaveAttribute('title', 'Connected')
@@ -107,6 +115,40 @@ test.describe('Collaboration @P1', () => {
     // closing bob's browser removes him too
     await bob.context().close()
     await expect.poll(() => peers(page)).toEqual(['dev-user'])
+  })
+
+  test('[P1] a position sent just before leaving does not bring the avatar back', async ({
+    browser,
+    page,
+    request,
+    testWorkspace,
+    mockGraph,
+  }) => {
+    await request.post(`${API_BASE_URL}/workspaces/${testWorkspace.id}/members`, {
+      data: { userId: 'bob', role: 'editor' },
+    })
+    await showCity(page, testWorkspace.id, mockGraph)
+    await page.getByTestId('toggle-left-panel').click()
+    await page.getByRole('button', { name: 'Join Session' }).click()
+    await expect(page.getByTestId('collaboration-status')).toHaveAttribute('title', 'Connected')
+    const bob = await openAndJoin(browser, `/workspace/${testWorkspace.id}?devUser=bob`)
+    await expect.poll(() => peers(bob)).toEqual(['bob', 'dev-user'])
+
+    // Move, wait until the position has gone out (it is sent within 100 ms) and leave at once,
+    // while the server still holds it for its 50 ms batch
+    await page.evaluate(async () => {
+      window.__canvasStore!().setCamera({ position: { x: 9, y: 9, z: 9 } })
+      await new Promise((resolve) => setTimeout(resolve, 105))
+      ;[...document.querySelectorAll('button')]
+        .find((button) => button.textContent === 'Leave Session')
+        ?.click()
+    })
+
+    await expect.poll(() => peers(bob)).toEqual(['bob'])
+    // Anything still in flight would show up within a second
+    await bob.waitForTimeout(1000)
+    expect(await peers(bob)).toEqual(['bob'])
+    await bob.context().close()
   })
 
   test('[P1] a user who is not a member is told why and is not in the session', async ({

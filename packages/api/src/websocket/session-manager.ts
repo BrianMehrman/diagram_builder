@@ -39,7 +39,8 @@ export interface Session {
  */
 export class SessionManager {
   private sessions: Map<string, Session> = new Map()
-  private userToSession: Map<string, string> = new Map()
+  /** The session each connection (browser tab) is in: one per socket, not per user */
+  private socketToSession: Map<string, string> = new Map()
 
   /**
    * Create or join a session
@@ -86,8 +87,8 @@ export class SessionManager {
     session.users.set(socket.userId, user)
     session.lastActivity = now
 
-    // Track user's session
-    this.userToSession.set(socket.userId, sessionId)
+    // Track this connection's session
+    this.socketToSession.set(socket.id, sessionId)
 
     if (!existing) {
       wsActiveSessions.add(1, { repository_id: repositoryId ?? 'unknown' })
@@ -97,39 +98,40 @@ export class SessionManager {
   }
 
   /**
-   * Leave a session
+   * Leave the session this connection is in
    *
    * @param socket - Authenticated socket
-   * @returns Session ID that was left, or null
+   * @returns The session left, and whether the user left it altogether (false while another
+   *   tab of the same user is still in it), or null when the socket was in no session
    */
-  leaveSession(socket: AuthenticatedSocket): string | null {
-    const sessionId = this.userToSession.get(socket.userId)
+  leaveSession(socket: AuthenticatedSocket): { sessionId: string; userLeft: boolean } | null {
+    const sessionId = this.socketToSession.get(socket.id)
     if (!sessionId) {
       return null
     }
+    this.socketToSession.delete(socket.id)
 
     const session = this.sessions.get(sessionId)
     const user = session?.users.get(socket.userId)
-    if (session && user) {
-      user.socketIds.delete(socket.id)
-      if (user.socketIds.size > 0) {
-        // The user still has another tab open: they stay in the session
-        return null
-      }
-      session.users.delete(socket.userId)
-      session.lastActivity = Date.now()
-
-      wsActiveSessions.add(-1, { repository_id: session.repositoryId ?? 'unknown' })
-
-      // Clean up empty sessions
-      if (session.users.size === 0) {
-        this.sessions.delete(sessionId)
-      }
+    if (!session || !user) {
+      return { sessionId, userLeft: false }
     }
 
-    this.userToSession.delete(socket.userId)
+    user.socketIds.delete(socket.id)
+    if (user.socketIds.size > 0) {
+      return { sessionId, userLeft: false }
+    }
 
-    return sessionId
+    session.users.delete(socket.userId)
+    session.lastActivity = Date.now()
+    wsActiveSessions.add(-1, { repository_id: session.repositoryId ?? 'unknown' })
+
+    // Clean up empty sessions
+    if (session.users.size === 0) {
+      this.sessions.delete(sessionId)
+    }
+
+    return { sessionId, userLeft: true }
   }
 
   /**
@@ -140,12 +142,7 @@ export class SessionManager {
    * @returns Updated session or null
    */
   updateUserPosition(socket: AuthenticatedSocket, position: UserPosition): Session | null {
-    const sessionId = this.userToSession.get(socket.userId)
-    if (!sessionId) {
-      return null
-    }
-
-    const session = this.sessions.get(sessionId)
+    const session = this.getSocketSession(socket.id)
     if (!session) {
       return null
     }
@@ -175,17 +172,14 @@ export class SessionManager {
   }
 
   /**
-   * Get session for a user
+   * Get the session a connection is in
    *
-   * @param userId - User ID
+   * @param socketId - Socket ID
    * @returns Session or undefined
    */
-  getUserSession(userId: string): Session | undefined {
-    const sessionId = this.userToSession.get(userId)
-    if (!sessionId) {
-      return undefined
-    }
-    return this.sessions.get(sessionId)
+  getSocketSession(socketId: string): Session | undefined {
+    const sessionId = this.socketToSession.get(socketId)
+    return sessionId ? this.sessions.get(sessionId) : undefined
   }
 
   /**
@@ -222,8 +216,10 @@ export class SessionManager {
     for (const [sessionId, session] of this.sessions.entries()) {
       if (now - session.lastActivity > staleThreshold) {
         // Remove all users from tracking
-        for (const userId of session.users.keys()) {
-          this.userToSession.delete(userId)
+        for (const user of session.users.values()) {
+          for (const socketId of user.socketIds) {
+            this.socketToSession.delete(socketId)
+          }
         }
 
         this.sessions.delete(sessionId)

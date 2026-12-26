@@ -257,24 +257,26 @@ describe('WebSocket Server', () => {
 
     it('does not register a user who left while the membership check was running', async () => {
       const { sessionManager } = await import('./session-manager')
+      const socketId = client1.id!
       client1.emit('session.join', { workspaceId: 'slow-workspace' })
       await new Promise((r) => setTimeout(r, 100))
       client1.emit('session.leave')
       await new Promise((r) => setTimeout(r, 100))
       slowRelease.resolve()
       await new Promise((r) => setTimeout(r, 200))
-      expect(sessionManager.getUserSession('user-123')).toBeUndefined()
+      expect(sessionManager.getSocketSession(socketId)).toBeUndefined()
     })
 
     it('does not register a user who disconnected while the check was running', async () => {
       const { sessionManager } = await import('./session-manager')
+      const socketId = client1.id!
       client1.emit('session.join', { workspaceId: 'slow-workspace' })
       await new Promise((r) => setTimeout(r, 100))
       client1.disconnect()
       await new Promise((r) => setTimeout(r, 100))
       slowRelease.resolve()
       await new Promise((r) => setTimeout(r, 200))
-      expect(sessionManager.getUserSession('user-123')).toBeUndefined()
+      expect(sessionManager.getSocketSession(socketId)).toBeUndefined()
     })
 
     it('refuses to join with a repository the user cannot access', async () => {
@@ -459,6 +461,122 @@ describe('WebSocket Server', () => {
       // The last tab closes
       client3.disconnect()
       await vi.waitFor(() => expect(left).toEqual(['user-456']), { timeout: 3000 })
+    })
+  })
+
+  describe('One session per socket', () => {
+    type TestSocket = ClientSocket<ServerToClientEvents, ClientToServerEvents>
+    const open: TestSocket[] = []
+    const connect = async (token: string): Promise<TestSocket> => {
+      const socket = createClient(token) as TestSocket
+      open.push(socket)
+      await new Promise<void>((resolve) => socket.on('connect', () => resolve()))
+      return socket
+    }
+    const join = (socket: TestSocket, workspaceId: string) =>
+      new Promise<void>((resolve) => {
+        socket.once('session.joined', () => resolve())
+        socket.emit('session.join', { workspaceId })
+      })
+    const move = (socket: TestSocket, x: number) =>
+      socket.emit('position.update', {
+        position: { x, y: 0, z: 0 },
+        target: { x: 0, y: 0, z: 0 },
+      })
+    const record = (socket: TestSocket) => {
+      const seen = { positions: [] as string[], left: [] as string[] }
+      socket.on('positions.sync', (d) => seen.positions.push(...d.positions.map((p) => p.userId)))
+      socket.on('session.userLeft', (d) => seen.left.push(d.userId))
+      return seen
+    }
+    const settle = () => new Promise((r) => setTimeout(r, 250))
+
+    afterEach(() => {
+      for (const socket of open.splice(0)) socket.disconnect()
+    })
+
+    it('keeps one user in two workspaces apart (two tabs, two sessions)', async () => {
+      const w1 = await connect(authToken1) // user-123 in workspace-1
+      const w2 = await connect(generateToken('user-789')) // user-789 in workspace-2
+      const tabA = await connect(authToken2) // user-456 in workspace-1
+      const tabB = await connect(authToken2) // user-456 in workspace-2
+      await join(w1, 'workspace-1')
+      await join(w2, 'workspace-2')
+      await join(tabA, 'workspace-1')
+      await join(tabB, 'workspace-2')
+      const seen1 = record(w1)
+      const seen2 = record(w2)
+
+      move(tabA, 1)
+      await settle()
+      expect(seen1.positions).toContain('user-456')
+      expect(seen2.positions).not.toContain('user-456')
+
+      // Closing tab B leaves workspace-2 only
+      tabB.disconnect()
+      await vi.waitFor(() => expect(seen2.left).toEqual(['user-456']))
+      expect(seen1.left).toEqual([])
+
+      // Tab A is still in workspace-1 and still heard
+      seen1.positions.length = 0
+      move(tabA, 2)
+      await settle()
+      expect(seen1.positions).toContain('user-456')
+    })
+
+    it('leaves the first session when the same socket joins another', async () => {
+      const watcher1 = await connect(authToken1)
+      const watcher2 = await connect(generateToken('user-789'))
+      const mover = await connect(authToken2)
+      await join(watcher1, 'workspace-1')
+      await join(watcher2, 'workspace-2')
+      await join(mover, 'workspace-1')
+      const seen1 = record(watcher1)
+      const seen2 = record(watcher2)
+
+      await join(mover, 'workspace-2')
+      await vi.waitFor(() => expect(seen1.left).toEqual(['user-456']))
+
+      move(mover, 3)
+      await settle()
+      expect(seen2.positions).toContain('user-456')
+      expect(seen1.positions).not.toContain('user-456')
+    })
+
+    it('stops an explicit leave from receiving the room while another tab stays', async () => {
+      const mover = await connect(authToken1)
+      const tabA = await connect(authToken2)
+      const tabB = await connect(authToken2)
+      await join(mover, 'workspace-1')
+      await join(tabA, 'workspace-1')
+      await join(tabB, 'workspace-1')
+      const seenA = record(tabA)
+      const seenB = record(tabB)
+
+      tabA.emit('session.leave')
+      await settle()
+      move(mover, 4)
+      await settle()
+      expect(seenA.positions).toEqual([]) // out of the room
+      expect(seenB.positions).toContain('user-123')
+    })
+
+    it('does not bring a user back with a position sent just before leaving', async () => {
+      const watcher = await connect(authToken1)
+      const leaver = await connect(authToken2)
+      await join(watcher, 'workspace-1')
+      await join(leaver, 'workspace-1')
+      const order: string[] = []
+      watcher.on('positions.sync', (d) => {
+        if (d.positions.some((p) => p.userId === 'user-456')) order.push('position')
+      })
+      watcher.on('session.userLeft', () => order.push('left'))
+
+      move(leaver, 5)
+      leaver.emit('session.leave')
+      await settle()
+      expect(order).not.toContain('position')
+      expect(order).toEqual(['left'])
     })
   })
 

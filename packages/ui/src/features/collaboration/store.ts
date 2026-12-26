@@ -12,9 +12,13 @@ export interface User {
   id: string
   username: string
   color: string
-  position: Position3D
+  /** Where their camera is; null until the first position arrives */
+  position: Position3D | null
   isActive: boolean
 }
+
+/** A user whose position is known, so they can be drawn */
+export type PositionedUser = User & { position: Position3D }
 
 export interface Session {
   id: string
@@ -92,7 +96,7 @@ function toUser(member: Member, previous?: User): User {
     id: member.userId,
     username: member.username ?? member.userId,
     color: getUserColor(member.userId),
-    position: previous?.position ?? { x: 0, y: 0, z: 0 },
+    position: previous?.position ?? null,
     isActive: true,
   }
 }
@@ -174,17 +178,13 @@ export const useCollaborationStore = create<CollaborationState>((set) => ({
     set((state) => {
       let users = state.users
       for (const update of positions) {
-        if (update.userId === state.currentUserId) continue
-        users = {
-          ...users,
-          [update.userId]: toUser({ userId: update.userId }, users[update.userId]),
-        }
+        // Only people the server has told us are in the session: a position that arrives after
+        // someone left must not bring them back
         const user = users[update.userId]
-        if (user) user.position = { ...update.position }
+        if (!user || update.userId === state.currentUserId) continue
+        users = { ...users, [update.userId]: { ...user, position: { ...update.position } } }
       }
-      return users === state.users
-        ? state
-        : { users, currentSession: withCount(state.currentSession, users) }
+      return users === state.users ? state : { users }
     })
   },
 

@@ -66,14 +66,44 @@ describe('useCollaborationStore', () => {
     store().addUser({ userId: 'bob' })
     store().applyPositions([at('bob', 7), at('alice', 9)])
     expect(store().users['bob']?.position).toEqual({ x: 7, y: 2, z: 3 })
-    expect(store().users['alice']?.position).toEqual({ x: 0, y: 0, z: 0 })
+    expect(store().users['alice']?.position).toBeNull()
   })
 
-  it('shows a user whose position arrives before the join message', () => {
+  it('ignores the position of someone who is not in the session (no ghost after leaving)', () => {
     store().joinSession('workspace-1')
     store().setIdentity('alice')
-    store().applyPositions([at('carol', 1)])
-    expect(store().users['carol']).toBeDefined()
+    store().addUser({ userId: 'bob' })
+    store().removeUser('bob')
+    store().applyPositions([at('bob', 1), at('carol', 2)])
+    expect(Object.keys(store().users)).toEqual(['alice'])
+  })
+
+  it('has no position for a member until one arrives', () => {
+    store().joinSession('workspace-1')
+    store().setIdentity('alice')
+    store().addUser({ userId: 'bob' })
+    expect(store().users['bob']?.position).toBeNull()
+    store().applyPositions([at('bob', 7)])
+    expect(store().users['bob']?.position).toEqual({ x: 7, y: 2, z: 3 })
+  })
+
+  it('keeps a known position when the server list is sent again', () => {
+    store().joinSession('workspace-1')
+    store().setIdentity('alice')
+    store().addUser({ userId: 'bob' })
+    store().applyPositions([at('bob', 7)])
+    store().setMembers([{ userId: 'bob' }])
+    expect(store().users['bob']?.position).toEqual({ x: 7, y: 2, z: 3 })
+  })
+
+  it('accepts joining in any order: position batch first is ignored, member first then position shows', () => {
+    store().joinSession('workspace-1')
+    store().setIdentity('alice')
+    store().applyPositions([at('bob', 1)])
+    expect(store().users['bob']).toBeUndefined()
+    store().addUser({ userId: 'bob' })
+    store().applyPositions([at('bob', 1)])
+    expect(store().users['bob']?.position).toEqual({ x: 1, y: 2, z: 3 })
   })
 
   it('drops the others when the connection is lost', () => {

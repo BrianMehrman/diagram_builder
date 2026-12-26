@@ -143,6 +143,32 @@ describe('useCollaboration', () => {
     expect(store().currentSession).toBeNull()
   })
 
+  it('ends the session when the page goes away, so another workspace is not joined unasked', async () => {
+    const { unmount } = await startSession()
+    unmount()
+    expect(store().currentSession).toBeNull()
+    expect(store().currentUserId).toBeNull()
+  })
+
+  it('ends the session when the workspace changes', async () => {
+    store().joinSession('workspace-1')
+    const hook = renderHook(({ id }) => useCollaboration(id), {
+      initialProps: { id: 'workspace-1' },
+    })
+    await waitFor(() => expect(connectCollaboration).toHaveBeenCalled())
+    hook.rerender({ id: 'workspace-2' })
+    expect(store().currentSession).toBeNull()
+    expect(connectCollaboration).toHaveBeenCalledTimes(1)
+  })
+
+  it('asks for positions when someone joins, so a still user is drawn', async () => {
+    await startSession()
+    act(() => socket.receive('session.joined', { sessionId: 'w', users: [] }))
+    socket.emit.mockClear()
+    act(() => socket.receive('session.userJoined', { userId: 'bob' }))
+    expect(socket.emit).toHaveBeenCalledWith('positions.request')
+  })
+
   it('disconnects when the user leaves', async () => {
     await startSession()
     socket.connected = true

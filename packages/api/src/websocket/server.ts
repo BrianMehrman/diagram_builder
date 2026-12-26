@@ -87,6 +87,9 @@ export function createWebSocketServer(
 
           const sessionId = repositoryId ? `${workspaceId}:${repositoryId}` : workspaceId
 
+          // A socket is in one session: leave the one it was in before
+          handleSessionLeave(authSocket, sessionId)
+
           // Join Socket.io room
           void authSocket.join(sessionId)
 
@@ -180,7 +183,7 @@ export function createWebSocketServer(
 
     // Request all positions in session
     authSocket.on('positions.request', () => {
-      const session = sessionManager.getUserSession(authSocket.userId)
+      const session = sessionManager.getSocketSession(authSocket.id)
       if (session) {
         const positions = sessionManager
           .getSessionUsers(session.sessionId)
@@ -194,7 +197,7 @@ export function createWebSocketServer(
     // Viewpoint created - broadcast to session
     authSocket.on('viewpoint.created', (data: { viewpointId: string; name: string }) => {
       const { viewpointId, name } = data
-      const session = sessionManager.getUserSession(authSocket.userId)
+      const session = sessionManager.getSocketSession(authSocket.id)
       if (session) {
         authSocket.to(session.sessionId).emit('viewpoint.created', {
           viewpointId,
@@ -207,7 +210,7 @@ export function createWebSocketServer(
     // Viewpoint updated - broadcast to session
     authSocket.on('viewpoint.updated', (data: { viewpointId: string }) => {
       const { viewpointId } = data
-      const session = sessionManager.getUserSession(authSocket.userId)
+      const session = sessionManager.getSocketSession(authSocket.id)
       if (session) {
         authSocket.to(session.sessionId).emit('viewpoint.updated', {
           viewpointId,
@@ -219,7 +222,7 @@ export function createWebSocketServer(
     // Viewpoint deleted - broadcast to session
     authSocket.on('viewpoint.deleted', (data: { viewpointId: string }) => {
       const { viewpointId } = data
-      const session = sessionManager.getUserSession(authSocket.userId)
+      const session = sessionManager.getSocketSession(authSocket.id)
       if (session) {
         authSocket.to(session.sessionId).emit('viewpoint.deleted', {
           viewpointId,
@@ -258,20 +261,22 @@ export function createWebSocketServer(
 /**
  * Handle session leave for a socket
  */
-function handleSessionLeave(socket: AuthenticatedSocket): void {
-  const sessionId = sessionManager.leaveSession(socket)
-
-  if (sessionId) {
-    // Leave Socket.io room
-    void socket.leave(sessionId)
-
-    // Notify other users
-    socket.to(sessionId).emit('session.userLeft', {
-      userId: socket.userId,
-    })
-
-    log.info('user left session', { userId: socket.userId, sessionId })
+function handleSessionLeave(socket: AuthenticatedSocket, keepSessionId?: string): void {
+  const left = sessionManager.leaveSession(socket)
+  if (!left || left.sessionId === keepSessionId) {
+    return
   }
+
+  // This connection no longer hears the room, whatever its user's other tabs are doing
+  void socket.leave(left.sessionId)
+
+  if (left.userLeft) {
+    // The user's last tab is gone: drop a position still waiting to be sent, then tell the others
+    positionBatcher?.removeUser(left.sessionId, socket.userId)
+    socket.to(left.sessionId).emit('session.userLeft', { userId: socket.userId })
+  }
+
+  log.info('user left session', { userId: socket.userId, sessionId: left.sessionId })
 }
 
 /**

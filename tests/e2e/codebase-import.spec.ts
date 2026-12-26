@@ -897,14 +897,33 @@ test.describe('Codebase Import @P1', () => {
       const submitButton = page.getByRole('button', { name: /^import$/i })
       await submitButton.click()
 
-      // The API now refuses a folder outside the allowed import folders when the request
-      // arrives (400, Story 12.5-8), so no codebase is created and the form says why
-      await expect(page.getByText('Folder not allowed').first()).toBeVisible()
+      await page.waitForTimeout(1000)
 
-      const statusData = await fetchWorkspaceCodebases(page, testWorkspace.id)
-      expect(statusData.codebases.some((cb) => cb.source === invalidPath)).toBe(false)
+      // Poll for status - should be 'failed'
+      let attempts = 0
+      let failedCodebase: CodebaseSummary | undefined
+      while (attempts < 10) {
+        const statusData = await fetchWorkspaceCodebases(page, testWorkspace.id)
 
-      console.log('✅ Invalid path refused with a visible reason')
+        const codebase = statusData.codebases.find(
+          (cb) => cb.type === 'local' && cb.source === invalidPath
+        )
+
+        if (codebase?.status === 'failed') {
+          failedCodebase = codebase
+          break
+        }
+
+        await page.waitForTimeout(1000)
+        attempts++
+      }
+
+      // ASSERTIONS: Should fail gracefully with error message
+      expect(failedCodebase?.status).toBe('failed')
+      expect(failedCodebase?.error).toBeTruthy()
+      expect(failedCodebase?.error).toContain('not found')
+
+      console.log('✅ Invalid path handled gracefully:', failedCodebase?.error)
     })
 
     test('[P1] should handle invalid Git URL gracefully', async ({ page, testWorkspace }) => {

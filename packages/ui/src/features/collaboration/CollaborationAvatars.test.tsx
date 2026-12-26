@@ -22,9 +22,23 @@ describe('CollaborationAvatars', () => {
     useCollaborationStore.getState().addUser({ userId: 'carol' })
   })
 
-  it('draws everyone but the local user', () => {
+  const at = (userId: string) => ({
+    userId,
+    position: { x: 1, y: 1, z: 1 },
+    target: { x: 0, y: 0, z: 0 },
+    timestamp: 1,
+  })
+
+  it('draws everyone but the local user, once their position is known', () => {
+    useCollaborationStore.getState().applyPositions([at('bob'), at('carol')])
     render(<CollaborationAvatars />)
     expect(rendered.sort()).toEqual(['bob', 'carol'])
+  })
+
+  it('does not draw a member whose position has not arrived', () => {
+    useCollaborationStore.getState().applyPositions([at('bob')])
+    render(<CollaborationAvatars />)
+    expect(rendered).toEqual(['bob'])
   })
 
   it('re-renders only the avatar of the user who moved', () => {
