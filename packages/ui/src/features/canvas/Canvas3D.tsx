@@ -15,6 +15,7 @@ import { DependencyLegend } from './components/DependencyLegend'
 import { FocusToggleButton } from './components/FocusToggleButton'
 import { RadialOverlay } from './components/RadialOverlay'
 import { useUIStore } from '../../shared/stores/uiStore'
+import { CollaborationAvatars } from '../collaboration/CollaborationAvatars'
 import './visualization/setup' // register built-in visualization styles
 
 // Expose canvas store to window for E2E test access
@@ -199,6 +200,9 @@ function Scene() {
       {/* View mode rendering (city/building/cell) */}
       <ViewModeRenderer />
       <TransitionOrchestrator />
+
+      {/* Other people in the collaboration session */}
+      <CollaborationAvatars />
     </>
   )
 }

@@ -18,3 +18,6 @@ export * from './exporters/index.js'
 
 // View exports
 export * from './views/index.js'
+
+// Collaboration protocol (shared by the API server and the UI client)
+export * from './collaboration/index.js'

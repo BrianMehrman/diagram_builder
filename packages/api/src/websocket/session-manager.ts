@@ -5,34 +5,17 @@
  * Tracks active users, cursor positions, and session state
  */
 
+import type { UserPosition } from '@diagram-builder/core'
 import type { AuthenticatedSocket } from './auth'
 import { wsActiveSessions } from '../observability/instrumentation'
-
-/**
- * User's cursor/camera position in 3D space
- */
-export interface UserPosition {
-  userId: string
-  position: {
-    x: number
-    y: number
-    z: number
-  }
-  target: {
-    x: number
-    y: number
-    z: number
-  }
-  color?: string
-  timestamp: number
-}
 
 /**
  * Active user in a session
  */
 export interface SessionUser {
   userId: string
-  socketId: string
+  /** Every open connection of this user (one per browser tab) */
+  socketIds: Set<string>
   username?: string
   joinedAt: number
   lastActivity: number
@@ -89,13 +72,16 @@ export class SessionManager {
       this.sessions.set(sessionId, session)
     }
 
-    // Add user to session
-    const user: SessionUser = {
+    // Add user to session; another tab of the same user joins the one entry
+    const existing = session.users.get(socket.userId)
+    const user: SessionUser = existing ?? {
       userId: socket.userId,
-      socketId: socket.id,
+      socketIds: new Set(),
       joinedAt: now,
       lastActivity: now,
     }
+    user.socketIds.add(socket.id)
+    user.lastActivity = now
 
     session.users.set(socket.userId, user)
     session.lastActivity = now
@@ -103,7 +89,9 @@ export class SessionManager {
     // Track user's session
     this.userToSession.set(socket.userId, sessionId)
 
-    wsActiveSessions.add(1, { repository_id: repositoryId ?? 'unknown' })
+    if (!existing) {
+      wsActiveSessions.add(1, { repository_id: repositoryId ?? 'unknown' })
+    }
 
     return session
   }
@@ -121,7 +109,13 @@ export class SessionManager {
     }
 
     const session = this.sessions.get(sessionId)
-    if (session) {
+    const user = session?.users.get(socket.userId)
+    if (session && user) {
+      user.socketIds.delete(socket.id)
+      if (user.socketIds.size > 0) {
+        // The user still has another tab open: they stay in the session
+        return null
+      }
       session.users.delete(socket.userId)
       session.lastActivity = Date.now()
 

@@ -6,8 +6,11 @@
  */
 
 import type { Server } from 'socket.io'
-import type { UserPosition } from './session-manager'
-import type { ServerToClientEvents, ClientToServerEvents } from './server'
+import type {
+  UserPosition,
+  ServerToClientEvents,
+  ClientToServerEvents,
+} from '@diagram-builder/core'
 
 /**
  * Position batcher configuration

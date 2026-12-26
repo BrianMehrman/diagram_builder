@@ -18,6 +18,7 @@ import { useCanvasStore } from '../features/canvas/store'
 import { MiniMap } from '../features/minimap'
 import { Navigation, SearchBarModal, useCameraFlight } from '../features/navigation'
 import { LeftPanel, RightPanel } from '../features/panels'
+import { useCollaboration } from '../features/collaboration'
 import { HUD } from '../features/navigation/HUD'
 import {
   useGlobalSearchShortcut,
@@ -72,6 +73,9 @@ export function WorkspacePage() {
 
   // Open a shared viewpoint link; after the URL sync, so the shared camera wins
   useSharedViewpointLink()
+
+  // Live collaboration: connects only while the user is in a session
+  useCollaboration(workspace?.id ?? null)
 
   // Camera flight animation for search results
   const { flyToNode } = useCameraFlight()

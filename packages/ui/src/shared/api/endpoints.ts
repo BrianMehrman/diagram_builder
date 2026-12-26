@@ -122,16 +122,6 @@ export const workspaces = {
 }
 
 /**
- * Collaboration endpoints
- */
-export const collaboration = {
-  getSessions: () => apiClient.get<unknown[]>('/api/collaboration/sessions'),
-
-  getSessionUsers: (sessionId: string) =>
-    apiClient.get<unknown[]>(`/api/collaboration/sessions/${sessionId}/users`),
-}
-
-/**
  * Codebase endpoints
  */
 export const codebases = {

@@ -13,7 +13,12 @@ import { Server as SocketIOServer } from 'socket.io'
 import type { Server as HTTPServer } from 'http'
 import msgpackParser from 'socket.io-msgpack-parser'
 import { authenticateSocket, type AuthenticatedSocket } from './auth'
-import { sessionManager, type UserPosition } from './session-manager'
+import type {
+  ClientToServerEvents,
+  ServerToClientEvents,
+  UserPosition,
+} from '@diagram-builder/core'
+import { sessionManager } from './session-manager'
 import { PositionBatcher } from './position-batcher'
 import { createModuleLogger } from '../logger'
 import { assertRepositoryAccess, assertWorkspaceMember } from '../services/access-control'
@@ -21,52 +26,7 @@ import { ForbiddenError, NotFoundError } from '../errors'
 
 const log = createModuleLogger('websocket')
 
-/**
- * Event types for type-safe socket communication
- */
-export interface ServerToClientEvents {
-  // Session events
-  'session.joined': (data: {
-    sessionId: string
-    users: Array<{ userId: string; username?: string; joinedAt: number }>
-  }) => void
-  'session.userJoined': (data: { userId: string; username?: string }) => void
-  'session.userLeft': (data: { userId: string }) => void
-
-  // Position sync
-  'position.update': (data: UserPosition) => void
-  'positions.sync': (data: { positions: UserPosition[] }) => void
-
-  // Viewpoint events
-  'viewpoint.created': (data: { viewpointId: string; name: string; createdBy: string }) => void
-  'viewpoint.updated': (data: { viewpointId: string; updatedBy: string }) => void
-  'viewpoint.deleted': (data: { viewpointId: string; deletedBy: string }) => void
-
-  // Notifications
-  notification: (data: { type: 'info' | 'warning' | 'error'; message: string }) => void
-
-  // Error events
-  error: (data: { message: string; code?: string }) => void
-}
-
-export interface ClientToServerEvents {
-  // Session management
-  'session.join': (data: { workspaceId: string; repositoryId?: string }) => void
-  'session.leave': () => void
-
-  // Position updates
-  'position.update': (data: {
-    position: { x: number; y: number; z: number }
-    target: { x: number; y: number; z: number }
-    color?: string
-  }) => void
-  'positions.request': () => void
-
-  // Viewpoint events (broadcast)
-  'viewpoint.created': (data: { viewpointId: string; name: string }) => void
-  'viewpoint.updated': (data: { viewpointId: string }) => void
-  'viewpoint.deleted': (data: { viewpointId: string }) => void
-}
+export type { ServerToClientEvents, ClientToServerEvents }
 
 // Global position batcher instance
 let positionBatcher: PositionBatcher | null = null

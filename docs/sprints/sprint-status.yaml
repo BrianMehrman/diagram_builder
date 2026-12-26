@@ -242,7 +242,7 @@ development_status:
   12.5-8-api-hardening: review  # login, limits, import sources, membership, token redaction, child-process parse timeout - COMPLETE (2026-12-26)
   12.5-9-repositories-route: review  # /api/repositories import route removed - COMPLETE (2026-12-26)
   12.5-10-cli-parse: backlog  # Command logs success but does nothing
-  12.5-11-collaboration-wiring: backlog  # Join form only changes local state; Story 5-12 is marked done
+  12.5-11-collaboration-wiring: review  # Collaboration connected: shared protocol in core, one client path, JWT, two-browser test - COMPLETE (2026-12-26)
   12.5-12-docs-and-tracking-cleanup: review  # TASKS.md retired, paths fixed, env templates dropped from README, Epic 14 saved; Epic 13 first - COMPLETE (2026-12-26)
   12.5-13-react-key-warnings: review  # Key passed directly; test fails on key warnings - COMPLETE (2026-12-26)
   12.5-14-large-file-parsing: review  # Large files parse in full; unparsed files are counted in the UI - COMPLETE (2026-12-25)

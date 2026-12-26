@@ -18,7 +18,7 @@ import msgpackParser from 'socket.io-msgpack-parser'
 import jwt from 'jsonwebtoken'
 import { createWebSocketServer } from './server'
 import { generateToken } from '../auth/jwt'
-import type { ServerToClientEvents, ClientToServerEvents } from './server'
+import type { ServerToClientEvents, ClientToServerEvents } from '@diagram-builder/core'
 import { ForbiddenError } from '../errors'
 import * as access from '../services/access-control'
 
@@ -386,6 +386,50 @@ describe('WebSocket Server', () => {
           setTimeout(() => reject(new Error('Disconnect notification timeout')), 3000)
         })().catch(reject)
       })
+    })
+  })
+
+  describe('Same user in two tabs', () => {
+    let client3: ClientSocket<ServerToClientEvents, ClientToServerEvents>
+
+    afterEach(() => {
+      if (client3?.connected) client3.disconnect()
+    })
+
+    it('keeps the user in the session until their last tab leaves', async () => {
+      await Promise.all([
+        new Promise<void>((resolve) => {
+          client1 = createClient(authToken1)
+          client1.on('connect', () => resolve())
+        }),
+        new Promise<void>((resolve) => {
+          client2 = createClient(authToken2)
+          client2.on('connect', () => resolve())
+        }),
+        new Promise<void>((resolve) => {
+          client3 = createClient(authToken2) // a second tab of user-456
+          client3.on('connect', () => resolve())
+        }),
+      ])
+      const joined = (c: typeof client1) =>
+        new Promise<void>((res) => {
+          c.once('session.joined', () => res())
+          c.emit('session.join', { workspaceId: 'workspace-1' })
+        })
+      await Promise.all([joined(client1), joined(client2)])
+      await joined(client3)
+
+      const left: string[] = []
+      client1.on('session.userLeft', (data) => left.push(data.userId))
+
+      // The first tab closes; the second is still open
+      client2.disconnect()
+      await new Promise((r) => setTimeout(r, 300))
+      expect(left).toEqual([])
+
+      // The last tab closes
+      client3.disconnect()
+      await vi.waitFor(() => expect(left).toEqual(['user-456']), { timeout: 3000 })
     })
   })
 

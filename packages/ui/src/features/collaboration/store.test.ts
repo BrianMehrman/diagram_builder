@@ -3,110 +3,107 @@
  */
 
 import { describe, it, expect, beforeEach } from 'vitest'
-import { useCollaborationStore } from './store'
+import { useCollaborationStore, getUserColor } from './store'
+
+const store = () => useCollaborationStore.getState()
+
+const at = (userId: string, x: number) => ({
+  userId,
+  position: { x, y: 2, z: 3 },
+  target: { x: 0, y: 0, z: 0 },
+  timestamp: 1,
+})
 
 describe('useCollaborationStore', () => {
   beforeEach(() => {
-    useCollaborationStore.getState().reset()
+    store().reset()
   })
 
-  it('should have initial state', () => {
-    const state = useCollaborationStore.getState()
-    expect(state.isConnected).toBe(false)
-    expect(state.currentSession).toBeNull()
-    expect(state.users).toEqual({})
+  it('starts out of any session', () => {
+    expect(store().currentSession).toBeNull()
+    expect(store().isConnected).toBe(false)
+    expect(store().users).toEqual({})
   })
 
-  it('should set connected state', () => {
-    useCollaborationStore.getState().setConnected(true)
-    expect(useCollaborationStore.getState().isConnected).toBe(true)
+  it('joins a session, clearing an earlier error', () => {
+    store().setConnectionError('old')
+    store().joinSession('workspace-1')
+    expect(store().currentSession?.id).toBe('workspace-1')
+    expect(store().connectionError).toBeNull()
   })
 
-  it('should set connection error', () => {
-    useCollaborationStore.getState().setConnectionError('Connection failed')
-    expect(useCollaborationStore.getState().connectionError).toBe('Connection failed')
-    expect(useCollaborationStore.getState().isConnected).toBe(false)
+  it('adds the local user once the identity is known', () => {
+    store().joinSession('workspace-1')
+    store().setIdentity('alice')
+    expect(store().currentUserId).toBe('alice')
+    expect(store().users['alice']?.username).toBe('alice')
+    expect(store().currentSession?.userCount).toBe(1)
   })
 
-  it('should join session', () => {
-    useCollaborationStore.getState().joinSession('session-123', 'user-1', 'Alice')
-    const state = useCollaborationStore.getState()
-
-    expect(state.currentSession).toEqual({
-      id: 'session-123',
-      name: 'session-123',
-      userCount: 1,
-    })
-    expect(state.currentUserId).toBe('user-1')
-    expect(state.currentUsername).toBe('Alice')
-    expect(state.users['user-1']).toBeDefined()
-    expect(state.users['user-1']?.username).toBe('Alice')
+  it('replaces the others with the server list but keeps the local user', () => {
+    store().joinSession('workspace-1')
+    store().setIdentity('alice')
+    store().addUser({ userId: 'stale' })
+    store().setMembers([{ userId: 'alice' }, { userId: 'bob' }])
+    expect(Object.keys(store().users).sort()).toEqual(['alice', 'bob'])
+    expect(store().currentSession?.userCount).toBe(2)
   })
 
-  it('should leave session', () => {
-    useCollaborationStore.getState().joinSession('session-123', 'user-1', 'Alice')
-    useCollaborationStore.getState().leaveSession()
-
-    const state = useCollaborationStore.getState()
-    expect(state.currentSession).toBeNull()
-    expect(state.currentUserId).toBeNull()
-    expect(state.users).toEqual({})
+  it('adds a user once and removes a user, never the local one', () => {
+    store().joinSession('workspace-1')
+    store().setIdentity('alice')
+    store().addUser({ userId: 'bob' })
+    store().addUser({ userId: 'bob' })
+    expect(Object.keys(store().users)).toHaveLength(2)
+    store().removeUser('bob')
+    store().removeUser('alice')
+    expect(Object.keys(store().users)).toEqual(['alice'])
   })
 
-  it('should add user', () => {
-    const user = {
-      id: 'user-2',
-      username: 'Bob',
-      color: '#ef4444',
-      position: { x: 1, y: 2, z: 3 },
-      isActive: true,
-    }
-
-    useCollaborationStore.getState().joinSession('session-123', 'user-1', 'Alice')
-    useCollaborationStore.getState().addUser(user)
-
-    expect(useCollaborationStore.getState().users['user-2']).toEqual(user)
+  it('applies a batch of positions to others and ignores the local user', () => {
+    store().joinSession('workspace-1')
+    store().setIdentity('alice')
+    store().addUser({ userId: 'bob' })
+    store().applyPositions([at('bob', 7), at('alice', 9)])
+    expect(store().users['bob']?.position).toEqual({ x: 7, y: 2, z: 3 })
+    expect(store().users['alice']?.position).toEqual({ x: 0, y: 0, z: 0 })
   })
 
-  it('should remove user', () => {
-    const user = {
-      id: 'user-2',
-      username: 'Bob',
-      color: '#ef4444',
-      position: { x: 1, y: 2, z: 3 },
-      isActive: true,
-    }
-
-    useCollaborationStore.getState().joinSession('session-123', 'user-1', 'Alice')
-    useCollaborationStore.getState().addUser(user)
-    useCollaborationStore.getState().removeUser('user-2')
-
-    expect(useCollaborationStore.getState().users['user-2']).toBeUndefined()
+  it('shows a user whose position arrives before the join message', () => {
+    store().joinSession('workspace-1')
+    store().setIdentity('alice')
+    store().applyPositions([at('carol', 1)])
+    expect(store().users['carol']).toBeDefined()
   })
 
-  it('should update user position', () => {
-    useCollaborationStore.getState().joinSession('session-123', 'user-1', 'Alice')
-    useCollaborationStore.getState().updateUserPosition('user-1', { x: 5, y: 10, z: 15 })
-
-    const user = useCollaborationStore.getState().users['user-1']
-    expect(user?.position).toEqual({ x: 5, y: 10, z: 15 })
+  it('drops the others when the connection is lost', () => {
+    store().joinSession('workspace-1')
+    store().setIdentity('alice')
+    store().addUser({ userId: 'bob' })
+    store().clearOthers()
+    expect(Object.keys(store().users)).toEqual(['alice'])
   })
 
-  it('should set user active state', () => {
-    useCollaborationStore.getState().joinSession('session-123', 'user-1', 'Alice')
-    useCollaborationStore.getState().setUserActive('user-1', false)
-
-    expect(useCollaborationStore.getState().users['user-1']?.isActive).toBe(false)
+  it('keeps the reason when leaving after an error', () => {
+    store().joinSession('workspace-1')
+    store().leaveSession()
+    expect(store().currentSession).toBeNull()
+    store().joinSession('workspace-1')
+    store().setConnectionError('You do not have access to this workspace')
+    store().leaveSession()
+    expect(store().connectionError).toBe('You do not have access to this workspace')
   })
 
-  it('should reset to initial state', () => {
-    useCollaborationStore.getState().joinSession('session-123', 'user-1', 'Alice')
-    useCollaborationStore.getState().setConnected(true)
-    useCollaborationStore.getState().reset()
+  it('tracks connection state', () => {
+    store().setConnectionError('boom')
+    expect(store().connectionError).toBe('boom')
+    store().setConnected(true)
+    expect(store().isConnected).toBe(true)
+    expect(store().connectionError).toBeNull()
+  })
 
-    const state = useCollaborationStore.getState()
-    expect(state.isConnected).toBe(false)
-    expect(state.currentSession).toBeNull()
-    expect(state.users).toEqual({})
+  it('gives a user the same colour every time', () => {
+    expect(getUserColor('bob')).toBe(getUserColor('bob'))
+    expect(getUserColor('bob')).toMatch(/^#[0-9a-f]{6}$/)
   })
 })
