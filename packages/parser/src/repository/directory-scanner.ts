@@ -112,12 +112,13 @@ async function createIgnoreMatcher(
 
 /**
  * Checks whether a directory is a linked Git worktree: a second checkout of a repository,
- * which would import every file twice. Submodules also have a .git file but are kept.
+ * which would import every file twice. Submodules also have a .git file but are kept, even
+ * inside a worktree, where their path continues after the worktree name.
  */
 async function isGitWorktree(dirPath: string): Promise<boolean> {
   try {
     const gitFile = await fs.readFile(path.join(dirPath, '.git'), 'utf-8')
-    return /^gitdir: .*[\\/]worktrees[\\/]/.test(gitFile)
+    return /^gitdir: .*[\\/]worktrees[\\/][^\\/\r\n]+\s*$/.test(gitFile)
   } catch {
     // No .git file here, or it is the .git directory of a normal repository
     return false

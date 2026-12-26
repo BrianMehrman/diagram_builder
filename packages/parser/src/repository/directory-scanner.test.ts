@@ -96,6 +96,21 @@ describe('Directory Scanner', () => {
       ])
     })
 
+    it('should keep submodules when the imported directory is itself a worktree', async () => {
+      const submodule = path.join(testDir, 'vendor/library')
+      await fs.mkdir(submodule, { recursive: true })
+      await fs.writeFile(path.join(testDir, '.git'), 'gitdir: /repo/.git/worktrees/feature\n')
+      await fs.writeFile(path.join(submodule, 'lib.ts'), '')
+      await fs.writeFile(
+        path.join(submodule, '.git'),
+        'gitdir: /repo/.git/worktrees/feature/modules/vendor/library\n'
+      )
+
+      const files = await scanDirectory(testDir)
+
+      expect(files.map((f) => path.relative(testDir, f))).toEqual(['vendor/library/lib.ts'])
+    })
+
     it('should respect custom ignore patterns', async () => {
       await fs.mkdir(path.join(testDir, 'build'), { recursive: true })
       await fs.writeFile(path.join(testDir, 'src.js'), 'source')

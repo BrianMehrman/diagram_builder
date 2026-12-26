@@ -6,7 +6,7 @@
  * separate meshes was the main limit on frame rate.
  */
 
-import { useLayoutEffect, useRef, type ReactNode } from 'react'
+import { useEffect, useLayoutEffect, useRef, type ReactNode } from 'react'
 import type { ThreeEvent } from '@react-three/fiber'
 import * as THREE from 'three'
 
@@ -51,6 +51,10 @@ function Batch({ geometry, instances, children, onSelect, onOpen, onHover }: Ins
     mesh.computeBoundingSphere()
   }, [instances])
 
+  // A mesh removed under the pointer gets no pointer-out event, so end the hover here
+  const endHover = useRef<(() => void) | null>(null)
+  useEffect(() => () => endHover.current?.(), [])
+
   const withId = (handler: ((id: string) => void) | undefined) =>
     handler && {
       handle: (event: ThreeEvent<MouseEvent>) => {
@@ -67,7 +71,6 @@ function Batch({ geometry, instances, children, onSelect, onOpen, onHover }: Ins
     <instancedMesh
       ref={ref}
       args={[geometry, undefined, instances.length]}
-      dispose={null}
       {...(select && { onClick: select.handle })}
       {...(open && { onDoubleClick: open.handle })}
       {...(onHover && {
@@ -76,11 +79,13 @@ function Batch({ geometry, instances, children, onSelect, onOpen, onHover }: Ins
           if (!instance) return
           onHover(instance.id)
           document.body.style.cursor = 'pointer'
+          endHover.current = () => {
+            endHover.current = null
+            onHover(null)
+            document.body.style.cursor = 'auto'
+          }
         },
-        onPointerOut: () => {
-          onHover(null)
-          document.body.style.cursor = 'auto'
-        },
+        onPointerOut: () => endHover.current?.(),
       })}
     >
       {children}
