@@ -192,7 +192,9 @@ init_docker() {
   echo "PROMETHEUS_CONFIG=./config/prometheus/prometheus.yml" > .compose.env
 
   echo "📦 Starting all Docker Compose services..."
-  docker compose --env-file .compose.env --profile infra --profile app --profile observability up -d --build
+  # --env-file replaces the default .env, so name both: NEO4J_PASSWORD comes from .env
+  docker compose --env-file .env --env-file .compose.env \
+    --profile infra --profile app --profile observability up -d --build
   echo -e "  ${GREEN}✓${NC} Services started"
 
   echo "⏳ Waiting for health checks..."
