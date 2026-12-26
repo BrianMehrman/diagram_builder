@@ -61,18 +61,25 @@ export function CodebaseList({
   const showError = useToastStore((state) => state.showError)
   const showSuccess = useToastStore((state) => state.showSuccess)
 
-  const loadCodebases = async () => {
+  /**
+   * Fetch the list. A refresh keeps the list on screen: the spinner and the error view replace
+   * it only on the first load, so the progress bar of a running import does not flash away.
+   */
+  const loadCodebases = async ({ refresh = false } = {}) => {
     try {
-      setLoading(true)
-      setError(null)
+      if (!refresh) {
+        setLoading(true)
+        setError(null)
+      }
       const response = await codebases.list(workspaceId)
       const transformed = (response.codebases || []).map(transformCodebase)
       setCodebaseList(transformed)
+      setError(null)
     } catch (err) {
-      setError('Failed to load codebases')
+      if (!refresh) setError('Failed to load codebases')
       console.error('Failed to load codebases:', err)
     } finally {
-      setLoading(false)
+      if (!refresh) setLoading(false)
     }
   }
 
@@ -88,7 +95,7 @@ export function CodebaseList({
     if (!hasProcessing) return
 
     const pollInterval = setInterval(() => {
-      void loadCodebases()
+      void loadCodebases({ refresh: true })
     }, 2000) // Poll every 2 seconds
 
     return () => clearInterval(pollInterval)
