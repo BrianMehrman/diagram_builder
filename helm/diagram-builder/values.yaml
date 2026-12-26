@@ -86,7 +86,9 @@ neo4j:
     minimumClusterSize: 1
   volumes:
     data:
-      mode: volume
+      # A volume from the cluster's default storage class. (mode: volume would need an existing
+      # claim under volumes.data.volume and renders broken YAML without one.)
+      mode: defaultStorageClass
 
 # Subchart: redis
 redis:

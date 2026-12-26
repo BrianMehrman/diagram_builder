@@ -35,14 +35,9 @@ export default defineConfig({
   build: {
     outDir: 'dist',
     sourcemap: true,
-    rollupOptions: {
-      output: {
-        manualChunks: {
-          react: ['react', 'react-dom'],
-          'react-router': ['react-router', 'react-router-dom'],
-          three: ['three', '@react-three/fiber', '@react-three/drei'],
-        },
-      },
-    },
+    // No `rollupOptions.output.manualChunks`: the object form (react / react-router / three) merged
+    // React into the three.js chunk and left an empty react chunk, and the production bundle
+    // then threw "Cannot set properties of undefined (setting '__DOM_INTERNALS_...')" and showed
+    // a blank page. Development was unaffected. Pages are still split by React.lazy.
   },
 })

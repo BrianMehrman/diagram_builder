@@ -107,6 +107,9 @@ const submitGitImport = async (page: Page) => {
   return dialog
 }
 
+/** These tests clone a real repository, and the dialog polls every 2 s, so allow a slow network */
+const IMPORT_TIMEOUT_MS = 30000
+
 test.describe('Codebase Import @P1', () => {
   test.beforeEach(async ({ page, testWorkspace }) => {
     // Navigate directly to the fixture workspace
@@ -260,7 +263,7 @@ test.describe('Codebase Import @P1', () => {
 
     // Modal should close after successful import (3 second delay in component)
     await expect(page.locator('[role="dialog"]').or(page.locator('.modal'))).not.toBeVisible({
-      timeout: 5000,
+      timeout: IMPORT_TIMEOUT_MS,
     })
 
     // THEN: 3D Canvas should be visible
@@ -514,7 +517,7 @@ test.describe('Codebase Import @P1', () => {
     // Wait for modal to close and import to complete
     await page.waitForTimeout(500)
     await expect(page.locator('[role="dialog"]').or(page.locator('.modal'))).not.toBeVisible({
-      timeout: 5000,
+      timeout: IMPORT_TIMEOUT_MS,
     })
 
     // Wait for canvas to be visible
@@ -797,7 +800,7 @@ test.describe('Codebase Import @P1', () => {
     // Wait for modal to close
     await page.waitForTimeout(500)
     await expect(page.locator('[role="dialog"]').or(page.locator('.modal'))).not.toBeVisible({
-      timeout: 5000,
+      timeout: IMPORT_TIMEOUT_MS,
     })
 
     // THEN: Get workspace ID and fetch codebases

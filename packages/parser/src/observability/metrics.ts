@@ -29,7 +29,7 @@ export function initMetrics(): void {
   })
 
   const exporter = new PrometheusExporter({
-    port: 9465,
+    port: config.OTEL_METRICS_PORT,
     withResourceConstantLabels: /^service\.(name|version)$/,
   })
 

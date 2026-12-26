@@ -46,11 +46,21 @@ RUN npm run build -w @diagram-builder/core   && \
 # the internal packages are listed under "dependencies", not "devDependencies".
 RUN npm prune --omit=dev
 
+# npm sometimes cannot hoist a package to the root and installs it under packages/<name>/node_modules
+# (OpenTelemetry does, because the UI needs an older @opentelemetry/api). Those folders hold
+# runtime dependencies too, so the runtime stage copies them. Create them empty first so the COPY
+# below works whether or not npm nested anything.
+RUN mkdir -p packages/core/node_modules packages/parser/node_modules packages/api/node_modules
+
 # =============================================================================
 # Stage 3: runtime
 # Minimal image containing only compiled output and production node_modules.
 # =============================================================================
 FROM node:22.12-alpine3.21 AS runtime
+
+# git: imports from a Git URL clone into the container's temp folder (/tmp, writable by the
+# non-root node user). Without it every Git import fails.
+RUN apk add --no-cache git
 
 WORKDIR /app
 
@@ -61,15 +71,18 @@ COPY --from=builder --chown=node:node /app/package.json     ./
 # core — symlink target: node_modules/@diagram-builder/core → packages/core
 COPY --from=builder --chown=node:node /app/packages/core/dist        ./packages/core/dist
 COPY --from=builder --chown=node:node /app/packages/core/package.json ./packages/core/
+COPY --from=builder --chown=node:node /app/packages/core/node_modules ./packages/core/node_modules
 
 # parser — symlink target: node_modules/@diagram-builder/parser → packages/parser
 # dist path is packages/parser/dist/parser/src/... (no rootDir in tsconfig)
 COPY --from=builder --chown=node:node /app/packages/parser/dist        ./packages/parser/dist
 COPY --from=builder --chown=node:node /app/packages/parser/package.json ./packages/parser/
+COPY --from=builder --chown=node:node /app/packages/parser/node_modules ./packages/parser/node_modules
 
 # api
 COPY --from=builder --chown=node:node /app/packages/api/dist        ./packages/api/dist
 COPY --from=builder --chown=node:node /app/packages/api/package.json ./packages/api/
+COPY --from=builder --chown=node:node /app/packages/api/node_modules ./packages/api/node_modules
 
 # Run as the built-in non-root node user
 USER node
@@ -79,9 +92,15 @@ USER node
 # In Docker, env vars are injected directly; dotenv silently no-ops if absent.
 WORKDIR /app/packages/api
 
-EXPOSE 3000
+# Defaults for a container: listen on all interfaces so other containers (the UI's nginx) can
+# reach the API. Publish the port on 127.0.0.1 only unless the API is meant to be public.
+ENV PORT=8741 \
+    HOST=0.0.0.0
 
+EXPOSE 8741
+
+# 127.0.0.1, not localhost: busybox wget may resolve localhost to ::1 while the API listens on IPv4.
 HEALTHCHECK --interval=30s --timeout=5s --start-period=40s --retries=3 \
-  CMD wget -qO- http://localhost:3000/health || exit 1
+  CMD wget -qO- http://127.0.0.1:8741/health || exit 1
 
 CMD ["node", "dist/server.js"]

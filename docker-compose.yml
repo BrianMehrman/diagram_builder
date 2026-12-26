@@ -1,5 +1,3 @@
-version: '3.9'
-
 # Profiles:
 #   infra        - Neo4j + Redis (local dev default)
 #   app          - API + UI containers (built from Dockerfiles)
@@ -14,7 +12,9 @@ services:
   # ─── infra profile ──────────────────────────────────────────────────────────
   neo4j:
     profiles: [infra]
-    image: neo4j:latest
+    # Pinned: Neo4j cannot open a store written by a newer version, so `latest` can break an
+    # existing data volume on the next pull. Change it on purpose, together with ci.yml.
+    image: neo4j:2026.11.0
     container_name: diagram-builder-neo4j
     ports:
       - '7474:7474' # HTTP
@@ -27,6 +27,12 @@ services:
     volumes:
       - neo4j-data:/data
       - neo4j-logs:/logs
+    healthcheck:
+      test: ['CMD-SHELL', "cypher-shell -u neo4j -p password123 'RETURN 1' || exit 1"]
+      interval: 10s
+      timeout: 10s
+      retries: 12
+      start_period: 30s
     networks:
       - diagram-builder-network
     restart: unless-stopped
@@ -40,6 +46,11 @@ services:
     command: redis-server --maxmemory 512mb --maxmemory-policy allkeys-lru
     volumes:
       - redis-data:/data
+    healthcheck:
+      test: ['CMD', 'redis-cli', 'ping']
+      interval: 10s
+      timeout: 5s
+      retries: 6
     networks:
       - diagram-builder-network
     restart: unless-stopped
@@ -57,13 +68,15 @@ services:
       - REDIS_HOST=redis
       - HOST=0.0.0.0 # other containers must reach the API
       - TRUST_PROXY=1 # the UI's nginx is one proxy in front; it sets X-Forwarded-For
-      - OTEL_EXPORTER_OTLP_ENDPOINT=http://jaeger:4318
       - OTEL_ENABLED=true
       - OTEL_SERVICE_NAME=diagram-builder-api
-      - OTEL_EXPORTER_OTLP_ENDPOINT=http://localhost:4318
+      - OTEL_EXPORTER_OTLP_ENDPOINT=http://jaeger:4318
+    # The API exits if Neo4j is unreachable at start-up, so wait until both are healthy
     depends_on:
-      - neo4j
-      - redis
+      neo4j:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
     ports:
       - '127.0.0.1:8741:8741' # this machine only
     networks:
@@ -78,11 +91,10 @@ services:
     container_name: diagram-builder-ui
     depends_on:
       - api
-    env_file:
-      - packages/ui/.env
+    # No env_file or VITE_* here: Vite reads them when the bundle is built, not when the container
+    # runs. The bundle calls its own origin and nginx forwards /api and /socket.io to API_UPSTREAM.
     environment:
-      - VITE_OTEL_ENABLED=true
-      - VITE_OTEL_EXPORTER_OTLP_ENDPOINT=http://jaeger:4318
+      - API_UPSTREAM=api:8741
     ports:
       - '127.0.0.1:8742:80' # this machine only; it also forwards /api
     networks:

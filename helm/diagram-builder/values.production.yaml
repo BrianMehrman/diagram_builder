@@ -59,8 +59,8 @@ neo4j:
     # password set via --set neo4j.neo4j.password=... or external secret
   volumes:
     data:
-      mode: volume
-      volume:
+      mode: dynamic
+      dynamic:
         storageClassName: gp3  # AWS EKS; adjust for your cloud
         requests:
           storage: 20Gi

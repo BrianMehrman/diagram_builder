@@ -239,4 +239,25 @@ describe('API Configuration', () => {
       expect(config2.PORT).toBe(6000)
     })
   })
+  describe('OpenTelemetry settings', () => {
+    it('reads OTEL_ENABLED=false as off (a string "false" is not truthy)', () => {
+      process.env.OTEL_ENABLED = 'false'
+      expect(loadApiConfig().OTEL_ENABLED).toBe(false)
+    })
+
+    it('reads OTEL_ENABLED=true as on and unset as off', () => {
+      process.env.OTEL_ENABLED = 'true'
+      expect(loadApiConfig().OTEL_ENABLED).toBe(true)
+      delete process.env.OTEL_ENABLED
+      resetApiConfig()
+      expect(loadApiConfig().OTEL_ENABLED).toBe(false)
+    })
+
+    it('serves metrics on 9464 unless OTEL_METRICS_PORT says otherwise', () => {
+      delete process.env.OTEL_METRICS_PORT
+      expect(loadApiConfig().OTEL_METRICS_PORT).toBe(9464)
+      process.env.OTEL_METRICS_PORT = '19464'
+      expect(loadApiConfig().OTEL_METRICS_PORT).toBe(19464)
+    })
+  })
 })

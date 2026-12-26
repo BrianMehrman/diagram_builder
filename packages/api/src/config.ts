@@ -60,7 +60,15 @@ const ApiConfigSchema = z.object({
   LOKI_HOST: z.string().default('http://localhost:3100'),
 
   // OpenTelemetry
-  OTEL_ENABLED: z.coerce.boolean().default(false),
+  // Not z.coerce.boolean(): that reads the string "false" as true
+  OTEL_ENABLED: z
+    .string()
+    .optional()
+    .default('false')
+    .transform((val) => val.toLowerCase() === 'true')
+    .pipe(z.boolean()),
+  /** Port of the Prometheus scrape endpoint for API metrics */
+  OTEL_METRICS_PORT: z.coerce.number().int().min(1).max(65535).default(9464),
   OTEL_SERVICE_NAME: z.string().default('diagram-builder-api'),
   OTEL_SERVICE_VERSION: z.string().default('1.0.0'),
   OTEL_EXPORTER_OTLP_ENDPOINT: z.string().default('http://localhost:4318'),

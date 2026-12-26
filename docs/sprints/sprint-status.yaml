@@ -235,8 +235,8 @@ development_status:
   12.5-1-import-data-integrity: review  # Metrics stored, imports isolated, duplicates removed, simple-git 4.3.0 - COMPLETE (2026-12-25)
   12.5-2-complexity-double-counting: review  # else-if, switch cases and the function keyword no longer double-count - COMPLETE (2026-12-25)
   12.5-3-e2e-suite-repair: review  # 88 of 88 Chromium tests pass; CI job added, first GitHub run will be on the pull request - COMPLETE (2026-12-25)
-  12.5-4-docker-mode-repair: ready-for-dev  # nginx targets port 4000, API is on 8741; Docker Build fails on main
-  12.5-5-dependency-vulnerabilities: ready-for-dev  # 57 production advisories: 3 critical, 14 high
+  12.5-4-docker-mode-repair: review  # images, nginx, compose, Helm render, CI build-only, blank prod bundle fixed; AC-6 not ticked (init.sh --mode=docker not run) - COMPLETE (2026-12-26)
+  12.5-5-dependency-vulnerabilities: review  # 0 production advisories (was 3 critical, 14 high); OTel 0.303, router, zod; CI audit job; OTEL_ENABLED=false fix - COMPLETE (2026-12-26)
   12.5-6-call-edges-from-callers: review  # Calls start at the calling function/method; name-only matches unique-or-dropped, marked uncertain - COMPLETE (2026-12-26)
   12.5-7-indicator-data: review  # changeCount, testCoverage, isDeprecated, isExported stored and read; controls disabled without data; smog fixed and seen; deprecated overlay fixed and seen (shared building size); smog districts from the layout - COMPLETE (2026-12-26)
   12.5-8-api-hardening: review  # login, limits, import sources, membership, token redaction, child-process parse timeout - COMPLETE (2026-12-26)

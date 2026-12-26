@@ -179,6 +179,15 @@ wait_for_health() {
 init_docker() {
   echo "🚀 Initializing Diagram Builder (docker mode)..."
 
+  # The API container reads its settings from .env (compose env_file); without it the API
+  # has no JWT_SECRET or Neo4j password and exits.
+  if [ ! -f .env ]; then
+    echo -e "${RED}Error: .env not found. Create it first:  cp .env.example .env${NC}"
+    echo "  For NODE_ENV=production also set JWT_SECRET (32+ characters), TEST_USER_EMAIL and"
+    echo "  TEST_USER_PASSWORD. See the README, section Environment Variables."
+    exit 1
+  fi
+
   # In docker mode all services run as containers — use service-name scrape targets.
   echo "PROMETHEUS_CONFIG=./config/prometheus/prometheus.yml" > .compose.env
 
@@ -191,11 +200,8 @@ init_docker() {
   wait_for_health "redis"
   wait_for_health "api"
 
-  echo "🌱 Seeding database..."
-  # Run seed inside the api container
-  docker compose exec api npx tsx src/database/seed-db.ts > /dev/null 2>&1 || \
-    echo -e "  ${YELLOW}⚠${NC} Seed skipped (API may still be starting — run manually: docker compose exec api npx tsx src/database/seed-db.ts)"
-  echo -e "  ${GREEN}✓${NC} Database seeded"
+  # No seed step here: the API seeds the sample data itself when it starts (development and
+  # test only; production never seeds), so there is nothing to run inside the container.
 
   print_urls "docker" "true"
 }

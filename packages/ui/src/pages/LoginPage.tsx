@@ -89,11 +89,6 @@ export function LoginPage() {
               </div>
             </div>
           )}
-          {!devMode && (
-            <p className="mt-2 text-center text-xs text-gray-500">
-              Test credentials: test@example.com / testpassword123
-            </p>
-          )}
         </div>
 
         <form

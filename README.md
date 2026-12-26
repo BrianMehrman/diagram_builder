@@ -122,7 +122,13 @@ Starts Neo4j + Redis via Docker Compose, seeds the database, then starts the API
 ./scripts/init.sh --mode=docker
 ```
 
-Starts all services including the API and UI in Docker containers, plus the full observability stack (Grafana, Jaeger, Prometheus).
+Starts all services including the API and UI in Docker containers, plus the full observability stack (Grafana, Jaeger, Prometheus). It needs a `.env` file (`cp .env.example .env`) and stops with a message if there is none.
+
+- Open the UI at http://localhost:8742. The UI container serves the built app and forwards `/api` and `/socket.io` to the API container, so the browser only talks to that one address.
+- The built UI always asks you to sign in. With the default `.env` (`NODE_ENV=development`) use `test@example.com` / `testpassword123`. With `NODE_ENV=production`, set `JWT_SECRET` (32+ characters), `TEST_USER_EMAIL` and `TEST_USER_PASSWORD` in `.env` first and sign in with those; the tab forgets the sign-in on reload.
+- The API seeds the sample data itself when it starts (development only), so there is no separate seed step.
+- **Local-folder imports** read the *container's* file system, not your machine's. A host folder is not visible unless you mount it (a volume on the `api` service) and, in production, list it in `LOCAL_IMPORT_ROOTS`. Git URL imports work as they are (the image contains `git`).
+- Neo4j is pinned to one version in `docker-compose.yml` and `.github/workflows/ci.yml`. Neo4j cannot open a store written by a newer version, so move the version on purpose, in both files.
 
 #### Kubernetes Mode — Helm deploy to Docker Desktop
 
@@ -192,7 +198,7 @@ docker build -f docker/ui/Dockerfile -t diagram-builder-ui:local .
 **Verify the API image:**
 ```bash
 # Container should start and /health should return 200
-docker run --rm -p 8741:8741 \
+docker run --rm -p 127.0.0.1:8741:8741 \
   -e NODE_ENV=development \
   -e JWT_SECRET=dev-secret-at-least-32-chars-long \
   -e NEO4J_URI=bolt://host.docker.internal:7687 \
@@ -458,7 +464,8 @@ For a deep dive into project history, conventions, and lessons learned:
 GitHub Actions workflows:
 
 - **`.github/workflows/ci.yml`**: TypeScript checks, linting, testing, building
-- **`.github/workflows/docker.yml`**: Docker image builds and pushes
+- **`.github/workflows/docker.yml`**: builds both Docker images on pushes to main, tags and pull requests. Nothing is pushed to a registry.
+- **`.github/workflows/ci.yml`** also runs `npm audit` on production dependencies and fails on a critical advisory
 
 ## VS Code
 
