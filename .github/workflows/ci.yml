@@ -67,7 +67,7 @@ jobs:
 
     services:
       neo4j:
-        image: neo4j:latest
+        image: neo4j:2026.11.0
         env:
           NEO4J_AUTH: neo4j/password123
         ports:
@@ -109,7 +109,7 @@ jobs:
 
     services:
       neo4j:
-        image: neo4j:latest
+        image: neo4j:2026.11.0
         env:
           NEO4J_AUTH: neo4j/password123
         ports:
