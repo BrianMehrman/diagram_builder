@@ -189,6 +189,11 @@ vi.mock('../database/query-utils', () => {
           repositoryId: c.repositoryId,
           importedAt: c.importedAt,
           updatedAt: c.updatedAt,
+          progressPercentage: c.progressPercentage ?? null,
+          progressStage: c.progressStage ?? null,
+          progressMessage: c.progressMessage ?? null,
+          progressFilesProcessed: c.progressFilesProcessed ?? null,
+          progressTotalFiles: c.progressTotalFiles ?? null,
         }))
       }
 
@@ -214,6 +219,11 @@ vi.mock('../database/query-utils', () => {
             repositoryId: codebase.repositoryId,
             importedAt: codebase.importedAt,
             updatedAt: codebase.updatedAt,
+            progressPercentage: codebase.progressPercentage ?? null,
+            progressStage: codebase.progressStage ?? null,
+            progressMessage: codebase.progressMessage ?? null,
+            progressFilesProcessed: codebase.progressFilesProcessed ?? null,
+            progressTotalFiles: codebase.progressTotalFiles ?? null,
           },
         ]
       }
@@ -996,6 +1006,33 @@ describe('Workspace Endpoints', () => {
       expect(response.body.codebases).toHaveLength(2)
     })
 
+    it('should return the import progress of a codebase that is processing', async () => {
+      const first = [...mockCodebases.values()].find((c) => c.workspaceId === workspaceId)
+      Object.assign(first!, {
+        status: 'processing',
+        progressPercentage: 30,
+        progressStage: 'parsing',
+        progressMessage: 'Parsing repository...',
+        progressFilesProcessed: 4,
+        progressTotalFiles: 10,
+      })
+
+      const response = await request(app)
+        .get(`/api/workspaces/${workspaceId}/codebases`)
+        .set('Authorization', `Bearer ${authToken}`)
+
+      const processing = response.body.codebases.find(
+        (c: { codebaseId: string }) => c.codebaseId === first!.id
+      )
+      expect(processing.progress).toEqual({
+        percentage: 30,
+        stage: 'parsing',
+        message: 'Parsing repository...',
+        filesProcessed: 4,
+        totalFiles: 10,
+      })
+    })
+
     it('should return empty array for workspace with no codebases', async () => {
       // Create new empty workspace
       const emptyWorkspaceResponse = await request(app)
@@ -1046,6 +1083,25 @@ describe('Workspace Endpoints', () => {
       expect(response.body).toHaveProperty('codebaseId', codebaseId)
       expect(response.body).toHaveProperty('workspaceId', workspaceId)
       expect(response.body).toHaveProperty('source', '/path/to/repo')
+    })
+
+    it('should return the import progress of a codebase that is processing', async () => {
+      Object.assign(mockCodebases.get(codebaseId)!, {
+        status: 'processing',
+        progressPercentage: 80,
+        progressStage: 'storing',
+        progressMessage: 'Storing nodes',
+      })
+
+      const response = await request(app)
+        .get(`/api/workspaces/${workspaceId}/codebases/${codebaseId}`)
+        .set('Authorization', `Bearer ${authToken}`)
+
+      expect(response.body.progress).toEqual({
+        percentage: 80,
+        stage: 'storing',
+        message: 'Storing nodes',
+      })
     })
 
     it('should return 404 for non-existent codebase', async () => {

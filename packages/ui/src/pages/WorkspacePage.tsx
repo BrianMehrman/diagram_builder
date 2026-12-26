@@ -24,6 +24,7 @@ import {
   useGlobalKeyboardShortcuts,
   useCanvasUrlSync,
 } from '../shared/hooks'
+import { useSharedViewpointLink } from '../features/viewpoints'
 import { useUIStore } from '../shared/stores/uiStore'
 import { useExportStore } from '../features/export/store'
 import { workspaces, codebases, graph } from '../shared/api/endpoints'
@@ -68,6 +69,9 @@ export function WorkspacePage() {
 
   // Sync camera position and active layout to/from URL
   useCanvasUrlSync()
+
+  // Open a shared viewpoint link; after the URL sync, so the shared camera wins
+  useSharedViewpointLink()
 
   // Camera flight animation for search results
   const { flyToNode } = useCameraFlight()

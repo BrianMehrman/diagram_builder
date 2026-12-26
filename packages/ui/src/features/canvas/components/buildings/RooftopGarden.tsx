@@ -9,9 +9,9 @@
  */
 
 import { useMemo } from 'react'
-import { Text } from '@react-three/drei'
 import type { IVMNode } from '../../../../shared/types'
 import { collectNestingTiers, countOverflowChildren } from './nestedTypeUtils'
+import { LabelText } from '../labels/LabelText'
 
 /** Scale factors for each tier relative to parent width */
 const TIER_SCALES = [0.6, 0.4, 0.25]
@@ -80,7 +80,7 @@ export function RooftopGarden({
 
       {/* Overflow badge when >3 tiers exist */}
       {overflowCount > 0 && (
-        <Text
+        <LabelText
           position={[0, cumulativeY + 0.3, 0]}
           fontSize={0.3}
           color="#fbbf24"
@@ -90,7 +90,7 @@ export function RooftopGarden({
           outlineColor="#000000"
         >
           {`+${overflowCount}`}
-        </Text>
+        </LabelText>
       )}
     </group>
   )

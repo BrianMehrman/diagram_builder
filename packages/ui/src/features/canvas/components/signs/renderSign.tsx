@@ -27,22 +27,22 @@ interface RenderSignOptions {
  * Render the correct sign component for a given sign type.
  */
 export function renderSign({ key, signType, text, position, visible }: RenderSignOptions) {
-  const props = { key, text, position, visible }
+  const props = { text, position, visible }
 
   switch (signType) {
     case 'neon':
-      return <NeonSign {...props} />
+      return <NeonSign key={key} {...props} />
     case 'brass':
-      return <BrassPlaque {...props} />
+      return <BrassPlaque key={key} {...props} />
     case 'hanging':
-      return <HangingSign {...props} />
+      return <HangingSign key={key} {...props} />
     case 'highway':
-      return <HighwaySign {...props} />
+      return <HighwaySign key={key} {...props} />
     case 'labelTape':
-      return <LabelTape {...props} />
+      return <LabelTape key={key} {...props} />
     case 'marquee':
-      return <MarqueeSign {...props} />
+      return <MarqueeSign key={key} {...props} />
     case 'construction':
-      return <ConstructionSign {...props} />
+      return <ConstructionSign key={key} {...props} />
   }
 }

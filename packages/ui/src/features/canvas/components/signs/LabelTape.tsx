@@ -5,8 +5,8 @@
  * Minimal, only visible at close range.
  */
 
-import { Text } from '@react-three/drei'
 import type { SignProps } from './types'
+import { LabelText } from '../labels/LabelText'
 
 const DEFAULT_COLOR = '#d1d5db'
 const TAPE_COLOR = '#374151'
@@ -24,9 +24,9 @@ export function LabelTape({ text, position, visible, color }: SignProps) {
         <planeGeometry args={[tapeWidth, 0.2]} />
         <meshStandardMaterial color={TAPE_COLOR} roughness={0.9} />
       </mesh>
-      <Text fontSize={0.12} color={textColor} anchorX="center" anchorY="middle" frustumCulled>
+      <LabelText fontSize={0.12} color={textColor} anchorX="center" anchorY="middle" frustumCulled>
         {text}
-      </Text>
+      </LabelText>
     </group>
   )
 }

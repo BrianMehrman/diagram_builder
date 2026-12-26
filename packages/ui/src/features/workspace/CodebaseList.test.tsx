@@ -5,7 +5,7 @@
  */
 
 import { describe, it, expect, vi, beforeEach } from 'vitest'
-import { render, screen, waitFor } from '@testing-library/react'
+import { act, render, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { CodebaseList } from './CodebaseList'
 import * as api from '../../shared/api/endpoints'
@@ -455,6 +455,74 @@ describe('CodebaseList', () => {
 
       // Progress bar should not be present
       expect(screen.queryByRole('progressbar')).not.toBeInTheDocument()
+    })
+
+    describe('while an import runs', () => {
+      const processing = (percentage: number) => ({
+        codebaseId: 'cb-running',
+        workspaceId: mockWorkspaceId,
+        status: 'processing' as const,
+        source: 'github.com/user/running-repo',
+        repositoryId: null,
+        importedAt: '2024-01-01T00:00:00Z',
+        progress: { percentage, stage: 'parsing' as const, message: 'Parsing repository...' },
+      })
+
+      it('refetches the list and keeps the bar on screen while it does', async () => {
+        vi.useFakeTimers({ shouldAdvanceTime: true })
+        try {
+          let finishSecondFetch: (value: {
+            codebases: ReturnType<typeof processing>[]
+          }) => void = () => {}
+          vi.mocked(api.codebases.list)
+            .mockResolvedValueOnce({ codebases: [processing(30)] })
+            .mockReturnValueOnce(
+              new Promise((resolve) => {
+                finishSecondFetch = resolve
+              })
+            )
+
+          render(<CodebaseList workspaceId={mockWorkspaceId} />)
+          expect(await screen.findByText(/30%/)).toBeInTheDocument()
+
+          await act(async () => {
+            await vi.advanceTimersByTimeAsync(2100)
+          })
+
+          // The second request is in flight: the list must not turn into a spinner
+          expect(api.codebases.list).toHaveBeenCalledTimes(2)
+          expect(screen.queryByText('Loading codebases...')).not.toBeInTheDocument()
+          expect(screen.getByRole('progressbar')).toBeInTheDocument()
+
+          await act(async () => {
+            finishSecondFetch({ codebases: [processing(60)] })
+          })
+          expect(screen.getByRole('progressbar')).toHaveAttribute('aria-valuenow', '60')
+        } finally {
+          vi.useRealTimers()
+        }
+      })
+
+      it('keeps the list when a refetch fails', async () => {
+        vi.useFakeTimers({ shouldAdvanceTime: true })
+        try {
+          vi.mocked(api.codebases.list)
+            .mockResolvedValueOnce({ codebases: [processing(30)] })
+            .mockRejectedValueOnce(new Error('network'))
+
+          render(<CodebaseList workspaceId={mockWorkspaceId} />)
+          expect(await screen.findByText(/30%/)).toBeInTheDocument()
+
+          await act(async () => {
+            await vi.advanceTimersByTimeAsync(2100)
+          })
+
+          expect(screen.queryByText('Failed to load codebases')).not.toBeInTheDocument()
+          expect(screen.getByRole('progressbar')).toBeInTheDocument()
+        } finally {
+          vi.useRealTimers()
+        }
+      })
     })
   })
 })

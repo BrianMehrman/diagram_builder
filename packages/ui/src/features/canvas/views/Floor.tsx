@@ -7,9 +7,9 @@
 
 import { useState } from 'react'
 import { DoubleSide } from 'three'
-import { Text } from '@react-three/drei'
 import { useCanvasStore } from '../store'
 import type { IVMNode, Position3D } from '../../../shared/types'
+import { LabelText } from '../components/labels/LabelText'
 
 interface FloorProps {
   classNode: IVMNode
@@ -47,7 +47,7 @@ export function Floor({ classNode, y, width, depth, origin }: FloorProps) {
       </mesh>
 
       {/* Floor label */}
-      <Text
+      <LabelText
         position={[origin.x - 0.5, y + 0.3, origin.z + depth / 2]}
         fontSize={0.3}
         color="#94a3b8"
@@ -57,7 +57,7 @@ export function Floor({ classNode, y, width, depth, origin }: FloorProps) {
         outlineColor="#000000"
       >
         {classNode.metadata.label}
-      </Text>
+      </LabelText>
     </group>
   )
 }

@@ -7,6 +7,7 @@
 import { useViewpointStore } from './store'
 import { useCanvasStore } from '../canvas/store'
 import { useToastStore } from '../feedback/toastStore'
+import { buildViewpointUrl } from './shareLink'
 import type { Viewpoint } from '../../shared/types'
 
 interface ViewpointListProps {
@@ -169,8 +170,7 @@ export function ViewpointList({ className = '', onViewpointApplied }: ViewpointL
 
   const handleShare = (viewpoint: Viewpoint) => {
     // Generate shareable URL with viewpoint data
-    const encoded = btoa(JSON.stringify(viewpoint))
-    const url = `${window.location.origin}${window.location.pathname}?viewpoint=${encoded}`
+    const url = buildViewpointUrl(viewpoint, window.location)
 
     navigator.clipboard
       .writeText(url)
