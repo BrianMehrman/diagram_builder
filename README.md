@@ -45,11 +45,7 @@ cp .env.example .env
 
 #### Environment Variables
 
-The application uses environment variables for configuration. Three example files are provided:
-
-- **`.env.example`** - Base template with all available variables
-- **`.env.development`** - Development-specific settings (verbose logging, relaxed limits)
-- **`.env.production`** - Production-specific settings (strict security, minimal logging)
+The application uses environment variables for configuration. `.env.example` is the template with every variable; copy it to `.env` and change the values. Set `NODE_ENV=production` for production (see the required variables below).
 
 **Required Variables:**
 - `JWT_SECRET` - Must be at least 32 characters (use a strong random string in production)
@@ -423,7 +419,7 @@ All epics and stories are documented in `docs/epics/`:
 
 For a deep dive into project history, conventions, and lessons learned:
 - 🔍 **[Project Context](/docs/project-context.md)** - Comprehensive project guide
-- 📚 **[Implementation Tasks](/TASKS.md)** - Phase-by-phase task breakdown
+- 📚 **[Story files](/docs/epics)** - Requirements and task lists for each story, by epic
 
 ## CI/CD
 
