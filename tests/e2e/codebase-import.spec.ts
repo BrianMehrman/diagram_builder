@@ -11,7 +11,7 @@ import path from 'node:path'
 import { test, expect } from '../support/fixtures'
 import type { Page, APIResponse } from '@playwright/test'
 
-const API_BASE_URL = 'http://localhost:8741/api'
+const API_BASE_URL = process.env.API_BASE_URL || 'http://localhost:8741/api'
 
 type ImportType = 'git' | 'local'
 type CodebaseStatus = 'pending' | 'processing' | 'completed' | 'failed'
