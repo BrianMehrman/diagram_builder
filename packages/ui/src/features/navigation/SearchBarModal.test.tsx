@@ -5,7 +5,7 @@
  */
 
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
-import { render, screen, waitFor } from '@testing-library/react'
+import { fireEvent, render, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { SearchBarModal } from './SearchBarModal'
 import { useSearchStore } from './searchStore'
@@ -268,6 +268,31 @@ describe('SearchBarModal', () => {
       await user.type(input, '{Enter}')
 
       expect(onNodeSelect).toHaveBeenCalledWith('node-1', mockNodes[0].position)
+    })
+
+    it('selects the best match when Enter comes before the results do', async () => {
+      const onNodeSelect = vi.fn()
+      renderSearchModal({ onNodeSelect })
+      const input = screen.getByRole('combobox')
+
+      // Both in one go: the search waits for a pause in the typing
+      fireEvent.change(input, { target: { value: 'AuthController' } })
+      fireEvent.keyDown(input, { key: 'Enter' })
+
+      expect(onNodeSelect).toHaveBeenCalledWith('node-2', mockNodes[1]!.position)
+      expect(useSearchStore.getState().isOpen).toBe(false)
+    })
+
+    it('stays open on Enter when nothing matches', () => {
+      const onNodeSelect = vi.fn()
+      renderSearchModal({ onNodeSelect })
+      const input = screen.getByRole('combobox')
+
+      fireEvent.change(input, { target: { value: 'zzqqxx' } })
+      fireEvent.keyDown(input, { key: 'Enter' })
+
+      expect(onNodeSelect).not.toHaveBeenCalled()
+      expect(useSearchStore.getState().isOpen).toBe(true)
     })
 
     it('closes modal with Escape key', async () => {
