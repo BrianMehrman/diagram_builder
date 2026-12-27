@@ -300,7 +300,6 @@ Best for navigating through the graph like a flight simulator.
 - **Mouse**: Look around
 - A flight (double-click, search, Home) turns the camera toward its target too; after it you steer freely
 - **Speed**: 50 units per second over the city; close to a building the speed (and the near plane) shrink smoothly, down to 3 inside one, so a small room is walkable. Beyond 25 units from every structure the camera is exactly as before
-- **Movement Speed**: 10 units/second
 
 ### HUD (Heads-Up Display)
 
