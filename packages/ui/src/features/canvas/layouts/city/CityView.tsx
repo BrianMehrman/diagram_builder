@@ -1,31 +1,25 @@
 /**
  * CityView Component
  *
- * Thin composition shell that orchestrates the three sub-orchestrators:
- * - CityBlocks: ground-level rendering (buildings, districts, signs, clusters)
- * - CitySky: sky-level rendering (dependency edges)
- * - CityAtmosphere: atmospheric effects (placeholder)
- *
- * Also manages shell concerns: LodController, GroundPlane, UndergroundLayer,
- * and layer visibility conditionals.
+ * Draws the world through the active skin (see `skins/`). The skin decides how each layer
+ * looks; layout, camera, level of detail and layer visibility are the same for every skin
+ * and stay here.
  */
 
-import { CityBlocks } from './CityBlocks'
-import { CitySky } from './CitySky'
-import { CityAtmosphere } from './CityAtmosphere'
-import { GroundPlane } from '../../views/GroundPlane'
-import { CityUnderground } from '../../components/CityUnderground'
 import { LodController } from '../../components/LodController'
 import { useCanvasStore } from '../../store'
+import { useSkin } from '../../skins'
 import { useCityLayout } from './useCityLayout'
 import { useCameraTiltAssist } from '../../hooks/useCameraTiltAssist'
 import { useFocusEscape } from '../../hooks/useFocusEscape'
 import { computeUndergroundGroundOpacity } from '../../views/heightUtils'
+
 export function CityView() {
   const visibleLayers = useCanvasStore((s) => s.visibleLayers)
   const undergroundVisible = useCanvasStore((s) => s.citySettings.undergroundVisible)
 
   const { groundWidth, groundDepth, graph } = useCityLayout()
+  const skin = useSkin()
 
   // Tilt camera upward on node selection to reveal sky edges
   useCameraTiltAssist()
@@ -40,25 +34,25 @@ export function CityView() {
       {/* LOD level controller — updates lodLevel based on camera distance */}
       <LodController />
 
-      {/* Ground plane — semi-transparent when underground pipes are visible */}
-      <GroundPlane
+      {/* Ground — semi-transparent when underground pipes are visible */}
+      <skin.Ground
         width={Math.max(groundWidth, 20)}
         depth={Math.max(groundDepth, 20)}
         opacity={groundOpacity}
       />
 
-      {/* Above-ground layer: buildings, edges */}
+      {/* Above-ground layer */}
       {visibleLayers.aboveGround && (
         <>
-          <CityBlocks graph={graph} />
-          <CitySky graph={graph} />
-          {/* Atmospheric effects sit on the buildings, so they go with them */}
-          <CityAtmosphere graph={graph} />
+          <skin.Structures graph={graph} />
+          <skin.Overhead graph={graph} />
+          {/* Atmospheric effects sit on the structures, so they go with them */}
+          <skin.Atmosphere graph={graph} />
         </>
       )}
 
-      {/* Underground pipes: shown by citySettings.undergroundVisible or a selection */}
-      <CityUnderground graph={graph} />
+      {/* Underground: shown by citySettings.undergroundVisible or a selection */}
+      <skin.Underground graph={graph} />
     </group>
   )
 }

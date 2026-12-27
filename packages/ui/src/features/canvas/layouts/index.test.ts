@@ -15,6 +15,7 @@ describe('useLayout', () => {
     useCanvasStore.setState({ activeLayout: 'basic3d' })
     const { result } = renderHook(() => useLayout())
     expect(result.current.engine.id).toBe('basic3d')
+    expect(result.current.engine.label).toBe('Basic 3D (debug)')
   })
 
   it('each engine has a component', () => {

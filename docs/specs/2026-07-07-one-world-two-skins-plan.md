@@ -33,6 +33,7 @@ Checked at `963bba8`. These change the plan; the tasks below are corrected where
 5. **`implements` edges are never drawn.** The parser creates them and `CityUnderground` handles them, but `useCityFiltering` drops them first. This bug is older than Epic 13. Fixing it changes the picture, so it does not belong in Phase A. `composes` wires, shown in the layer legend, have no source: it is not an edge type.
 6. **The U key does nothing useful in v2.** It toggles `isUndergroundMode`, which only v1 tunnels and `DependencyLegend` read: the user sees "Underground mode ON" and a legend, but no pipes. The button in the panel uses `citySettings.undergroundVisible`. When Task 5 removes v1, this key and the legend lose their purpose; decide then whether U should toggle the pipes (suggested). **Done in 13-3: U toggles the pipes, the legend is deleted.**
 7. **More becomes unused in Task 5 than it lists:** `CityEdge`, `DependencyTunnel`, `TunnelJunction`, `filterImportEdges`, `ClusterBuilding`, the clusters in `useCityFiltering`, `visibleLayers.underground` and, depending on point 6, `DependencyLegend` and `tunnelEnhancedUtils`. `UndergroundLayer` has no test file to delete. Line numbers in the tasks are out of date; search by name. **All removed in 13-3.**
+8. **The underground pipes are almost invisible** (found in 13-4, older than Epic 13). `PIPE_COLORS` are dark slate and brown, the pipes are thin, and the ground covers them with a dark layer at 65% opacity. Fixing it changes the picture, so it needs its own story outside Phase A.
 
 ---
 
@@ -436,6 +437,9 @@ git commit -m "refactor(canvas): CityView renders through SceneSkin slots — ze
 
 **Files:**
 - Modify: `packages/ui/src/features/canvas/layouts/index.ts` (label only)
+- Modify: `packages/ui/src/features/panels/RightPanel.tsx` (the label users see is written here)
+
+> **Freeze (2026-12-26, Story 13-4):** basic3d is a debug view. It gets no new features and takes no part in the skin or continuous-world work. Only fixes that keep it running are accepted.
 
 - [ ] **Step 1: Relabel**
 

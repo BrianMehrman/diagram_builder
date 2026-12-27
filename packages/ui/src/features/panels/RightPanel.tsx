@@ -80,7 +80,7 @@ export function RightPanel() {
                     : 'bg-gray-700 text-gray-400 hover:bg-gray-600'
                 }`}
               >
-                Basic 3D
+                Basic 3D (debug)
               </button>
             </div>
           </div>

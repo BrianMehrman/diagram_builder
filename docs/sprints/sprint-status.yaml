@@ -260,8 +260,8 @@ development_status:
   13-16-v2-city-regression-suite: review  # CityView suite runs on v2 and fails when a part goes missing - COMPLETE (2026-12-26)
   13-2-sceneskin-interface-registry: review  # SceneSkin type, skins registry, useSkin(), activeSkin store field - COMPLETE (2026-12-26)
   13-3-delete-cityversion-v1: review  # v1 city and its unused parts deleted; U key toggles the underground pipes - COMPLETE (2026-12-26)
-  13-4-cityview-through-skin: ready-for-dev  # NEXT. CityView renders via skin slots; zero visual diff; freeze basic3d
-  13-5-skin-conformance-harness: not-started  # Parameterized suite over Object.values(skins); architect baseline
+  13-4-cityview-through-skin: review  # CityView draws through the skin slots, 0 pixels changed; basic3d frozen as a debug view - COMPLETE (2026-12-26)
+  13-5-skin-conformance-harness: ready-for-dev  # NEXT. Parameterized suite over Object.values(skins); architect baseline
   # Epic 13-B: Deterministic Semantic Layout
   13-6-deterministic-layout-ordering: not-started  # Path-sorted ordering + seeded PRNG; same repo → same city
   13-7-coupling-proximity-default: not-started  # proximityRefinement becomes a standard pipeline stage

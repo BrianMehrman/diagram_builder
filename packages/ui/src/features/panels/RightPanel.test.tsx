@@ -54,6 +54,11 @@ describe('RightPanel', () => {
     expect(useUIStore.getState().isRightPanelOpen).toBe(false)
   })
 
+  it('should mark the basic 3D layout as a debug view', () => {
+    render(<RightPanel />)
+    expect(screen.getByTestId('layout-switcher-basic3d')).toHaveTextContent('Basic 3D (debug)')
+  })
+
   it('should render section headers', () => {
     useUIStore.getState().openRightPanel()
     render(<RightPanel />)
