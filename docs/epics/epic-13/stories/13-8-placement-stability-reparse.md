@@ -1,6 +1,6 @@
 # Story 13.8: Placement Stability Across Re-Parses
 
-Status: not-started
+Status: in-progress
 
 ## Story
 

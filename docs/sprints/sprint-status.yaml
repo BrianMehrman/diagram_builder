@@ -266,7 +266,7 @@ development_status:
   13-17-buildings-on-file-plots: review  # Each building stands on its own file's plot, also in existing imports - COMPLETE (2026-12-26)
   13-6-deterministic-layout-ordering: review  # Same repository, same city, from any folder; one plot per file - COMPLETE (2026-12-26)
   13-7-coupling-proximity-default: review  # Plots in coupling order, no overlap at any setting of the density slider - COMPLETE (2026-12-26)
-  13-8-placement-stability-reparse: ready-for-dev  # NEXT. PlacementMemory: unchanged nodes keep positions across re-parses
+  13-8-placement-stability-reparse: in-progress  # PlacementMemory: unchanged nodes keep positions across re-parses
   13-19-all-node-kinds-in-imports: not-started  # Interfaces, enums, variables and external libraries in real imports; after 13-8, before 13-9
   # Epic 13-C: Gardener Skin
   13-9-gardener-node-components: not-started  # Trees/saplings/groves for every node kind; instancing-friendly

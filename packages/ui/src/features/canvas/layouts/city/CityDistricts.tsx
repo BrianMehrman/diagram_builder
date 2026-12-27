@@ -65,8 +65,8 @@ export function CityDistricts({
     const plots: FilePlot[] = []
     const functions: PlacedNode[] = []
     const others: PlacedNode[] = []
-    districts.forEach((district, index) => {
-      const color = getDistrictColor(district.id, index)
+    districts.forEach((district) => {
+      const color = getDistrictColor(district.id)
       for (const block of district.blocks) {
         plots.push({ block, color })
         for (const { nodeId, localPosition } of block.children) {

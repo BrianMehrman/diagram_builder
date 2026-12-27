@@ -10,6 +10,7 @@ import { withDensity } from './cityDensity'
 import { buildCoupling } from './couplingOrder'
 import { planCity, type PlotInput } from './districtPlacement'
 import { layoutExternalZones } from './externalZones'
+import { planFromMemory, type Placement } from '../placementMemory'
 import {
   compareKeys,
   depthOf,
@@ -52,6 +53,8 @@ export const ENTRY_DISTRICT_ID = TOP_FOLDER
 export interface RadialCityLayoutConfig extends LayoutConfig {
   /** Below 1 the city is tighter, above 1 wider (default 1). Plots never overlap. */
   density?: number
+  /** An earlier city of this repository: files that are still there keep their place */
+  memory?: Placement | null
 }
 
 /** A plot, and the node it stands for with what stands on it */
@@ -73,7 +76,10 @@ interface PlotContent extends PlotInput {
 export class RadialCityLayoutEngine implements LayoutEngine {
   readonly type = 'radial-city'
 
-  layout(graph: IVMGraph, { density = 1 }: RadialCityLayoutConfig = {}): HierarchicalLayoutResult {
+  layout(
+    graph: IVMGraph,
+    { density = 1, memory }: RadialCityLayoutConfig = {}
+  ): HierarchicalLayoutResult {
     const { rootPath } = graph.metadata
     const nodes = sortNodesForLayout(graph.nodes, rootPath)
     const isExternal = (n: IVMNode) => n.metadata.properties?.isExternal === true
@@ -83,7 +89,11 @@ export class RadialCityLayoutEngine implements LayoutEngine {
       rootPath
     )
 
-    const plan = withDensity(planCity(contents.plots, buildCoupling(graph)), density)
+    const coupling = buildCoupling(graph)
+    const normalPlan =
+      (memory && planFromMemory(contents.plots, coupling, memory)) ??
+      planCity(contents.plots, coupling)
+    const plan = withDensity(normalPlan, density)
 
     const positions = new Map<string, Position3D>()
     const districts = new Map<string, DistrictLayout>()
@@ -142,6 +152,8 @@ export class RadialCityLayoutEngine implements LayoutEngine {
         externalCount: externalNodes.length,
         entryPointCount: districts.get(ENTRY_DISTRICT_ID)?.blocks.length ?? 0,
         districtArcs,
+        /** The city at density 1, to remember */
+        plan: normalPlan,
         infrastructureZones: externalZones.map((zone) => zone.zoneMetadata),
       },
       districts: orderedDistricts,

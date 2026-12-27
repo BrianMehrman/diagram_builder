@@ -33,7 +33,7 @@ interface Ring {
 const mix = (from: number, to: number, part: number) => from + (to - from) * part
 
 /** Angle from the start of the arc, from 0 up to a full circle */
-function angleIn({ arcStart }: DistrictArea, { x, z }: PlacedPlot): number {
+export function angleIn({ arcStart }: DistrictArea, { x, z }: PlacedPlot): number {
   const angle = Math.atan2(z, x) - arcStart
   // Rounding can put a plot just before the start of its arc
   return angle < -1e-3 ? angle + 2 * Math.PI : angle

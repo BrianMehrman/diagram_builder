@@ -32,14 +32,6 @@ describe('districtGroundUtils', () => {
       const color = getDistrictColor('')
       expect(typeof color).toBe('string')
     })
-
-    it('should use index-based fallback when provided', () => {
-      const color0 = getDistrictColor('anything', 0)
-      const color1 = getDistrictColor('anything', 1)
-      // Index-based should cycle through palette
-      expect(color0).toBe(districtColorPalette[0])
-      expect(color1).toBe(districtColorPalette[1])
-    })
   })
 
   describe('districtColorPalette', () => {

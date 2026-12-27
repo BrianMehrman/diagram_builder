@@ -7,6 +7,8 @@ import type { IVMNode } from '../../../../shared/types'
 import { createRepoGraph } from '../testing/repoGraph'
 import { overlapsIn, pathsOf } from '../testing/plotInputs'
 import type { HierarchicalLayoutResult } from '../types'
+import { toPlacement } from '../placementMemory'
+import type { CityPlan } from './districtPlacement'
 import { folderOf } from './layoutKeys'
 import { RadialCityLayoutEngine } from './radialCityLayout'
 
@@ -77,6 +79,15 @@ describe('RadialCityLayoutEngine: placement', () => {
       const { x, z } = city.positions.get(id) ?? { x: 0, z: 0 }
       expect(Math.hypot(x, z)).toBeGreaterThan(cityRadius(city) + 5)
     }
+  })
+
+  it('gives the same plan to remember at every density, and builds the same city from it', () => {
+    const [tight, normal] = [0.2, 1].map((density) => engine.layout(graph, { density }))
+    const plan = normal?.metadata?.plan as CityPlan
+    expect(tight?.metadata?.plan).toEqual(plan)
+    const again = engine.layout(graph, { memory: toPlacement(plan) })
+    expect(again.positions).toEqual(normal?.positions)
+    expect(again.districts).toEqual(normal?.districts)
   })
 
   it('gives nodes without a file their own plot in their folder', () => {

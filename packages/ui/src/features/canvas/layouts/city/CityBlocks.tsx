@@ -46,20 +46,20 @@ export function CityBlocks({ graph }: CityBlocksProps) {
   return (
     <>
       {/* District ground planes (radial layout) */}
-      {districtArcs.map((arc, index) => (
+      {districtArcs.map((arc) => (
         <DistrictGround
           key={`${arc.id}-${arc.ringDepth}`}
           arcStart={arc.arcStart}
           arcEnd={arc.arcEnd}
           innerRadius={arc.innerRadius}
           outerRadius={arc.outerRadius}
-          color={getDistrictColor(arc.id, index)}
+          color={getDistrictColor(arc.id)}
           label={arc.id}
         />
       ))}
 
       {/* Ground under the plots of the top-most folder, like the districts have */}
-      {districts.map((district, index) =>
+      {districts.map((district) =>
         district.id === ENTRY_DISTRICT_ID ? (
           <DistrictGround
             key={`ground-${district.id}`}
@@ -67,7 +67,7 @@ export function CityBlocks({ graph }: CityBlocksProps) {
             arcEnd={district.arc.arcEnd}
             innerRadius={district.arc.innerRadius}
             outerRadius={district.arc.outerRadius + ENTRY_GROUND_MARGIN}
-            color={getDistrictColor(district.id, index)}
+            color={getDistrictColor(district.id)}
             label="top-level files"
           />
         ) : null

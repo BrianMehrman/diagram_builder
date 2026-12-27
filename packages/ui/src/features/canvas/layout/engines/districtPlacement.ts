@@ -51,11 +51,11 @@ export const RING_GAP = 2
 const MIN_CENTER_RADIUS = 16
 /** Room around the plots in the center, for new files */
 const CENTER_ROOM = 12
-const CENTER_PLOT_GAP = 2
+export const CENTER_PLOT_GAP = 2
 const MIN_RING_WIDTH = 20
 const RING_WIDTH_STEP = 10
 /** Angle between two folders */
-const MAX_FOLDER_GAP = 0.05
+export const MAX_FOLDER_GAP = 0.05
 /** The part of the circle that all gaps together may take */
 const MAX_GAP_SHARE = 0.1
 /** Every folder has this much more room than it needs, and room for one more plot of size 8 */
@@ -65,7 +65,7 @@ const FOLDER_ROOM = 1.25
 export const cellOf = (size: number) => (size + 1) * Math.SQRT2
 
 /** Two decimals, so that stored and computed cities are equal in every browser. Never -0. */
-const round = (value: number) => Math.round(value * 100) / 100 || 0
+export const round = (value: number) => Math.round(value * 100) / 100 || 0
 
 /** True when two plots cover the same ground */
 export function plotsOverlap(a: PlacedPlot, b: PlacedPlot): boolean {
@@ -186,6 +186,31 @@ export function placeFolder(
   }
 }
 
+/**
+ * The size of a ring for these folders, outside `edge`. A wider ring needs less length, so it is
+ * widened until its length does not push it far outside.
+ */
+export function fitRing(folders: PlotInput[][], edge: number, usableAngle: number) {
+  let width = Math.max(
+    MIN_RING_WIDTH,
+    ...folders.flatMap((files) => files.map(({ size }) => cellOf(size)))
+  )
+  const measure = () => {
+    const items = folders.map((files) => {
+      const columns = toColumns(files, width)
+      return { columns, length: lengthWithRoom(columns) }
+    })
+    const length = items.reduce((sum, item) => sum + item.length, 0)
+    return { items, length, needed: length / usableAngle }
+  }
+  let ring = measure()
+  while (ring.needed > edge + width) {
+    width += RING_WIDTH_STEP
+    ring = measure()
+  }
+  return { ...ring, width, innerRadius: round(Math.max(edge, ring.needed) + 0.005) }
+}
+
 /** Plans a new city. The same files and coupling give the same city, whatever their order. */
 export function planCity(files: PlotInput[], coupling: Coupling): CityPlan {
   const top = files.filter(({ depth }) => depth === 0)
@@ -214,29 +239,16 @@ export function planCity(files: PlotInput[], coupling: Coupling): CityPlan {
     const gap = Math.min(MAX_FOLDER_GAP, (MAX_GAP_SHARE * 2 * Math.PI) / ordered.length)
     const usableAngle = 2 * Math.PI - gap * ordered.length
 
-    // A wider ring needs less length: widen it until it does not push itself far outside
-    let width = Math.max(
-      MIN_RING_WIDTH,
-      ...ordered.flatMap((folder) => folder.files.map(({ size }) => cellOf(size)))
+    const ring = fitRing(
+      ordered.map((folder) => folder.files),
+      edge,
+      usableAngle
     )
-    const measure = () => {
-      const items = ordered.map(({ id, files: members }) => {
-        const columns = toColumns(members, width)
-        return { id, columns, length: lengthWithRoom(columns) }
-      })
-      const length = items.reduce((sum, item) => sum + item.length, 0)
-      return { items, length, needed: length / usableAngle }
-    }
-    let ring = measure()
-    while (ring.needed > edge + width) {
-      width += RING_WIDTH_STEP
-      ring = measure()
-    }
-
-    const innerRadius = round(Math.max(edge, ring.needed) + 0.005)
+    const { innerRadius, width } = ring
     const outerRadius = round(innerRadius + width)
     let arcStart = 0
-    for (const { id, columns, length } of ring.items) {
+    for (const [i, { columns, length }] of ring.items.entries()) {
+      const id = ordered[i]?.id ?? ''
       const arcEnd = arcStart + (usableAngle * length) / ring.length
       districts.set(id, { arcStart, arcEnd, innerRadius, outerRadius })
       for (const [key, plot] of placeColumns(columns, { arcStart, innerRadius })) {
