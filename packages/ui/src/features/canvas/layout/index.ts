@@ -44,8 +44,4 @@ export {
   calculateBlockFootprint,
   placeChildrenInGrid,
   buildFileBlockHierarchy,
-  positionBlocksInArc,
 } from './engines/blockLayoutUtils'
-
-// Proximity refinement utilities
-export { refineDistrictProximity, hashSeed, createSeededRng } from './engines/proximityRefinement'

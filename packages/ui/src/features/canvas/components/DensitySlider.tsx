@@ -2,13 +2,13 @@
  * DensitySlider Component
  *
  * Panel control for adjusting radial layout density.
- * Density scales ring spacing — lower values pack buildings tighter,
- * higher values spread them out. Rendered inside the RightPanel.
+ * Lower values use up the spare room between plots, higher values spread them out. Plots never
+ * overlap (see cityDensity.ts). Rendered inside the RightPanel.
  */
 
+import { MIN_DENSITY } from '../layout/engines/cityDensity'
 import { useCanvasStore } from '../store'
 
-const MIN_DENSITY = 0.2
 const MAX_DENSITY = 5.0
 const STEP = 0.1
 

@@ -11,7 +11,7 @@
 **Spec:** `docs/specs/2026-07-07-one-world-two-skins-design.md`, "Deterministic semantic placement"
 **Stories:** 13-6, 13-7, 13-8 in `docs/epics/epic-13/stories/`, and a new 13-17 (Task 1)
 
-**Status:** the four decisions below were approved on 2026-12-26. Tasks 1 and 2 are done, and the plan was reviewed and extended by a second agent (finding 8).
+**Status:** the four decisions below were approved on 2026-12-26. Tasks 1 to 4 are done, and the plan was reviewed and extended by a second agent (finding 8).
 
 ## Decisions (approved 2026-12-26)
 
@@ -60,7 +60,7 @@ Measured by running the real parser and layout on this repository's own packages
    | One full folder rearranged the whole city | story 13-8 AC-2 allows changes in the affected folder only | that folder alone moves outside |
 
    With all changed rules: no overlaps, and radius ui 193, parser 142, api 149, core 91 (today 215, 115, 119, 56). So the city gets less wide than decision 2 expected, and ui gets smaller.
-9. **Density below 1 pushes plots together, today and in this plan.** The slider goes from 0.2 to 5. Today `packages/ui/src` has 1,559 overlapping pairs at 0.2 and 201 at 1 (counted with Task 1 in place). "No overlap" holds from 1 upwards (see "Open question").
+9. **Density below 1 pushes plots together, today and in this plan.** The slider goes from 0.2 to 5. Today `packages/ui/src` has 1,559 overlapping pairs at 0.2 and 201 at 1 (counted with Task 1 in place). **Solved in 13-7:** below 1 the city now gives up its spare room instead (`cityDensity.ts`), so plots never overlap.
 
 Problems found on the way that this phase does not solve are in "Not in this phase" at the end.
 
@@ -72,7 +72,7 @@ Problems found on the way that this phase does not solve are in "Not in this pha
 | 13-6 AC-1 | sort by `metadata.path`, then `id` | sort by path relative to the repository, by character code |
 | 13-6 AC-3 | same input, shuffled input | also: the same repository in another folder |
 | 13-7 AC-1 | refinement is a standard stage | the refinement is replaced by ordering; no two plots overlap |
-| 13-7 AC-1 | no two plots overlap | at density 1 and above (finding 9; not in the story yet) |
+| 13-7 AC-1 | no two plots overlap | at every density (finding 9; AC-7) |
 | 13-7 AC-3 | ratio < 0.8 on `medium-ts-repo` | coupling distance at most 0.8 of path order, on a generated repository |
 | 13-7 AC-5 | under 2x the old time | 5,000 files in under 1 second |
 | 13-8 AC-1, AC-5 | localStorage by `rootPath`, 500 KB, oldest removed | server, by workspace, source and branch; 900 KB; newest 5 kept |
@@ -249,7 +249,7 @@ export function buildCoupling(graph: IVMGraph): Coupling
 export function orderByCoupling(keys: string[], coupling: Coupling): string[]
 ```
 
-- [ ] **Step 1: Write the failing tests**
+- [x] **Step 1: Write the failing tests**
 
 ```ts
 it('counts imports and calls, in both directions') // a imports b, b's function calls a's: 2
@@ -268,10 +268,10 @@ it('brings coupled files together', () => {
 it('orders 2,000 files in one folder in under a second')
 ```
 
-- [ ] **Step 2: Run, expect FAIL** (module missing)
-- [ ] **Step 3: Implement.** Combined edges matter: the Symbol tier merges all edges between two nodes into one with a `breakdown`. A function belongs to the file with the same path. For the order: start with path order, then swap any two files when that shortens the total of weight x distance in the order, until a pass changes nothing, at most 10 passes. Recount only the links of the two files; recounting everything took 4 seconds for 51 files. Above 300 files, compare each file only with the 50 after it
-- [ ] **Step 4: Run, expect PASS**
-- [ ] **Step 5: Commit** `feat(ui): order the files of a folder by coupling (13-7)`
+- [x] **Step 2: Run, expect FAIL** (module missing)
+- [x] **Step 3: Implement.** Combined edges matter: the Symbol tier merges all edges between two nodes into one with a `breakdown`. A function belongs to the file with the same path. For the order: start with path order, then swap any two files when that shortens the total of weight x distance in the order, until a pass changes nothing, at most 10 passes. Recount only the links of the two files; recounting everything took 4 seconds for 51 files. Above 300 files, compare each file only with the 50 after it
+- [x] **Step 4: Run, expect PASS**
+- [x] **Step 5: Commit** `feat(ui): order the files of a folder by coupling (13-7)`
 
 ---
 
@@ -324,7 +324,7 @@ positions    = rounded to 2 decimals, so stored and computed cities are equal in
 
 A node that no file can be found for goes on one extra plot per folder, key `<folder>/__orphans__`, planned like a file but never stored. When its folder has no files it stays at the origin, as today. The ground of `.` is drawn only when it has plots.
 
-- [ ] **Step 1: Write the failing tests**
+- [x] **Step 1: Write the failing tests**
 
 ```ts
 // Repositories: 200 files in 12 folders; one folder of 100; one of 2,000; 400 folders on one ring;
@@ -344,12 +344,12 @@ it('puts the external zones outside the last ring')
 it('gives nodes without a file their own plot in their folder')
 ```
 
-- [ ] **Step 2: Run, expect FAIL**
-- [ ] **Step 3: Implement `planCity`,** then use it in `RadialCityLayoutEngine`. Density becomes a factor on positions and radii after planning. External zones keep their arcs and their smallest radius, and move to 20 x density outside the last ring's outer edge; today their radius comes from the depth of the files, which no longer says how far the city reaches. Sort them by label and then id. The radius limit of 2,500 comes from `Canvas3D`: the camera sees 10,000 far, and beyond a radius of about 2,600 the first view would need more than `maxDistance` 5000
-- [ ] **Step 4: Remove** the refinement and the merged plots. `git grep -n "isMerged\|isCompound\|refineDistrictProximity\|positionBlocksInArc\|createSeededRng\|hashSeed" packages` returns nothing
-- [ ] **Step 5: Run the UI tests, expect PASS,** with the Task 2 determinism tests unchanged. The conformance suite (13-5) must pass without edits
-- [ ] **Step 6: Compare on a real import** of `packages/ui/src`, before and after: overlaps, radius, and a screenshot from above. Put them in the story. If the city looks too empty, stop and report; do not tune the numbers silently
-- [ ] **Step 7: Commit** `feat(ui): place files in rows without overlap (13-7)`
+- [x] **Step 2: Run, expect FAIL**
+- [x] **Step 3: Implement `planCity`,** then use it in `RadialCityLayoutEngine`. Density becomes a factor on positions and radii after planning. External zones keep their arcs and their smallest radius, and move to 20 x density outside the last ring's outer edge; today their radius comes from the depth of the files, which no longer says how far the city reaches. Sort them by label and then id. The radius limit of 2,500 comes from `Canvas3D`: the camera sees 10,000 far, and beyond a radius of about 2,600 the first view would need more than `maxDistance` 5000
+- [x] **Step 4: Remove** the refinement and the merged plots. `git grep -n "isMerged\|isCompound\|refineDistrictProximity\|positionBlocksInArc\|createSeededRng\|hashSeed" packages` returns nothing
+- [x] **Step 5: Run the UI tests, expect PASS,** with the Task 2 determinism tests unchanged. The conformance suite (13-5) must pass without edits
+- [x] **Step 6: Compare on a real import** of `packages/ui/src`, before and after: overlaps, radius, and a screenshot from above. Put them in the story. If the city looks too empty, stop and report; do not tune the numbers silently
+- [x] **Step 7: Commit** `feat(ui): place files in rows without overlap (13-7)`
 
 ---
 
@@ -384,7 +384,7 @@ Rules of `planFromMemory`, in this order:
 1. Null when fewer than half of the files, or fewer than half of the remembered plots, are in both.
 2. A known file in the same folder keeps its place. A removed file leaves a gap.
 3. A known file whose plot grew and now overlaps, or no longer stands on its folder's ground, is treated as new.
-4. A new file goes to the free spot on its folder's ground nearest to the files it is coupled to; with no coupling, nearest to the middle of the ground. Try radii 1 unit apart, and points 1 unit apart along each. New files are placed in path order.
+4. (Every new plot keeps the distance `(cellOf(a) + cellOf(b)) / 2` to its neighbors, not only no overlap: `withDensity` relies on it below 1.) A new file goes to the free spot on its folder's ground nearest to the files it is coupled to; with no coupling, nearest to the middle of the ground. Try radii 1 unit apart, and points 1 unit apart along each. New files are placed in path order.
 5. When a file finds no free spot, its whole folder is treated as a new folder. Its old ground stays empty. Null when this is the top folder: it cannot leave the center.
 6. A new folder takes only the arc it needs ("with room" / inner radius). It goes behind the last folder of the outermost ring when it fits there, else on a new ring outside. So 20 imports that each add a folder make one new ring, not twenty.
 
@@ -528,17 +528,19 @@ it('forgets the placement when another codebase is opened')
 - [ ] `docs/architecture.md`: the layout rules, the placement routes and the `Placement` node
 - [ ] Stories and `sprint-status.yaml`: 13-17, 13-6, 13-7 and 13-8 to `review`; note in the design spec that placement is stored on the server, and in 13-9, 13-10 and 13-11 that seeds come from `relativeId`
 
-## Open question (the plan works without an answer)
+## Answers of the owner (2026-12-26)
 
-**Should the density slider start at 1?** Below 1 the plots overlap, as they do today. The plan leaves the slider as it is. Starting it at 1 would make "no overlap" always true, but takes the narrower half of the slider away.
+1. **Density slider:** keep its whole range and make it work without overlap. Done in 13-7.
+2. **Interfaces, enums, variables and external libraries:** yes, story 13-19 is created. It comes after 13-8 and is released together with Phase B.
+3. **Edges inside a folder (13-18):** a selected node still shows them.
 
 ## Not in this phase
 
-Problems found so far that no story covers. All but the last come before Phase C, because there the Gardener skin is built on the same edges and nodes: a root or an interface tree that no real import can show cannot be checked. Suggested order: 13-19, 13-20, 13-18, then 13-9. The numbers are suggestions; the stories are not created yet.
+Problems found so far that no story covers. All but the last come before Phase C, because there the Gardener skin is built on the same edges and nodes: a root or an interface tree that no real import can show cannot be checked. Suggested order: 13-19, 13-20, 13-18, then 13-9. Only 13-19 is created; the other numbers are suggestions.
 
-**A. Edges: `implements`, and edges inside a folder (13-18, before 13-10).** Goal: the city draws the edges the design names, and only those. `useCityFiltering` leaves out `implements`, and takes folders from Module groups, which no real import has, so nothing inside a folder is hidden. After Phase B the layout knows the folder of every file: use `districts` instead of the groups. Acceptance: in the conformance suite `implements` moves from `it.fails` to the normal list; on a graph made by the real parser, an edge between two files of one folder is not in `visibleEdges`, and one between two folders is; the same for calls between functions; `edgesByTier` and the group focus of `useCityLayout` are unchanged. Needs 13-19 for `implements` to show in real imports: today four packages of this repository have none, because the parser finds no interface to point at. To decide: whether a selected node still shows its edges inside the folder. Code: `layouts/city/useCityFiltering.ts`, `skins/skinConformance.test.tsx`.
+**A. Edges: `implements`, and edges inside a folder (13-18, before 13-10).** Goal: the city draws the edges the design names, and only those. `useCityFiltering` leaves out `implements`, and takes folders from Module groups, which no real import has, so nothing inside a folder is hidden. After Phase B the layout knows the folder of every file: use `districts` instead of the groups. Acceptance: in the conformance suite `implements` moves from `it.fails` to the normal list; on a graph made by the real parser, an edge between two files of one folder is not in `visibleEdges`, and one between two folders is; the same for calls between functions; `edgesByTier` and the group focus of `useCityLayout` are unchanged. Needs 13-19 for `implements` to show in real imports: today four packages of this repository have none, because the parser finds no interface to point at. Decided: a selected node still shows its edges inside the folder. Code: `layouts/city/useCityFiltering.ts`, `skins/skinConformance.test.tsx`.
 
-**B. Interfaces, enums, variables and external libraries in imports (13-19, before 13-9).** Goal: every kind of node in the design's table can appear in a real import. The parser makes only files, classes, functions and methods, and nothing calls `detectExternalImports`. Acceptance: importing a fixture with an exported interface, enum and constant and `import React from 'react'` gives one node of each kind, on the plot of its file, and one library outside the last ring; a class that implements the interface has an `implements` edge to it; adding a second library does not move the first. Watch: external nodes have type `module`, which `useCityFiltering` and `useCityLayout` take for folders; more buildings make plots larger, so raise `PLACEMENT_VERSION`, and release it together with Phase B so that cities are rearranged once, not twice; external libraries are not in a `Placement` yet. The design puts new parser metrics out of scope; these are nodes its table already names, but the user should confirm. Code: `packages/parser/src/graph/graph-builder.ts`, `analysis/externalDetector.ts`, `ivm/node-converter.ts`, `packages/api/src/services/graph-storage.ts`.
+**B. Interfaces, enums, variables and external libraries in imports (13-19, before 13-9).** Goal: every kind of node in the design's table can appear in a real import. The parser makes only files, classes, functions and methods, and nothing calls `detectExternalImports`. Acceptance: importing a fixture with an exported interface, enum and constant and `import React from 'react'` gives one node of each kind, on the plot of its file, and one library outside the last ring; a class that implements the interface has an `implements` edge to it; adding a second library does not move the first. Watch: external nodes have type `module`, which `useCityFiltering` and `useCityLayout` take for folders; more buildings make plots larger, so raise `PLACEMENT_VERSION`, and release it together with Phase B so that cities are rearranged once, not twice; external libraries are not in a `Placement` yet. Confirmed by the owner: `docs/epics/epic-13/stories/13-19-all-node-kinds-in-imports.md`. Code: `packages/parser/src/graph/graph-builder.ts`, `analysis/externalDetector.ts`, `ivm/node-converter.ts`, `packages/api/src/services/graph-storage.ts`.
 
 **C. Underground pipes that can be seen (13-20, before 13-10).** Goal: with U on, a person sees which files import which. The pipes are dark slate and brown, 0.08 to 0.12 thick, below a dark layer that still covers them at 65% opacity, and below the folder grounds. Roots in 13-10 use the same depth and the same ground, so they would be as hard to see. Acceptance: in a browser test of two coupled files, seen from the first camera position, the pipe has a contrast of at least 3:1 to the ground beside it; imports and inheritance stay distinguishable; with U off the picture is unchanged. Code: `views/pipeUtils.ts`, `components/UndergroundPipe.tsx`, `UNDERGROUND_GROUND_OPACITY` in `views/heightUtils.ts`.
 

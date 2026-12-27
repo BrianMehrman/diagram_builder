@@ -1,7 +1,7 @@
 import { describe, it, expect } from 'vitest'
 import type { IVMGraph, IVMNode } from '../../../../shared/types'
 import { RadialCityLayoutEngine } from './radialCityLayout'
-import type { RadialCityLayoutConfig, InfrastructureZoneMetadata } from './radialCityLayout'
+import type { InfrastructureZoneMetadata } from './radialCityLayout'
 import type { HierarchicalLayoutResult } from '../types'
 
 function makeFileNode(
@@ -162,35 +162,6 @@ describe('RadialCityLayoutEngine', () => {
       expect(result.metadata!.ringCount).toBeDefined()
     })
 
-    it('should apply custom config values', () => {
-      const graph = makeGraph([
-        makeFileNode('f1', 'src/index.ts', { depth: 0, path: 'src/index.ts' }),
-        makeFileNode('f2', 'src/deep.ts', { path: 'src/a/deep.ts' }),
-      ])
-
-      const smallConfig: RadialCityLayoutConfig = {
-        centerRadius: 5,
-        ringSpacing: 10,
-      }
-      const largeConfig: RadialCityLayoutConfig = {
-        centerRadius: 20,
-        ringSpacing: 40,
-      }
-
-      const smallResult = engine.layout(graph, smallConfig)
-      const largeResult = engine.layout(graph, largeConfig)
-
-      // Larger config should produce positions further from origin
-      const smallDist = Math.sqrt(
-        smallResult.positions.get('f2')!.x ** 2 + smallResult.positions.get('f2')!.z ** 2
-      )
-      const largeDist = Math.sqrt(
-        largeResult.positions.get('f2')!.x ** 2 + largeResult.positions.get('f2')!.z ** 2
-      )
-
-      expect(largeDist).toBeGreaterThan(smallDist)
-    })
-
     it('should produce deterministic output', () => {
       const graph = makeGraph([
         makeFileNode('f3', 'src/c.ts', { depth: 1, path: 'src/c.ts' }),
@@ -296,12 +267,12 @@ describe('RadialCityLayoutEngine', () => {
       expect(() => engine.layout(graph)).not.toThrow()
     })
 
-    it('should work with partial config', () => {
+    it('should work with an empty config', () => {
       const graph = makeGraph([
         makeFileNode('f1', 'src/index.ts', { depth: 0, path: 'src/index.ts' }),
       ])
 
-      expect(() => engine.layout(graph, { ringSpacing: 25 })).not.toThrow()
+      expect(() => engine.layout(graph, {})).not.toThrow()
     })
   })
 

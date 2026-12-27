@@ -4,7 +4,6 @@ import {
   calculateBlockFootprint,
   placeChildrenInGrid,
   buildFileBlockHierarchy,
-  positionBlocksInArc,
 } from './blockLayoutUtils'
 import { BUILDING_Y_OFFSET } from '../../views/cityViewUtils'
 import { createRepoGraph } from '../testing/repoGraph'
@@ -281,67 +280,5 @@ describe('buildFileBlockHierarchy', () => {
 
     expect(result.fileBlocks.get('f1')!.map((n) => n.id)).toEqual(['c1'])
     expect(result.fileBlocks.get('f2')!.map((n) => n.id)).toEqual(['c2'])
-  })
-})
-
-// ---------------------------------------------------------------------------
-// positionBlocksInArc
-// ---------------------------------------------------------------------------
-
-describe('positionBlocksInArc', () => {
-  it('returns empty array for no blocks', () => {
-    expect(positionBlocksInArc([], 0, Math.PI, 20)).toEqual([])
-  })
-
-  it('centers a single block in the arc', () => {
-    const blocks = [{ id: 'b1', footprint: { width: 4, depth: 4 } }]
-    const result = positionBlocksInArc(blocks, 0, Math.PI, 20)
-
-    expect(result).toHaveLength(1)
-    // Should be at arc midpoint (PI/2)
-    const angle = Math.PI / 2
-    expect(result[0]!.position.x).toBeCloseTo(Math.cos(angle) * 20, 5)
-    expect(result[0]!.position.z).toBeCloseTo(Math.sin(angle) * 20, 5)
-  })
-
-  it('allocates more angular space to wider blocks', () => {
-    const blocks = [
-      { id: 'small', footprint: { width: 4, depth: 4 } },
-      { id: 'large', footprint: { width: 12, depth: 12 } },
-    ]
-    const result = positionBlocksInArc(blocks, 0, Math.PI, 20)
-
-    // Extract angles from positions
-    const angleSmall = Math.atan2(result[0]!.position.z, result[0]!.position.x)
-    const angleLarge = Math.atan2(result[1]!.position.z, result[1]!.position.x)
-
-    // Large block should occupy more of the arc
-    expect(angleLarge).toBeGreaterThan(angleSmall)
-  })
-
-  it('positions all blocks at the specified radius', () => {
-    const blocks = [
-      { id: 'b1', footprint: { width: 6, depth: 6 } },
-      { id: 'b2', footprint: { width: 6, depth: 6 } },
-    ]
-    const radius = 30
-    const result = positionBlocksInArc(blocks, 0, 2 * Math.PI, radius)
-
-    for (const r of result) {
-      const dist = Math.sqrt(r.position.x ** 2 + r.position.z ** 2)
-      expect(dist).toBeCloseTo(radius, 5)
-    }
-  })
-
-  it('sets y=0 for all positions', () => {
-    const blocks = [
-      { id: 'b1', footprint: { width: 4, depth: 4 } },
-      { id: 'b2', footprint: { width: 4, depth: 4 } },
-    ]
-    const result = positionBlocksInArc(blocks, 0, Math.PI, 20)
-
-    for (const r of result) {
-      expect(r.position.y).toBe(0)
-    }
   })
 })

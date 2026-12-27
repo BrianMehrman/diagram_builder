@@ -61,5 +61,24 @@ test.describe('Buildings on their plots @P1', () => {
     })
     expect(nearest).toHaveLength(FILES.length * 2)
     for (const building of nearest) expect(building.nearest).toBe(building.own)
+
+    // The tightest city still keeps the plots of all files apart
+    const spread = () =>
+      page.evaluate(() => {
+        const files = [...window.__canvasStore!().layoutPositions].filter(([id]) =>
+          id.startsWith('file:')
+        )
+        const between = files.flatMap(([, a], i) =>
+          files.slice(i + 1).map(([, b]) => Math.max(Math.abs(a.x - b.x), Math.abs(a.z - b.z)))
+        )
+        const radii = files.map(([, { x, z }]) => Math.hypot(x, z))
+        return { closest: Math.min(...between), radius: Math.max(...radii) }
+      })
+    const normal = await spread()
+    await page.getByTestId('toggle-right-panel').click()
+    await page.getByTestId('density-slider').fill('0.2')
+    await expect.poll(async () => (await spread()).radius).toBeLessThan(normal.radius)
+    // Two functions on a plot make it 6 wide, a file with one constant 4
+    expect((await spread()).closest).toBeGreaterThanOrEqual(5)
   })
 })
