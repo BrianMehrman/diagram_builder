@@ -1,6 +1,6 @@
 # Story 13.6: Deterministic Layout Ordering
 
-Status: not-started
+Status: in-progress
 
 ## Story
 

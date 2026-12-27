@@ -264,7 +264,7 @@ development_status:
   13-5-skin-conformance-harness: review  # Every skin must draw each node kind and edge tier; last story of Phase A - COMPLETE (2026-12-26)
   # Epic 13-B: Deterministic Semantic Layout
   13-17-buildings-on-file-plots: review  # Each building stands on its own file's plot, also in existing imports - COMPLETE (2026-12-26)
-  13-6-deterministic-layout-ordering: ready-for-dev  # NEXT. Path-sorted ordering + seeded PRNG; same repo → same city
+  13-6-deterministic-layout-ordering: in-progress  # Path-sorted ordering + seeded PRNG; same repo → same city
   13-7-coupling-proximity-default: not-started  # proximityRefinement becomes a standard pipeline stage
   13-8-placement-stability-reparse: not-started  # PlacementMemory: unchanged nodes keep positions across re-parses
   # Epic 13-C: Gardener Skin
