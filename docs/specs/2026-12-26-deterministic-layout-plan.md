@@ -11,16 +11,14 @@
 **Spec:** `docs/specs/2026-07-07-one-world-two-skins-design.md`, "Deterministic semantic placement"
 **Stories:** 13-6, 13-7, 13-8 in `docs/epics/epic-13/stories/`, and a new 13-17 (Task 1)
 
-**Status:** waiting for review. Nothing here is built.
+**Status:** the four decisions below were approved on 2026-12-26. Task 1 is in progress.
 
-## Decisions for the reviewer
+## Decisions (approved 2026-12-26)
 
-The tasks are written for the recommended choice.
-
-1. **Fix the plots first (new story 13-17).** In real imports no building stands on the plot of its own file (finding 1). Recommended: yes, as Task 1. Without it, 13-7 and 13-8 arrange empty plots.
-2. **Replace the refinement instead of extending it (13-7).** It already runs, and it pushes plots on top of each other (finding 3). Recommended: order the plots by coupling, in rows. Cost: the city gets 12-47% wider, and coupled files stand farther apart than today, because today they partly overlap.
-3. **Small folders get one plot per file.** Today a folder with 1-3 files is drawn as one shared plot, and a fourth file rebuilds it. Recommended: always one plot per file.
-4. **Store the placement on the server, not in the browser (13-8).** With browser storage, two people can see different cities for the same import. Saved viewpoints, shared links and other people's cameras are plain coordinates, so they would point at the wrong place. Recommended: server. Choosing the browser replaces Task 6 with a localStorage module and changes only the load and save calls in Task 7.
+1. **Fix the plots first (new story 13-17).** In real imports no building stands on the plot of its own file (finding 1). **Yes, as Task 1.** Without it, 13-7 and 13-8 arrange empty plots.
+2. **Replace the refinement instead of extending it (13-7).** It already runs, and it pushes plots on top of each other (finding 3). **The plots are ordered by coupling, in rows.** Cost: the city gets 12-47% wider, and coupled files stand farther apart than today, because today they partly overlap.
+3. **Small folders get one plot per file.** Today a folder with 1-3 files is drawn as one shared plot, and a fourth file rebuilds it. **Always one plot per file.**
+4. **Store the placement on the server, not in the browser (13-8).** With browser storage, two people can see different cities for the same import. Saved viewpoints, shared links and other people's cameras are plain coordinates, so they would point at the wrong place. **On the server.**
 
 **Good to know:** Phase B rearranges every city once. Viewpoints and links saved before it will point at the wrong place.
 
@@ -53,9 +51,9 @@ Measured by running the real parser and layout on this repository's own packages
 
 **Seen on the way, not part of this plan:** imports never create external libraries (`detectExternalImports` is not called), interfaces, enums or variables, so the city never shows them; and there are no folder groups, so edges inside one folder are drawn although `useCityFiltering` means to hide them.
 
-## Changes to the acceptance criteria
+## Changes to the acceptance criteria (applied to the stories)
 
-| Story | Now | Proposed |
+| Story | Before | Now |
 |---|---|---|
 | 13-17 | - | New: every class and function stands on the plot of its file, also for existing imports |
 | 13-6 AC-1 | sort by `metadata.path`, then `id` | sort by path relative to the repository, by character code |
@@ -104,7 +102,7 @@ All paths below `packages/ui/src/features/canvas/layout/` unless stated.
 ### Task 1: Buildings stand on the plot of their file (Story 13-17)
 
 **Files:**
-- Create: `docs/epics/epic-13/stories/13-17-buildings-on-file-plots.md`; add it to `sprint-status.yaml` before 13-6
+- Story: `docs/epics/epic-13/stories/13-17-buildings-on-file-plots.md`
 - Create: `testing/repoGraph.ts`
 - Modify: `packages/parser/src/ivm/ivm-converter.ts` (step 2.5), `engines/blockLayoutUtils.ts` (`buildFileBlockHierarchy`)
 - Test: `ivm-converter.test.ts`, `blockLayoutUtils.test.ts`

@@ -21,11 +21,13 @@ Status: not-started
 
 ## Acceptance Criteria
 
-- **AC-1:** A `PlacementMemory` module persists node placements keyed by stable identity (`metadata.path` + node name), stored per-repository (localStorage keyed by repo rootPath is sufficient for this story)
+> Changed on 2026-12-26 after measuring today's layout. Build it from `docs/specs/2026-12-26-deterministic-layout-plan.md`; where the tasks below differ, the plan counts.
+
+- **AC-1:** Placements are stored on the server by workspace, source and branch, keyed by path relative to the repository, so everyone who opens an import sees the same city
 - **AC-2:** On layout, nodes present in memory keep their district and block slot; only new/removed nodes trigger local reflow within affected blocks
-- **AC-3:** Adding one new file to the medium fixture and re-laying-out moves ≤ 10% of pre-existing node positions (stability test)
+- **AC-3:** Adding one new file to a generated repository of 200 files moves at most 10% of the existing node positions
 - **AC-4:** Deleting placement memory (or a schema version bump) falls back cleanly to fresh deterministic layout — no errors, no mixed state
-- **AC-5:** Memory writes are capped (~500KB) with oldest-repo eviction; corrupt/unparseable stored JSON is discarded silently
+- **AC-5:** A placement is at most 900 KB and the newest 5 per source are kept; damaged data gives a fresh city without an error
 - **AC-6:** All four CI checks pass
 
 ---

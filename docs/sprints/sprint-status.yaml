@@ -263,6 +263,7 @@ development_status:
   13-4-cityview-through-skin: review  # CityView draws through the skin slots, 0 pixels changed; basic3d frozen as a debug view - COMPLETE (2026-12-26)
   13-5-skin-conformance-harness: review  # Every skin must draw each node kind and edge tier; last story of Phase A - COMPLETE (2026-12-26)
   # Epic 13-B: Deterministic Semantic Layout
+  13-17-buildings-on-file-plots: in-progress  # Real imports put no building on its own file's plot; comes before 13-6
   13-6-deterministic-layout-ordering: not-started  # Path-sorted ordering + seeded PRNG; same repo → same city
   13-7-coupling-proximity-default: not-started  # proximityRefinement becomes a standard pipeline stage
   13-8-placement-stability-reparse: not-started  # PlacementMemory: unchanged nodes keep positions across re-parses
@@ -684,6 +685,7 @@ epics:
       - 13-4-cityview-through-skin
       - 13-5-skin-conformance-harness
       # 13-B: Deterministic Semantic Layout
+      - 13-17-buildings-on-file-plots
       - 13-6-deterministic-layout-ordering
       - 13-7-coupling-proximity-default
       - 13-8-placement-stability-reparse

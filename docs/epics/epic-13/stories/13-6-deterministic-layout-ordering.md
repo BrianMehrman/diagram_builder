@@ -21,9 +21,11 @@ Status: not-started
 
 ## Acceptance Criteria
 
-- **AC-1:** All iteration over nodes/districts in the hierarchical layout path (`useCityLayout` → layout engines → `blockLayoutUtils`) uses stable ordering: sort by `metadata.path` then `id` before placement; no `Map`/`Object.keys` iteration order dependencies
+> Changed on 2026-12-26 after measuring today's layout. Build it from `docs/specs/2026-12-26-deterministic-layout-plan.md`; where the tasks below differ, the plan counts.
+
+- **AC-1:** All iteration over nodes and districts in the city layout uses a stable order: by path relative to the repository, then id, compared by character code; no dependence on input order or browser language
 - **AC-2:** Any randomized placement (jitter, tie-breaking) uses a seeded PRNG keyed by node id — no `Math.random()` in layout code (`grep -rn "Math.random" packages/ui/src/features/canvas/layout packages/ui/src/features/canvas/layouts` is empty)
-- **AC-3:** Property test: running the layout twice on the conformance fixture graph yields byte-identical position maps; shuffling input node array order yields identical positions
+- **AC-3:** Tests: running the layout twice, with shuffled input, and on the same repository in another folder gives identical positions
 - **AC-4:** E2E determinism check: import the same fixture repo twice → `window.__canvasStore` positions identical
 - **AC-5:** All four CI checks pass
 

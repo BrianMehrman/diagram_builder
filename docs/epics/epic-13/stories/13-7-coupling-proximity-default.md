@@ -21,11 +21,13 @@ Status: not-started
 
 ## Acceptance Criteria
 
-- **AC-1:** `proximityRefinement` (in `layout/engines/proximityRefinement.ts`) runs as a standard stage of the hierarchical city layout — not an optional pass
+> Changed on 2026-12-26 after measuring today's layout. Build it from `docs/specs/2026-12-26-deterministic-layout-plan.md`; where the tasks below differ, the plan counts.
+
+- **AC-1:** The force-directed refinement is replaced: files are ordered by coupling and placed in rows across the ring, one plot per file, and no two plots overlap
 - **AC-2:** Coupling weight = count of `imports` + `calls` edges between two file blocks (both directions summed)
-- **AC-3:** Within a district, mean edge length between coupled blocks is measurably lower than uncoupled pairs on the medium fixture repo (`tests/fixtures/repositories/medium-ts-repo/`) — assert ratio < 0.8 in a layout-quality test
+- **AC-3:** On a generated repository the coupling distance (weight x distance in the order) is at most 0.8 of plain path order
 - **AC-4:** Refinement is deterministic (uses 13-6 ordering + seeded PRNG) — double-run equality test stays green
-- **AC-5:** Layout compute time for the medium fixture stays under 2× the pre-refinement baseline (record baseline in the test)
+- **AC-5:** The layout plans 5,000 files in under 1 second
 - **AC-6:** All four CI checks pass
 
 ---
