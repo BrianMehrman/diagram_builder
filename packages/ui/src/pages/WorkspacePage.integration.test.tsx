@@ -154,6 +154,8 @@ describe('WorkspacePage integration', () => {
     // eslint-disable-next-line @typescript-eslint/no-explicit-any
     vi.mocked(endpoints.graph.getParseResult).mockResolvedValue(mockParseResult as any)
 
+    vi.mocked(endpoints.graph.getPlacement).mockResolvedValue({ own: null, previous: null })
+
     // Reset canvas store between tests
     useCanvasStore.setState({ parseResult: null, resolver: null })
   })
@@ -174,6 +176,38 @@ describe('WorkspacePage integration', () => {
       expect(parseResult?.graph.nodes.length).toBeGreaterThan(0)
       expect(parseResult?.graph.nodes[0].metadata.label).toBeDefined()
     })
+  })
+
+  it('sets the graph and its placement together, so the city is laid out once', async () => {
+    const seen: Array<[boolean, string | undefined]> = []
+    const unsubscribe = useCanvasStore.subscribe(({ parseResult, placement }) =>
+      seen.push([parseResult !== null, placement?.repositoryId])
+    )
+    render(
+      <MemoryRouter initialEntries={['/workspace/ws-1']}>
+        <Routes>
+          <Route path="/workspace/:id" element={<WorkspacePage />} />
+        </Routes>
+      </MemoryRouter>
+    )
+    await waitFor(() => expect(useCanvasStore.getState().parseResult).not.toBeNull())
+    unsubscribe()
+    expect(endpoints.graph.getPlacement).toHaveBeenCalledWith('repo-1')
+    expect(seen.filter(([hasGraph]) => hasGraph).map(([, id]) => id)).not.toContain(undefined)
+  })
+
+  it('shows the codebase when its placement cannot be loaded', async () => {
+    vi.spyOn(console, 'warn').mockImplementation(() => {})
+    vi.mocked(endpoints.graph.getPlacement).mockRejectedValue(new Error('404'))
+    render(
+      <MemoryRouter initialEntries={['/workspace/ws-1']}>
+        <Routes>
+          <Route path="/workspace/:id" element={<WorkspacePage />} />
+        </Routes>
+      </MemoryRouter>
+    )
+    await waitFor(() => expect(useCanvasStore.getState().parseResult).not.toBeNull())
+    expect(useCanvasStore.getState().placement).toBeNull()
   })
 
   it('scopes collaboration to the codebase on screen', async () => {

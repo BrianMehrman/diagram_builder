@@ -11,7 +11,7 @@
 **Spec:** `docs/specs/2026-07-07-one-world-two-skins-design.md`, "Deterministic semantic placement"
 **Stories:** 13-6, 13-7, 13-8 in `docs/epics/epic-13/stories/`, and a new 13-17 (Task 1)
 
-**Status:** the four decisions below were approved on 2026-12-26. Tasks 1 to 4 are done, and the plan was reviewed and extended by a second agent (finding 8).
+**Status:** the four decisions below were approved on 2026-12-26. All tasks are done, and the plan was reviewed and extended by a second agent (finding 8).
 
 ## Decisions (approved 2026-12-26)
 
@@ -388,7 +388,7 @@ Rules of `planFromMemory`, in this order:
 5. When a file finds no free spot, its whole folder is treated as a new folder. Its old ground stays empty. Null when this is the top folder: it cannot leave the center.
 6. A new folder takes only the arc it needs ("with room" / inner radius). It goes behind the last folder of the outermost ring when it fits there, else on a new ring outside. So 20 imports that each add a folder make one new ring, not twenty.
 
-- [ ] **Step 1: Write the failing tests** (200 files in 12 folders)
+- [x] **Step 1: Write the failing tests** (200 files in 12 folders)
 
 ```ts
 it('gives back the same city when nothing changed')
@@ -416,10 +416,10 @@ it('keeps the color of every folder when a folder is added')
 
 The color test fails today: `getDistrictColor(id, index)` colors folders by their position in the list, so a new folder early in the alphabet recolors all that follow. Call it without the index: it then uses the folder name, which is relative since Task 2. All colors change once, and two neighbours can now get the same of the 12 colors.
 
-- [ ] **Step 2: Run, expect FAIL**
-- [ ] **Step 3: Implement.** For the last test, find neighbours through a grid of 20 x 20 cells instead of comparing all plots. The layout calls `planFromMemory` when `memory` is given, and `planCity` otherwise or on null. Return the plan in the layout metadata as `plan`, before density is applied
-- [ ] **Step 4: Run, expect PASS**
-- [ ] **Step 5: Commit** `feat(ui): keep files in place when a repository changes (13-8)`
+- [x] **Step 2: Run, expect FAIL**
+- [x] **Step 3: Implement.** For the last test, find neighbours through a grid of 20 x 20 cells instead of comparing all plots. The layout calls `planFromMemory` when `memory` is given, and `planCity` otherwise or on null. Return the plan in the layout metadata as `plan`, before density is applied
+- [x] **Step 4: Run, expect PASS**
+- [x] **Step 5: Commit** `feat(ui): keep files in place when a repository changes (13-8)`
 
 ---
 
@@ -445,7 +445,7 @@ export async function savePlacement(repositoryId: string, placement: { version: 
 
 Stored as `(:Placement {repositoryId, workspaceId, source, branch, importedAt, version, data})`, `data` as JSON text. `importedAt` is that of the codebase, not the time of saving: someone who opens an old import after a new one must not make the old city the model for the next import. It is not linked to the repository, so it survives when someone deletes the old import before the new one.
 
-- [ ] **Step 1: Write the failing tests**
+- [x] **Step 1: Write the failing tests**
 
 ```ts
 // graph.test.ts
@@ -467,10 +467,10 @@ it('is gone when the workspace is deleted')
 it('stores nothing for a repository without a codebase') // the sample repositories
 ```
 
-- [ ] **Step 2: Run, expect FAIL**
-- [ ] **Step 3: Implement.** Workspace, source and branch come from the codebase that is `PARSED_INTO` the repository, never from the request. Zod checks the shape: `version` a number, tuples as in `Placement`, finite numbers, at most 20,000 plots. `express.json({ limit: '1mb' })` for this path goes before the general parser in `index.ts`, whose limit is 100 KB. Save with `MERGE` on `repositoryId`; set the data on create, or when the stored `version` is lower. Without that, the first change of `PLACEMENT_VERSION` would leave every existing import with a placement nobody can read or replace. In Cypher `null = null` is not true, so store and compare `coalesce(branch, '')`; otherwise no local import ever finds its previous city. `errorHandler` answers 500 for everything that is not an `HttpError`, also for the parser's own 413 and 400: use the `status` of errors from the body parser when it is 4xx. Add a uniqueness constraint on `Placement.repositoryId` to `init-db.ts`, which runs at every start
-- [ ] **Step 4: Run, with a throwaway Neo4j for the integration tests, expect PASS**
-- [ ] **Step 5: Commit** `feat(api): store the placement of an imported repository (13-8)`
+- [x] **Step 2: Run, expect FAIL**
+- [x] **Step 3: Implement.** Workspace, source and branch come from the codebase that is `PARSED_INTO` the repository, never from the request. Zod checks the shape: `version` a number, tuples as in `Placement`, finite numbers, at most 20,000 plots. `express.json({ limit: '1mb' })` for this path goes before the general parser in `index.ts`, whose limit is 100 KB. Save with `MERGE` on `repositoryId`; set the data on create, or when the stored `version` is lower. Without that, the first change of `PLACEMENT_VERSION` would leave every existing import with a placement nobody can read or replace. In Cypher `null = null` is not true, so store and compare `coalesce(branch, '')`; otherwise no local import ever finds its previous city. `errorHandler` answers 500 for everything that is not an `HttpError`, also for the parser's own 413 and 400: use the `status` of errors from the body parser when it is 4xx. Add a uniqueness constraint on `Placement.repositoryId` to `init-db.ts`, which runs at every start
+- [x] **Step 4: Run, with a throwaway Neo4j for the integration tests, expect PASS**
+- [x] **Step 5: Commit** `feat(api): store the placement of an imported repository (13-8)`
 
 ---
 
@@ -495,7 +495,7 @@ graph.getPlacement(repoId: string): Promise<{ own: unknown; previous: unknown }>
 graph.savePlacement(repoId: string, placement: Placement): Promise<{ own: unknown }>
 ```
 
-- [ ] **Step 1: Write the failing tests**
+- [x] **Step 1: Write the failing tests**
 
 ```ts
 it('uses the own placement, else the previous one, else none')
@@ -511,22 +511,22 @@ it('leaves the camera of a shared link where it is when a stored placement repla
 it('forgets the placement when another codebase is opened')
 ```
 
-- [ ] **Step 2: Run, expect FAIL**
-- [ ] **Step 3: Implement.** Load both with one `Promise.all`; a failed placement counts as none. `useCityLayout` passes `memory` to the engine and adds it to the key of its layout cache. `useSavePlacement` is called in `CityView` only, because several components use `useCityLayout`. `WorkspacePage.integration.test.tsx` mocks `endpoints`: add `getPlacement` there. In browser tests `mockGraph` answers every `/api/graph/**` request with the graph, also these routes; the page must treat that as "no placement"
-- [ ] **Step 4: E2E.** Copy a fixture to `test.info().outputPath()`, import it, add one file, import it again in the same workspace: every old file has the same position. Open the second import in a second browser context: same positions
-- [ ] **Step 5: Run the UI tests and all Chromium tests, expect PASS**
-- [ ] **Step 6: Commit** `feat(ui): keep the city in place across imports (13-8)`
+- [x] **Step 2: Run, expect FAIL**
+- [x] **Step 3: Implement.** Load both with one `Promise.all`; a failed placement counts as none. `useCityLayout` passes `memory` to the engine and adds it to the key of its layout cache. `useSavePlacement` is called in `CityView` only, because several components use `useCityLayout`. `WorkspacePage.integration.test.tsx` mocks `endpoints`: add `getPlacement` there. In browser tests `mockGraph` answers every `/api/graph/**` request with the graph, also these routes; the page must treat that as "no placement"
+- [x] **Step 4: E2E.** Copy a fixture to `test.info().outputPath()`, import it, add one file, import it again in the same workspace: every old file has the same position. Open the second import in a second browser context: same positions
+- [x] **Step 5: Run the UI tests and all Chromium tests, expect PASS**
+- [x] **Step 6: Commit** `feat(ui): keep the city in place across imports (13-8)`
 
 ---
 
 ### Task 8: Finish the phase
 
-- [ ] Type-check, lint, format, all unit tests, the integration tests with a throwaway Neo4j, build, all Chromium tests
-- [ ] Repeat the measurements of findings 2, 3 and 5 on the three packages; put before and after in story 13-8
-- [ ] In a real import of `packages/ui/src`, by hand: search fly-to, minimap click, Home, x-ray, smog, cranes, a selected node's wires and pipes, and basic3d still go to or draw the right place. All read `layoutPositions` or `districts`, so they need no change; this checks it
-- [ ] Look at the change of level of detail at the new city sizes: its limits are fixed distances (`lodCalculatorUtils.ts`). Report, do not tune
-- [ ] `docs/architecture.md`: the layout rules, the placement routes and the `Placement` node
-- [ ] Stories and `sprint-status.yaml`: 13-17, 13-6, 13-7 and 13-8 to `review`; note in the design spec that placement is stored on the server, and in 13-9, 13-10 and 13-11 that seeds come from `relativeId`
+- [x] Type-check, lint, format, all unit tests, the integration tests with a throwaway Neo4j, build, all Chromium tests
+- [x] Repeat the measurements of findings 2, 3 and 5 on the three packages; put before and after in story 13-8
+- [x] In a real import of `packages/ui/src`, by hand: search fly-to, minimap click, Home, x-ray, smog, cranes, a selected node's wires and pipes, and basic3d still go to or draw the right place (smog and cranes could not be confirmed by eye, see story 13-8). All read `layoutPositions` or `districts`, so they need no change; this checks it
+- [x] Look at the change of level of detail at the new city sizes: its limits are fixed distances (`lodCalculatorUtils.ts`). Report, do not tune
+- [x] `docs/architecture.md`: the layout rules, the placement routes and the `Placement` node
+- [x] Stories and `sprint-status.yaml`: 13-17, 13-6, 13-7 and 13-8 to `review`; note in the design spec that placement is stored on the server, and in 13-9, 13-10 and 13-11 that seeds come from `relativeId`
 
 ## Answers of the owner (2026-12-26)
 

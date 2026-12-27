@@ -1,6 +1,6 @@
 # Story 13.8: Placement Stability Across Re-Parses
 
-Status: in-progress
+Status: review
 
 ## Story
 
@@ -34,26 +34,57 @@ Status: in-progress
 
 ## Tasks/Subtasks
 
-### Task 1: PlacementMemory module (AC: 1, 4, 5)
-- [ ] `layout/placementMemory.ts`: `load(rootPath)`, `save(rootPath, positions)`, `SCHEMA_VERSION`, size cap + eviction, corrupt-data guard — all unit tested
-
-### Task 2: Layout integration (AC: 2)
-- [ ] Hierarchical layout consults memory before assigning slots; pins known nodes, places new nodes in remaining/appended slots
-- [ ] Save updated placements after successful layout
-
-### Task 3: Stability tests (AC: 3, 4)
-- [ ] Test: fixture graph + memory → +1 file re-layout moves ≤ 10% of prior nodes
-- [ ] Test: schema bump → fresh layout without error
-
-### Task 4: Verify (AC: 6)
-- [ ] All four CI checks
+- [x] `layout/placementMemory.ts`: store a plan, check stored data, build a city from an earlier one (AC: 2, 3, 4, 5)
+- [x] Layout: takes `memory`, returns the plan before density; folder colors by name (AC: 2)
+- [x] API: `GET` and `PUT /api/graph/:repoId/placement`, `Placement` node, newest 5 per source, deleted with the workspace (AC: 1, 5)
+- [x] UI: load with the graph, save once, continue with the stored city (AC: 1, 4)
+- [x] Browser test: import, add a file, import again, open in a second tab (AC: 1, 2)
+- [x] All checks (AC: 6)
 
 ---
 
-## Dev Notes
+## Dev Agent Record
 
-- Server-side persistence (Neo4j position storage via the existing position-update API) is a later enhancement; localStorage keeps this story UI-only. Note it in the epic when picking this up if collaboration needs shared stability sooner.
-- Pinning can create district overflow (more pinned nodes than ring slots) — allow blocks to extend the outer ring rather than reshuffling everything.
+### Completion Notes (2026-12-26)
+
+- The first placement saved for an import is kept. Someone who saves later gets the stored one back and sees that city. Only a higher `PLACEMENT_VERSION` replaces it.
+- An import without its own placement starts from the newest earlier import of the same workspace, source and branch.
+- When loading fails, the city is planned from nothing and **nothing is saved**, so a network problem cannot replace a remembered city.
+- Different from the plan: plots of files without a folder of their own are stored too. A new file never needs to be left out, and the code is simpler.
+- A city above 900 KB (about 11,000 files) is not stored; the browser logs a warning.
+- Found with a real Neo4j: simultaneous saves ended in a deadlock error. `runWriteQuery` lets the driver retry.
+- The same positions are not published again to the store. Otherwise the camera would jump to the overview right after the first save.
+
+**One new file with six functions, added to each folder in turn; share of the existing nodes that move:**
+
+| Package | Planned from nothing, median / worst | From memory, worst |
+| --- | --- | --- |
+| ui | 31% / 96% | 0% |
+| parser | 3% / 97% | 0% |
+| api | 11% / 92% | 0% |
+| core | 100% / 100% | 0% |
+
+No overlapping plots in any of them. Stored size: 2 to 32 KB.
+
+**Checks:** type-check, lint, build; unit tests ui 2,303, api 602, parser 636, core 477, cli 65; live tests with a throwaway Neo4j; 110 Chromium tests. The new browser test fails when the memory is switched off. `rate-limit.test.ts` failed once while six jobs ran at the same time, then passed 5 of 5; its cause is not proven. It does not use `startTestServer`, whose comment describes a macOS port problem that would explain it.
+
+**Seen in a real import:** search, a click in the file tree of the minimap, Home, x-ray, wires, pipes and basic3d go to or draw the right place. Not confirmed by eye: smog and cranes, which are hard to see from the distance where the whole city fits.
+
+**Reported, not changed:**
+- The 3D view of the minimap is empty: its camera has a fixed position and does not look at the city. Not changed by this epic.
+- Level of detail: the whole `ui` city is seen from more than 200 units away, so it opens at level 1, where smog and cranes are never shown.
+
+### File List
+
+New: `packages/ui/src/features/canvas/layout/placementMemory.ts`, `packages/ui/src/features/canvas/layouts/city/placementSync.ts`, `packages/api/src/services/placement-service.ts`, `packages/api/src/validation/placement-schema.ts`, their tests, `packages/api/src/routes/placement.test.ts`, `tests/e2e/stable-city.spec.ts`
+
+Changed: `radialCityLayout.ts`, `districtPlacement.ts`, `cityDensity.ts`, `districtGroundUtils.ts`, `CityBlocks.tsx`, `CityDistricts.tsx`, `CityView.tsx`, `useCityLayout.ts`, `store.ts`, `endpoints.ts`, `WorkspacePage.tsx` (UI); `routes/graph.ts`, `index.ts`, `error-handler.ts`, `init-db.ts`, `query-utils.ts`, `workspace-service.ts` (API)
+
+### Deployment
+
+The API must restart: it has new routes, and creates the constraint and index for `Placement` at start. No new settings. An older API gives a city without memory, not an error.
+
+---
 
 ## Dependencies
 - 13-6, 13-7 (stable base layout to remember)

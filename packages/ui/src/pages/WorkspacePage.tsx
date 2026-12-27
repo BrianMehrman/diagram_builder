@@ -15,6 +15,7 @@ import {
   NodeDetails,
 } from '../features/canvas'
 import { useCanvasStore } from '../features/canvas/store'
+import { loadPlacement } from '../features/canvas/layouts/city/placementSync'
 import { MiniMap } from '../features/minimap'
 import { Navigation, SearchBarModal, useCameraFlight } from '../features/navigation'
 import { LeftPanel, RightPanel } from '../features/panels'
@@ -230,9 +231,12 @@ export function WorkspacePage() {
 
         if (completedCodebase?.repositoryId) {
           // Fetch the parse result for this repository
-          const result = await graph.getParseResult(completedCodebase.repositoryId)
+          const [result, placement] = await Promise.all([
+            graph.getParseResult(completedCodebase.repositoryId),
+            loadPlacement(completedCodebase.repositoryId),
+          ])
           if (stale()) return
-          setParseResult(result)
+          setParseResult(result, placement)
           setExportRepositoryId(completedCodebase.repositoryId)
           setProcessingStatus('completed')
           setImportError(null)

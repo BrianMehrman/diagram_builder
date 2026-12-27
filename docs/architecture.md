@@ -1752,6 +1752,7 @@ diagram-builder/
 **REST API Endpoints** (`packages/api/src/routes/`):
 - **Authentication**: `/api/auth/*` - JWT token issuance and validation
 - **Codebases**: `/api/workspaces/:id/codebases` - Import, status, retry, delete (the former `/api/repositories` route was removed in 12.5-9); graph reads are at `/api/graph/:repoId/*`
+- **Placement**: `GET` and `PUT /api/graph/:repoId/placement` - Where the files stand in the city. `GET` answers `{ own, previous }`: of this import, and of the newest earlier import of the same source. `PUT` keeps the first one saved and answers `{ own }` with the stored one. Body limit 1 MB (100 KB elsewhere)
 - **Viewpoints**: `/api/viewpoints` - CRUD operations, sharing, URL generation
 - **Workspaces**: `/api/workspaces` - Multi-codebase configurations, profiles
 - **Exports**: `/api/exports` - Export generation requests, format selection
@@ -1799,6 +1800,13 @@ diagram-builder/
 
 **Neo4j Schema:**
 - **Nodes**: `:Repository`, `:File`, `:Class`, `:Function`, `:Method`
+- **`:Placement`**: `repositoryId` (unique), `workspaceId`, `source`, `branch`, `importedAt`, `version`, `data` (JSON). Not linked to the repository, so that it survives when an old import is deleted; the newest 5 per source are kept, and deleting the workspace deletes them
+
+**City layout rules** (`packages/ui/src/features/canvas/layout/`):
+- The same repository gives the same city: the layout uses paths relative to the repository, never node ids or the order of the input
+- A folder is a district, a file is one plot, and files that use each other stand close together. Plots never overlap, at any density
+- A new import continues from the stored placement: files that are still there keep their place. With less than half of the files in common, the city is planned again
+- A skin changes how things look, never where they are
 - **Relationships**: `:CONTAINS`, `:DEPENDS_ON`, `:CALLS`, `:IMPORTS`, `:EXTENDS`
 - **Properties**: camelCase (`fileName`, `createdAt`, `lineCount`)
 - **Access Pattern**: Repository layer only, services never query directly

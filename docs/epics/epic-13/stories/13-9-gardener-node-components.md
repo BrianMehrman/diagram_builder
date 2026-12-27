@@ -52,6 +52,7 @@ Status: not-started
 
 ## Dev Notes
 
+- Seeds come from `relativeId` (`layout/engines/layoutKeys.ts`), not from the node id: ids contain the folder of the import, which is a new one each time for a Git repository.
 - Deterministic per-node seeding matters: the same class must grow the same tree every session.
 - Reuse the LOD hooks as-is — trees respect the same `lodLevel` visibility rules as buildings (signs/labels come free via existing sign system if positions match).
 - Aliasing Architect slots during this story keeps the skin registrable without blocking on 13-10/13-11; the toggle UI (13-12) does NOT ship until aliases are gone.

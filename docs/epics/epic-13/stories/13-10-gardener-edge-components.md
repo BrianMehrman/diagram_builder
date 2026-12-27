@@ -52,6 +52,7 @@ Status: not-started
 
 ## Dev Notes
 
+- Seeds come from `relativeId` (`layout/engines/layoutKeys.ts`), not from the node id: ids contain the folder of the import, which is a new one each time for a Git repository.
 - Edge count is the perf hotspot (mermaid maxEdges lesson): vines use the same LOD-based edge-visibility filtering as sky wires — verify `isEdgeVisibleForLod` is applied in the shared path, not per-skin.
 
 ## Dependencies

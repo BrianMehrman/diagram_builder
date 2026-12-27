@@ -137,7 +137,8 @@ Lands in the shared layout layer, so both skins inherit it:
 - **deterministic**: same repo always produces the same city — seeded ordering, path-sorted
   tie-breaking
 - **stable across re-parses**: unchanged nodes keep their placement so the world stays
-  memorable as code evolves
+  memorable as code evolves. The placement is stored on the server (story 13-8), so everyone
+  sees the same city
 
 ## Phasing
 

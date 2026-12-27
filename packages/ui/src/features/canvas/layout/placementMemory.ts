@@ -34,6 +34,15 @@ export interface Placement {
   districts: Array<[string, number, number, number, number]>
 }
 
+/** The remembered city of a repository */
+export interface CityPlacement {
+  repositoryId: string
+  /** What to build the city from; null for a first import */
+  memory: Placement | null
+  /** False when `memory` is of an earlier import, or there is none: then the city is saved */
+  isOwn: boolean
+}
+
 /** Below this share of files in common it is another city */
 const MIN_COMMON_SHARE = 0.5
 /** Distance between the places that are tried for a new file */

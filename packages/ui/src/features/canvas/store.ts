@@ -9,6 +9,7 @@ import { createViewResolver } from '@diagram-builder/core'
 import type { ParseResult, ViewResolver } from '@diagram-builder/core'
 import type { Position3D, IVMNode } from '../../shared/types'
 import type { ClusterData } from './layouts/basic3d/clusterBuilder'
+import type { CityPlacement } from './layout/placementMemory'
 import type { SkinId } from './skins/types'
 
 /**
@@ -215,7 +216,12 @@ interface CanvasState {
   activeSkin: SkinId
   focusedGroupId: string | null
 
-  setParseResult: (result: ParseResult) => void
+  /** Null: not loaded, or loading failed. Nothing is saved then. */
+  placement: CityPlacement | null
+  setPlacement: (placement: CityPlacement | null) => void
+
+  /** Sets the graph and its placement together, so that the city is laid out once */
+  setParseResult: (result: ParseResult, placement?: CityPlacement | null) => void
   setActiveLayout: (layout: 'city' | 'basic3d') => void
   setActiveSkin: (skin: SkinId) => void
 
@@ -478,7 +484,10 @@ export const useCanvasStore = create<CanvasState>((set) => ({
   activeLayout: 'city',
   activeSkin: 'architect',
   focusedGroupId: null,
-  setParseResult: (result) => set({ parseResult: result, resolver: createViewResolver(result) }),
+  placement: null,
+  setPlacement: (placement) => set({ placement }),
+  setParseResult: (result, placement = null) =>
+    set({ parseResult: result, resolver: createViewResolver(result), placement }),
   setActiveLayout: (layout) => set({ activeLayout: layout }),
   setActiveSkin: (skin) => set({ activeSkin: skin }),
 
@@ -490,6 +499,7 @@ export const useCanvasStore = create<CanvasState>((set) => ({
     set({
       parseResult: null,
       resolver: null,
+      placement: null,
       layoutPositions: new Map<string, Position3D>(),
       layoutState: 'idle' as LayoutState,
       layoutProgress: 0,
@@ -537,5 +547,6 @@ export const useCanvasStore = create<CanvasState>((set) => ({
       nearestNodeId: null,
       activeLayout: 'city',
       activeSkin: 'architect',
+      placement: null,
     }),
 }))

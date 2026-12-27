@@ -62,6 +62,7 @@ Status: not-started
 
 ## Dev Notes
 
+- Seeds come from `relativeId` (`layout/engines/layoutKeys.ts`), not from the node id: ids contain the folder of the import, which is a new one each time for a Git repository.
 - Deprecated-tree interaction with 13-9: bare mode must override canopy density (a deprecated class with 20 methods is still bare — deprecation wins, mirroring how stripes cover any building).
 - Fireflies: one `Points` object per tree, positions seeded per node id; do NOT animate (vision doc principle: static, calm).
 

@@ -10,6 +10,7 @@ import { LodController } from '../../components/LodController'
 import { useCanvasStore } from '../../store'
 import { useSkin } from '../../skins'
 import { useCityLayout } from './useCityLayout'
+import { useSavePlacement } from './placementSync'
 import { useCameraTiltAssist } from '../../hooks/useCameraTiltAssist'
 import { useFocusEscape } from '../../hooks/useFocusEscape'
 import { computeUndergroundGroundOpacity } from '../../views/heightUtils'
@@ -18,7 +19,8 @@ export function CityView() {
   const visibleLayers = useCanvasStore((s) => s.visibleLayers)
   const undergroundVisible = useCanvasStore((s) => s.citySettings.undergroundVisible)
 
-  const { groundWidth, groundDepth, graph } = useCityLayout()
+  const { groundWidth, groundDepth, graph, plan } = useCityLayout()
+  useSavePlacement(graph, plan)
   const skin = useSkin()
 
   // Tilt camera upward on node selection to reveal sky edges

@@ -15,6 +15,8 @@ import { useCanvasStore } from '../../store'
 import { SemanticTier } from '@diagram-builder/core'
 import type { GroupNode, NodeType, EdgeType } from '@diagram-builder/core'
 import type { IVMGraph, Position3D } from '../../../../shared/types'
+import type { CityPlan } from '../../layout/engines/districtPlacement'
+import type { Placement } from '../../layout/placementMemory'
 import type { DistrictArcMetadata } from '../../layout/engines/radialCityLayout'
 import type { BoundingBox, DistrictLayout, ExternalZoneLayout } from '../../layout/types'
 
@@ -52,25 +54,45 @@ export interface CityLayoutResult {
   districts: DistrictLayout[]
   /** External infrastructure zone layouts */
   externalZones: ExternalZoneLayout[]
+  /** The city at density 1, to remember for the next import */
+  plan: CityPlan | null
 }
 
-function computeLayout(graph: IVMGraph, density: number) {
+function computeLayout(graph: IVMGraph, density: number, memory: Placement | null) {
   return withSpan('ui.layout.compute', { node_count: graph.nodes.length }, () => {
-    const result = new RadialCityLayoutEngine().layout(graph, { density })
+    const result = new RadialCityLayoutEngine().layout(graph, { density, memory })
     return { ...result, flatPositions: flattenHierarchicalLayout(result) }
   })
 }
 
 type ComputedLayout = ReturnType<typeof computeLayout>
-const layoutCache = new WeakMap<IVMGraph, { density: number; layout: ComputedLayout }>()
+interface CachedLayout {
+  density: number
+  memory: Placement | null
+  layout: ComputedLayout
+}
+const layoutCache = new WeakMap<IVMGraph, CachedLayout>()
 
 /** Several components use the layout of the same graph; compute it once for all of them */
-function getSharedLayout(graph: IVMGraph, density: number): ComputedLayout {
+function getSharedLayout(
+  graph: IVMGraph,
+  density: number,
+  memory: Placement | null
+): ComputedLayout {
   const cached = layoutCache.get(graph)
-  if (cached?.density === density) return cached.layout
-  const layout = computeLayout(graph, density)
-  layoutCache.set(graph, { density, layout })
+  if (cached?.density === density && cached.memory === memory) return cached.layout
+  const layout = computeLayout(graph, density, memory)
+  layoutCache.set(graph, { density, memory, layout })
   return layout
+}
+
+function isSamePlaces(a: Map<string, Position3D>, b: Map<string, Position3D>): boolean {
+  if (a.size !== b.size) return false
+  for (const [id, { x, y, z }] of a) {
+    const other = b.get(id)
+    if (!other || other.x !== x || other.y !== y || other.z !== z) return false
+  }
+  return true
 }
 
 /** Recursively collect all Module-tier groups from the hierarchy root */
@@ -82,7 +104,7 @@ function getModuleGroups(root: GroupNode): GroupNode[] {
 /**
  * Computes the radial city layout for a graph.
  *
- * Memoized on `[graph, layoutDensity]`. Publishes positions to the
+ * Memoized on the graph, the density and the remembered placement. Publishes positions to the
  * canvas store so camera flight can use them.
  *
  * Uses flattenHierarchicalLayout() to produce a flat position map from
@@ -91,6 +113,7 @@ function getModuleGroups(root: GroupNode): GroupNode[] {
 export function useCityLayout(): CityLayoutResult & { graph: IVMGraph } {
   const resolver = useCanvasStore((s) => s.resolver)
   const layoutDensity = useCanvasStore((s) => s.layoutDensity)
+  const memory = useCanvasStore((s) => s.placement?.memory ?? null)
   const setLayoutPositions = useCanvasStore((s) => s.setLayoutPositions)
   const lodLevel = useCanvasStore((s) => s.lodLevel)
   const focusedGroupId = useCanvasStore((s) => s.focusedGroupId)
@@ -128,10 +151,16 @@ export function useCityLayout(): CityLayoutResult & { graph: IVMGraph } {
     return resolver.getView({ baseTier: SemanticTier.Symbol, focalNodeId: selectedNodeId }).graph
   }, [resolver, lodLevel, focusedGroupId, selectedNodeId])
 
-  const layout = useMemo(() => getSharedLayout(graph, layoutDensity), [graph, layoutDensity])
+  const layout = useMemo(
+    () => getSharedLayout(graph, layoutDensity, memory),
+    [graph, layoutDensity, memory]
+  )
 
-  // Publish flattened layout positions to store so camera flight can use them
+  // Publish flattened layout positions to store so camera flight can use them. New positions make
+  // the canvas frame the whole city, so the same ones are not published again: saving the
+  // placement must not take the camera away from the user.
   useEffect(() => {
+    if (isSamePlaces(layout.flatPositions, useCanvasStore.getState().layoutPositions)) return
     setLayoutPositions(layout.flatPositions)
   }, [layout.flatPositions, setLayoutPositions])
 
@@ -190,6 +219,7 @@ export function useCityLayout(): CityLayoutResult & { graph: IVMGraph } {
     groundDepth,
     districts: layout.districts,
     externalZones: layout.externalZones,
+    plan: (layout.metadata?.plan as CityPlan | undefined) ?? null,
     graph,
   }
 }
