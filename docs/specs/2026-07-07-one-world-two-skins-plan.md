@@ -463,7 +463,7 @@ git commit -m "chore(layouts): freeze basic3d as debug-only view (13-4)"
 
 ### Task 8: Conformance fixture (Story 13-5)
 
-> Read findings 3 and 4 first: the code below does not match the node and stats types.
+> **Built differently (13-5).** The code below does not match the types (finding 4). See `conformanceFixtures.ts`.
 
 **Files:**
 - Create: `packages/ui/src/features/canvas/skins/conformanceFixtures.ts`
@@ -544,7 +544,7 @@ git commit -m "test(skins): conformance fixture graph — all node kinds, both e
 
 ### Task 9: Conformance harness (Story 13-5)
 
-> Read finding 3 first: without a parse result in the store, the code below passes without drawing anything.
+> **Built differently (13-5).** The code below passes without drawing anything (finding 3). The real suite counts the geometry in the scene. See `skinConformance.test.tsx`.
 
 **Files:**
 - Create: `packages/ui/src/features/canvas/skins/skinConformance.test.tsx`
