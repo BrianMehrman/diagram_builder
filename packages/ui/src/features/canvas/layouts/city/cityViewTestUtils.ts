@@ -1,7 +1,7 @@
 /**
  * Shared fixtures for the v2 CityView suites.
  *
- * The city has two districts with two files each, so edges between them are drawn:
+ * The city has two districts with one file each, so edges between them are drawn:
  * v2 skips edges inside one district. Positions come from the districts, as in the app.
  */
 

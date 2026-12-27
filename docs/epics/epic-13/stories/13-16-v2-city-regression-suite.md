@@ -61,9 +61,9 @@ Status: review
 
 ## Completion Notes (2026-12-26)
 
-The city suite now runs on the default city (v2) and `setCityVersion` is not used anywhere in it. The old 853-line file is split into four test files plus two helpers, all in `packages/ui/src/features/canvas/layouts/city/`. No production file changed.
+The city suite now runs on the default city (v2) and `setCityVersion` is not used anywhere in it. The old 853-line file is split into three test files plus two helpers, all in `packages/ui/src/features/canvas/layouts/city/`. No production file changed.
 
-**Fixtures.** `cityViewTestUtils.ts` holds two districts with two files each, with classes, an abstract class, an interface, functions, an external library, `calls`, `imports` and `extends` edges, and a parse result that is put in the store. The `useCityLayout` mock returns real districts, blocks and children. `cityViewMocks.tsx` has the stand-ins for leaf components. Each suite mocks them by the leaf's own module path (for example `components/FilePlots`, `components/OverheadWire`, `components/UndergroundPipe`), never through CityView's imports, so 13-4 should not need assertion changes. `vi.mock` is hoisted, so each test file repeats the list of `vi.mock` lines.
+**Fixtures.** `cityViewTestUtils.ts` holds two districts with one file each, with classes, an abstract class, an interface, functions, an external library, `calls`, `imports` and `extends` edges, and a parse result that is put in the store. The `useCityLayout` mock returns real districts, blocks and children. `cityViewMocks.tsx` has the stand-ins for leaf components. Each suite mocks them by the leaf's own module path (for example `components/FilePlots`, `components/OverheadWire`, `components/UndergroundPipe`), never through CityView's imports, so 13-4 should not need assertion changes. `vi.mock` is hoisted, so each test file repeats the list of `vi.mock` lines.
 
 **AC-3: each breakage, the suite run, the tests that failed (all seen, then undone)**
 
@@ -75,6 +75,10 @@ The city suite now runs on the default city (v2) and `setCityVersion` is not use
 | `CityView`: constant ground opacity (`1`) | 1 | `fades when the underground layer is turned on, and returns when it is off` |
 | `CityDistricts`: x-ray ignored (camera always `null`) | 3 | `draws x-ray buildings for classes and functions, and the plots stay`; `goes back to the normal buildings when x-ray is turned off`; `draws only the plot labels in x-ray mode` |
 | `CityView`: `CityAtmosphere` moved out of the above-ground gate | 1 | `draws none of them when the layer is off` |
+
+A second, separate run of the same six breakages gave the same result (2 failures instead of 3 for x-ray, which was broken in a slightly different way). Six more also fail the suite: the atmosphere, all wires, the function shops or the labels removed, edges inside a district drawn, and the inheritance toggle ignored.
+
+Not covered: the crane, coverage and deprecated indicators, and signs that appear only from LOD 3.
 
 After each run the file was restored; `git status` shows no production file changed.
 
