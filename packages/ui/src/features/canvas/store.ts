@@ -7,10 +7,11 @@
 import { create } from 'zustand'
 import { createViewResolver } from '@diagram-builder/core'
 import type { ParseResult, ViewResolver } from '@diagram-builder/core'
-import type { Position3D, IVMNode } from '../../shared/types'
+import type { Position3D } from '../../shared/types'
 import type { ClusterData } from './layouts/basic3d/clusterBuilder'
 import type { CityPlacement } from './layout/placementMemory'
 import type { SkinId } from './skins/types'
+import { EMPTY_ENVELOPES, type EnvelopeIndex } from './hooks/structureEnvelopes'
 
 /**
  * Camera state
@@ -35,7 +36,7 @@ export type LayoutState = 'idle' | 'computing' | 'ready' | 'error'
 export type ControlMode = 'orbit' | 'fly'
 
 /**
- * View mode for city-to-cell navigation
+ * Where the camera is: over the city, inside a structure, or deep inside one
  */
 export type ViewMode = 'city' | 'building' | 'cell'
 
@@ -159,14 +160,13 @@ interface CanvasState {
   lodManualOverride: boolean
   setLodManualOverride: (manual: boolean) => void
 
-  // View mode (city-to-cell navigation)
+  // Where the camera is: over the city or inside a structure. Read from the camera, never chosen.
   viewMode: ViewMode
-  focusedNodeId: string | null
-  focusHistory: string[]
-  setViewMode: (mode: ViewMode, focusedNodeId?: string) => void
-  enterNode: (nodeId: string, nodeType: IVMNode['type']) => void
-  exitToParent: () => void
-  resetToCity: () => void
+  /** Only `useDerivedViewMode` and a flight that ends inside a structure write this */
+  setDerivedViewMode: (mode: ViewMode) => void
+  /** The box of every structure of the city, to tell where the camera is */
+  envelopes: EnvelopeIndex
+  setEnvelopes: (envelopes: EnvelopeIndex) => void
 
   // Pending camera flight — set by any component, consumed by WorkspacePage
   pendingFlyToNodeId: string | null
@@ -342,57 +342,12 @@ export const useCanvasStore = create<CanvasState>((set) => ({
   lodManualOverride: false,
   setLodManualOverride: (manual) => set({ lodManualOverride: manual }),
 
-  // View mode (city-to-cell navigation)
+  // View mode: derived from the camera position
   viewMode: 'city' as ViewMode,
-  focusedNodeId: null,
-  focusHistory: [] as string[],
-
-  setViewMode: (mode, focusedNodeId) =>
-    set({ viewMode: mode, focusedNodeId: focusedNodeId ?? null }),
-
-  enterNode: (nodeId, nodeType) => {
-    let newMode: ViewMode
-    if (nodeType === 'file') {
-      newMode = 'building'
-    } else if (nodeType === 'class') {
-      newMode = 'cell'
-    } else {
-      return // Can't enter this node type
-    }
-
-    set((state) => ({
-      viewMode: newMode,
-      focusedNodeId: nodeId,
-      focusHistory: state.focusedNodeId
-        ? [...state.focusHistory, state.focusedNodeId]
-        : state.focusHistory,
-    }))
-  },
-
-  exitToParent: () =>
-    set((state) => {
-      if (state.focusHistory.length === 0) {
-        return {
-          viewMode: 'city' as ViewMode,
-          focusedNodeId: null,
-          focusHistory: [],
-        }
-      }
-
-      const parentId = state.focusHistory[state.focusHistory.length - 1] ?? null
-      return {
-        viewMode: parentId ? ('building' as ViewMode) : ('city' as ViewMode),
-        focusedNodeId: parentId,
-        focusHistory: state.focusHistory.slice(0, -1),
-      }
-    }),
-
-  resetToCity: () =>
-    set({
-      viewMode: 'city' as ViewMode,
-      focusedNodeId: null,
-      focusHistory: [],
-    }),
+  setDerivedViewMode: (mode) =>
+    set((state) => (state.viewMode === mode ? state : { viewMode: mode })),
+  envelopes: EMPTY_ENVELOPES,
+  setEnvelopes: (envelopes) => set({ envelopes }),
 
   // Pending camera flight
   pendingFlyToNodeId: null,
@@ -509,8 +464,6 @@ export const useCanvasStore = create<CanvasState>((set) => ({
       highlightedNodeId: null,
       nearestNodeId: null,
       showRadialOverlay: false,
-      focusedNodeId: null,
-      focusHistory: [],
       focusedGroupId: null,
       isFlying: false,
       flightTargetNodeId: null,
@@ -533,8 +486,7 @@ export const useCanvasStore = create<CanvasState>((set) => ({
       lodLevel: 1,
       lodManualOverride: false,
       viewMode: 'city' as ViewMode,
-      focusedNodeId: null,
-      focusHistory: [],
+      envelopes: EMPTY_ENVELOPES,
       layoutPositions: new Map<string, Position3D>(),
       layoutState: 'idle' as LayoutState,
       layoutProgress: 0,

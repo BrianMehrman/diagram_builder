@@ -17,12 +17,8 @@ const KEYS: AtmosphereOverlayKey[] = ['cranes', 'lighting', 'smog', 'deprecated'
 export function AtmosphereTogglePanel() {
   const overlays = useCanvasStore((s) => s.citySettings.atmosphereOverlays)
   const toggle = useCanvasStore((s) => s.toggleAtmosphereOverlay)
-  const viewMode = useCanvasStore((s) => s.viewMode)
   const { indicators } = useSkin().texts
   const availability = useIndicatorAvailability()
-
-  // Only show in city view
-  if (viewMode !== 'city') return null
 
   return (
     <div className="space-y-1.5" data-testid="atmosphere-toggle-panel">

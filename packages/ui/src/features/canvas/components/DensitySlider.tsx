@@ -15,10 +15,6 @@ const STEP = 0.1
 export function DensitySlider() {
   const layoutDensity = useCanvasStore((s) => s.layoutDensity)
   const setLayoutDensity = useCanvasStore((s) => s.setLayoutDensity)
-  const viewMode = useCanvasStore((s) => s.viewMode)
-
-  // Only show in city view
-  if (viewMode !== 'city') return null
 
   return (
     <div className="space-y-2">

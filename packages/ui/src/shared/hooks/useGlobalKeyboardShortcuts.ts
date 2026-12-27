@@ -6,7 +6,7 @@
  * Shortcuts:
  * - ⌘K / Ctrl+K: Open search (handled separately by useGlobalSearchShortcut)
  * - ESC: Close modals, cancel flight, deselect nodes
- * - Home: Fly to root node (first entry point)
+ * - Home: Fly back to the overview of the whole city
  * - C: Toggle Orbit/Fly control mode
  * - X: Toggle x-ray mode
  * - U: Toggle underground pipes
@@ -21,21 +21,22 @@ import { chooseSkin } from '../../features/canvas/skins/skinPreference'
 import { useCanvasStore } from '../../features/canvas/store'
 import { useUIStore } from '../stores/uiStore'
 import { useToastStore } from '../../features/feedback/toastStore'
-import type { IVMNode, Position3D } from '../types'
+import { cityPoints, frameCity, type CameraView } from '../../features/canvas/cityFraming'
+import type { IVMNode } from '../types'
 
 /**
- * Callback for flying to a node
+ * Callback for flying the camera to a view
  */
-type FlyToNodeCallback = (nodeId: string, position: Position3D) => void
+type FlyToViewCallback = (view: CameraView) => void
 
 /**
  * Options for the global keyboard shortcuts hook
  */
 interface UseGlobalKeyboardShortcutsOptions {
-  /** All graph nodes (for finding root node) */
+  /** All graph nodes (their positions frame the city until it has a layout) */
   nodes?: IVMNode[]
-  /** Callback to fly camera to a node */
-  onFlyToNode?: FlyToNodeCallback
+  /** Callback to fly camera to a view of the city */
+  onFlyToView?: FlyToViewCallback
   /** Whether shortcuts are enabled (default: true) */
   enabled?: boolean
 }
@@ -113,7 +114,7 @@ async function copyToClipboard(text: string): Promise<boolean> {
  * Hook to handle all global keyboard shortcuts
  */
 export function useGlobalKeyboardShortcuts(options: UseGlobalKeyboardShortcutsOptions = {}): void {
-  const { nodes = [], onFlyToNode, enabled = true } = options
+  const { nodes = [], onFlyToView, enabled = true } = options
 
   // Store actions
   const closeSearch = useSearchStore((state) => state.closeSearch)
@@ -134,20 +135,6 @@ export function useGlobalKeyboardShortcuts(options: UseGlobalKeyboardShortcutsOp
   const closeAllPanels = useUIStore((state) => state.closeAllPanels)
   const showSuccess = useToastStore((state) => state.showSuccess)
   const showError = useToastStore((state) => state.showError)
-
-  /**
-   * Find root node (first file-level node, or first node)
-   */
-  const findRootNode = useCallback((): IVMNode | null => {
-    if (nodes.length === 0) return null
-
-    // Prefer file-type nodes as root
-    const fileNode = nodes.find((n) => n.type === 'file')
-    if (fileNode) return fileNode
-
-    // Otherwise return first node
-    return nodes[0] ?? null
-  }, [nodes])
 
   /**
    * Handle ESC key - close modals, close panels, cancel flight, deselect
@@ -188,17 +175,13 @@ export function useGlobalKeyboardShortcuts(options: UseGlobalKeyboardShortcutsOp
   ])
 
   /**
-   * Handle Home key - fly to root node
+   * Handle Home key - fly back to the overview of the whole city
    */
   const handleHome = useCallback(() => {
-    const rootNode = findRootNode()
-    if (rootNode && onFlyToNode) {
-      // Prefer layout positions (from CityView), fall back to graph node position
-      const layoutPos = useCanvasStore.getState().layoutPositions.get(rootNode.id)
-      const position: Position3D = layoutPos ?? rootNode.position ?? { x: 0, y: 0, z: 0 }
-      onFlyToNode(rootNode.id, position)
-    }
-  }, [findRootNode, onFlyToNode])
+    if (!onFlyToView) return
+    const { layoutPositions } = useCanvasStore.getState()
+    onFlyToView(frameCity(cityPoints(layoutPositions, { nodes })))
+  }, [nodes, onFlyToView])
 
   /**
    * Handle C key - toggle control mode
@@ -281,7 +264,7 @@ export function useGlobalKeyboardShortcuts(options: UseGlobalKeyboardShortcutsOp
         return
       }
 
-      // Home - Fly to root node
+      // Home - Fly back to the overview of the city
       if (event.key === 'Home') {
         event.preventDefault()
         handleHome()
@@ -311,8 +294,8 @@ export function useGlobalKeyboardShortcuts(options: UseGlobalKeyboardShortcutsOp
 
       // S - Switch the skin (only lowercase s). In fly mode the controls use S to move back.
       if (event.key === 's' && !event.ctrlKey && !event.metaKey && !event.altKey) {
-        const { controlMode: mode, activeLayout, viewMode } = useCanvasStore.getState()
-        if (mode === 'fly' || activeLayout !== 'city' || viewMode !== 'city') return
+        const { controlMode: mode, activeLayout } = useCanvasStore.getState()
+        if (mode === 'fly' || activeLayout !== 'city') return
         event.preventDefault()
         handleToggleSkin()
         return

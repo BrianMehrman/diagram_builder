@@ -33,10 +33,6 @@ export function EdgeTierControls() {
   const toggleTier = useCanvasStore((s) => s.toggleEdgeTierVisibility)
   const transitMapMode = useCanvasStore((s) => s.citySettings.transitMapMode)
   const toggleTransit = useCanvasStore((s) => s.toggleTransitMapMode)
-  const viewMode = useCanvasStore((s) => s.viewMode)
-
-  // Only show in city view
-  if (viewMode !== 'city') return null
 
   return (
     <div className="space-y-2" data-testid="edge-tier-controls">

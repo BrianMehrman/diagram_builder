@@ -277,8 +277,8 @@ development_status:
   13-11-gardener-indicators: review  # New growth/bare/fireflies/blight/fruit; one rule for both skins - COMPLETE (2026-12-27)
   13-12-skin-toggle-ui: review  # Buttons in the top bar + S key; nothing else changes; in the URL and remembered - COMPLETE (2026-12-27)
   # Epic 13-D: Continuous World
-  13-13-derived-viewmode: ready-for-dev  # NEXT. viewMode derived from camera; delete BuildingView/CellView scene swap
-  13-14-membrane-interiors: not-started  # SceneSkin.Interior slot; membrane crossfade; x-ray reuses interiors
+  13-13-derived-viewmode: review  # viewMode derived from the camera; scene swap deleted; search fly-in and Home move the camera - COMPLETE (2026-12-27)
+  13-14-membrane-interiors: ready-for-dev  # NEXT. SceneSkin.Interior slot; membrane crossfade; x-ray reuses interiors
   13-15-interior-camera-scaling: not-started  # Near-plane + move-speed ramp for walkable interiors
 
   # Epic 14: Semantic Code Intelligence — signatures, call paths, visibility encoding (follows Epic 13)

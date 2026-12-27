@@ -81,25 +81,4 @@ describe('EdgeTierControls store integration', () => {
       expect(useCanvasStore.getState().citySettings.edgeTierVisibility.crossDistrict).toBe(false)
     })
   })
-
-  // ── View mode gating ────────────────────────────────────────────
-  describe('view mode gating', () => {
-    it('only shows in city view mode', () => {
-      expect(useCanvasStore.getState().viewMode).toBe('city')
-    })
-
-    it('does not show in building view mode', () => {
-      useCanvasStore.getState().setViewMode('building')
-      expect(useCanvasStore.getState().viewMode).toBe('building')
-    })
-
-    it('preserves state when switching view modes', () => {
-      useCanvasStore.getState().toggleEdgeTierVisibility('inheritance')
-      useCanvasStore.getState().toggleTransitMapMode()
-      useCanvasStore.getState().setViewMode('building')
-      useCanvasStore.getState().setViewMode('city')
-      expect(useCanvasStore.getState().citySettings.edgeTierVisibility.inheritance).toBe(false)
-      expect(useCanvasStore.getState().citySettings.transitMapMode).toBe(true)
-    })
-  })
 })

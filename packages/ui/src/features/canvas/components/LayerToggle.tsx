@@ -14,16 +14,12 @@ import { useSkin } from '../skins'
 export function LayerToggle() {
   const visibleLayers = useCanvasStore((s) => s.visibleLayers)
   const toggleLayer = useCanvasStore((s) => s.toggleLayer)
-  const viewMode = useCanvasStore((s) => s.viewMode)
   const undergroundVisible = useCanvasStore((s) => s.citySettings.undergroundVisible)
   const externalPipesVisible = useCanvasStore((s) => s.citySettings.externalPipesVisible)
   const toggleUndergroundVisible = useCanvasStore((s) => s.toggleUndergroundVisible)
   const toggleExternalPipes = useCanvasStore((s) => s.toggleExternalPipes)
 
   const { overhead } = useSkin().texts
-
-  // Only show in city view
-  if (viewMode !== 'city') return null
 
   return (
     <div className="flex flex-col gap-2">

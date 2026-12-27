@@ -40,12 +40,8 @@ const ENCODING_OPTIONS: EncodingOption[] = [
 export function HeightEncodingSelector() {
   const heightEncoding = useCanvasStore((s) => s.citySettings.heightEncoding)
   const setHeightEncoding = useCanvasStore((s) => s.setHeightEncoding)
-  const viewMode = useCanvasStore((s) => s.viewMode)
   const { structure } = useSkin().texts
   const { churnHeight } = useIndicatorAvailability()
-
-  // Only show in city view
-  if (viewMode !== 'city') return null
 
   return (
     <div className="space-y-1" data-testid="height-encoding-selector">

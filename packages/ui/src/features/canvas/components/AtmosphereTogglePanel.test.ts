@@ -62,20 +62,4 @@ describe('AtmosphereTogglePanel store integration', () => {
     expect(atmosphereOverlays.cranes).toBe(false)
     expect(atmosphereOverlays.lighting).toBe(false)
   })
-
-  it('only shows in city view mode', () => {
-    expect(useCanvasStore.getState().viewMode).toBe('city')
-  })
-
-  it('does not show in building view mode', () => {
-    useCanvasStore.getState().setViewMode('building')
-    expect(useCanvasStore.getState().viewMode).toBe('building')
-  })
-
-  it('preserves overlay state when switching view modes', () => {
-    useCanvasStore.getState().toggleAtmosphereOverlay('deprecated')
-    useCanvasStore.getState().setViewMode('building')
-    useCanvasStore.getState().setViewMode('city')
-    expect(useCanvasStore.getState().citySettings.atmosphereOverlays.deprecated).toBe(true)
-  })
 })

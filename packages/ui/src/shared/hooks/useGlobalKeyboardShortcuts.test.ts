@@ -7,6 +7,7 @@ import { act, renderHook } from '@testing-library/react'
 import { useGlobalKeyboardShortcuts } from './useGlobalKeyboardShortcuts'
 import { useSearchStore } from '../../features/navigation/searchStore'
 import { useCanvasStore } from '../../features/canvas/store'
+import { frameCity } from '../../features/canvas/cityFraming'
 import { useUIStore } from '../stores/uiStore'
 import { useToastStore } from '../../features/feedback/toastStore'
 import type { IVMNode } from '../types'
@@ -154,87 +155,71 @@ describe('useGlobalKeyboardShortcuts', () => {
   })
 
   describe('Home key', () => {
-    it('calls onFlyToNode with root node', () => {
-      const onFlyToNode = vi.fn()
-
-      renderHook(() =>
-        useGlobalKeyboardShortcuts({
-          nodes: mockNodes,
-          onFlyToNode,
-        })
+    it('flies to the overview of the city, not to one of its files', () => {
+      const onFlyToView = vi.fn()
+      useCanvasStore.getState().setLayoutPositions(
+        new Map([
+          ['file-1', { x: 0, y: 0, z: 0 }],
+          ['class-1', { x: 100, y: 0, z: 0 }],
+        ])
       )
 
+      renderHook(() => useGlobalKeyboardShortcuts({ nodes: mockNodes, onFlyToView }))
       simulateKeyDown('Home')
 
-      expect(onFlyToNode).toHaveBeenCalledWith('file-1', { x: 0, y: 0, z: 0 })
+      expect(onFlyToView).toHaveBeenCalledTimes(1)
+      expect(onFlyToView).toHaveBeenCalledWith(
+        frameCity([
+          { x: 0, y: 0, z: 0 },
+          { x: 100, y: 0, z: 0 },
+        ])
+      )
+      // The middle of the city, 85 away from it: nowhere near a single file
+      expect(onFlyToView.mock.calls[0]?.[0].target).toEqual({ x: 50, y: 0, z: 0 })
     })
 
-    it('prefers file nodes as root', () => {
-      const onFlyToNode = vi.fn()
-      const nodesWithClassFirst: IVMNode[] = [
-        mockNodes[1]!, // class
-        mockNodes[0]!, // file
-      ]
+    it('uses the positions of the parser until the city has a layout', () => {
+      const onFlyToView = vi.fn()
 
-      renderHook(() =>
-        useGlobalKeyboardShortcuts({
-          nodes: nodesWithClassFirst,
-          onFlyToNode,
-        })
-      )
-
+      renderHook(() => useGlobalKeyboardShortcuts({ nodes: mockNodes, onFlyToView }))
       simulateKeyDown('Home')
 
-      // Should still find the file node
-      expect(onFlyToNode).toHaveBeenCalledWith('file-1', { x: 0, y: 0, z: 0 })
+      expect(onFlyToView).toHaveBeenCalledWith(
+        frameCity([
+          { x: 0, y: 0, z: 0 },
+          { x: 1, y: 1, z: 1 },
+        ])
+      )
     })
 
-    it('does nothing when no nodes provided', () => {
-      const onFlyToNode = vi.fn()
+    it('works when the city is empty', () => {
+      const onFlyToView = vi.fn()
 
-      renderHook(() =>
-        useGlobalKeyboardShortcuts({
-          nodes: [],
-          onFlyToNode,
-        })
-      )
-
+      renderHook(() => useGlobalKeyboardShortcuts({ nodes: [], onFlyToView }))
       simulateKeyDown('Home')
 
-      expect(onFlyToNode).not.toHaveBeenCalled()
+      expect(onFlyToView).toHaveBeenCalledWith(frameCity([]))
     })
 
     it('does not trigger when modal is open', () => {
-      const onFlyToNode = vi.fn()
+      const onFlyToView = vi.fn()
       useSearchStore.getState().openSearch()
 
-      renderHook(() =>
-        useGlobalKeyboardShortcuts({
-          nodes: mockNodes,
-          onFlyToNode,
-        })
-      )
-
+      renderHook(() => useGlobalKeyboardShortcuts({ nodes: mockNodes, onFlyToView }))
       simulateKeyDown('Home')
 
-      expect(onFlyToNode).not.toHaveBeenCalled()
+      expect(onFlyToView).not.toHaveBeenCalled()
     })
 
     it('does not trigger when typing in input', () => {
-      const onFlyToNode = vi.fn()
+      const onFlyToView = vi.fn()
       const input = document.createElement('input')
       document.body.appendChild(input)
 
-      renderHook(() =>
-        useGlobalKeyboardShortcuts({
-          nodes: mockNodes,
-          onFlyToNode,
-        })
-      )
-
+      renderHook(() => useGlobalKeyboardShortcuts({ nodes: mockNodes, onFlyToView }))
       simulateKeyDown('Home', { target: input })
 
-      expect(onFlyToNode).not.toHaveBeenCalled()
+      expect(onFlyToView).not.toHaveBeenCalled()
 
       document.body.removeChild(input)
     })

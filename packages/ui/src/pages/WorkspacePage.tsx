@@ -75,7 +75,7 @@ export function WorkspacePage() {
   useSharedViewpointLink()
 
   // Camera flight animation for search results
-  const { flyToNode, cancelFlight } = useCameraFlight()
+  const { flyToNode, flyToView, cancelFlight } = useCameraFlight()
 
   // Live collaboration: connects only while the user is in a session. A session is per codebase:
   // camera positions only mean something in the layout of the codebase they were taken in.
@@ -84,18 +84,16 @@ export function WorkspacePage() {
   // Global keyboard shortcuts (ESC, Home, C, X, U, S, ?, Ctrl+Shift+S)
   useGlobalKeyboardShortcuts({
     nodes: parseResult?.graph.nodes ?? [],
-    onFlyToNode: flyToNode,
+    onFlyToView: flyToView,
   })
 
   // Handle node selection from search modal
   const handleSearchNodeSelect = useCallback(
     (nodeId: string, position?: Position3D) => {
-      // Prefer layout positions (from CityView/BuildingView), fall back to graph node position
+      // Prefer layout positions (from CityView), fall back to graph node position
       const layoutPos = useCanvasStore.getState().layoutPositions.get(nodeId)
-      const targetPos = layoutPos ?? position
-      if (targetPos) {
-        flyToNode(nodeId, targetPos)
-      }
+      // A method may have neither: the flight then goes inside the class that holds it
+      flyToNode(nodeId, layoutPos ?? position)
     },
     [flyToNode]
   )

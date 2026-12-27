@@ -13,6 +13,7 @@ import { useSkin } from '../../skins'
 import { useCityLayout } from './useCityLayout'
 import { useSavePlacement } from './placementSync'
 import { useCameraTiltAssist } from '../../hooks/useCameraTiltAssist'
+import { useDerivedViewMode } from '../../hooks/useDerivedViewMode'
 import { useFocusEscape } from '../../hooks/useFocusEscape'
 import { computeUndergroundGroundOpacity } from '../../views/heightUtils'
 
@@ -20,7 +21,7 @@ export function CityView() {
   const visibleLayers = useCanvasStore((s) => s.visibleLayers)
   const undergroundVisible = useCanvasStore((s) => s.citySettings.undergroundVisible)
 
-  const { groundWidth, groundDepth, graph, placement } = useCityLayout()
+  const { groundWidth, groundDepth, graph, placement, districts } = useCityLayout()
   useSavePlacement(graph, placement)
   const skin = useSkin()
 
@@ -32,6 +33,9 @@ export function CityView() {
     },
     [skin]
   )
+
+  // Where the camera is (over the city or inside a structure), for the HUD and for flights
+  useDerivedViewMode(districts, graph)
 
   // Tilt camera upward on node selection to reveal sky edges
   useCameraTiltAssist()

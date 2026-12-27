@@ -42,22 +42,4 @@ describe('HeightEncodingSelector store integration', () => {
     useCanvasStore.getState().reset()
     expect(useCanvasStore.getState().citySettings.heightEncoding).toBe('methodCount')
   })
-
-  it('only shows in city view mode', () => {
-    const { viewMode } = useCanvasStore.getState()
-    expect(viewMode).toBe('city')
-  })
-
-  it('does not show in building view mode', () => {
-    useCanvasStore.getState().setViewMode('building')
-    expect(useCanvasStore.getState().viewMode).toBe('building')
-    // Component returns null when viewMode !== 'city'
-  })
-
-  it('preserves heightEncoding when switching view modes', () => {
-    useCanvasStore.getState().setHeightEncoding('churn')
-    useCanvasStore.getState().setViewMode('building')
-    useCanvasStore.getState().setViewMode('city')
-    expect(useCanvasStore.getState().citySettings.heightEncoding).toBe('churn')
-  })
 })

@@ -10,7 +10,7 @@ import { withSpan } from '../../lib/telemetry'
 import { OrbitControls, FlyControls, Grid, PerspectiveCamera } from '@react-three/drei'
 import { useCanvasStore } from './store'
 import { ViewModeRenderer } from './views'
-import { TransitionOrchestrator } from './transitions'
+import { cityPoints, frameCity } from './cityFraming'
 import { FocusToggleButton } from './components/FocusToggleButton'
 import { RadialOverlay } from './components/RadialOverlay'
 import { useUIStore } from '../../shared/stores/uiStore'
@@ -50,14 +50,8 @@ function CameraController() {
 
   // Auto-fit camera when layout positions are computed
   React.useEffect(() => {
-    // Prefer layout positions (computed by CityView/BuildingView)
-    const positions =
-      layoutPositions.size > 0
-        ? Array.from(layoutPositions.values())
-        : (parseResult?.graph.nodes
-            ?.filter((n) => n.position != null)
-            .map((n) => n.position)
-            .filter((p): p is NonNullable<typeof p> => p != null) ?? [])
+    // Prefer layout positions (computed by CityView), until there are some
+    const positions = cityPoints(layoutPositions, parseResult?.graph ?? null)
 
     if (positions.length === 0) return
 
@@ -83,46 +77,9 @@ function CameraController() {
     }
     heldForRef.current = null
 
-    const xs = positions.map((p) => p.x)
-    const ys = positions.map((p) => p.y)
-    const zs = positions.map((p) => p.z)
-
-    const minX = Math.min(...xs)
-    const maxX = Math.max(...xs)
-    const minY = Math.min(...ys)
-    const maxY = Math.max(...ys)
-    const minZ = Math.min(...zs)
-    const maxZ = Math.max(...zs)
-
-    // Calculate center of bounding box
-    const centerX = (minX + maxX) / 2
-    const centerY = (minY + maxY) / 2
-    const centerZ = (minZ + maxZ) / 2
-
-    // Calculate size of bounding box
-    const sizeX = maxX - minX
-    const sizeY = maxY - minY
-    const sizeZ = maxZ - minZ
-
-    // For radial layouts, use the diagonal of the XZ plane as the spread
-    const xzSpread = Math.sqrt(sizeX * sizeX + sizeZ * sizeZ)
-    const maxSize = Math.max(xzSpread, sizeY)
-
-    // Position camera to see all nodes with padding
-    const distance = Math.max(maxSize * 0.85, 10)
-
-    // Set camera target to center of nodes
-    setCameraTarget({ x: centerX, y: centerY, z: centerZ })
-
-    // Set camera position above and angled for overview
-    setCamera({
-      position: {
-        x: centerX,
-        y: centerY + distance * 0.6,
-        z: centerZ + distance * 0.5,
-      },
-      target: { x: centerX, y: centerY, z: centerZ },
-    })
+    const view = frameCity(positions)
+    setCameraTarget(view.target)
+    setCamera(view)
   }, [layoutPositions, parseResult, setCamera, setCameraTarget])
 
   // Sync FlyControls camera position to store each frame.
@@ -189,9 +146,7 @@ function DrawCallReporter() {
 
 /** Grid under everything. The garden has a meadow instead. */
 function GridHelper() {
-  const isGarden = useCanvasStore(
-    (s) => s.activeSkin === 'gardener' && s.activeLayout === 'city' && s.viewMode === 'city'
-  )
+  const isGarden = useCanvasStore((s) => s.activeSkin === 'gardener' && s.activeLayout === 'city')
   if (isGarden) return null
   return (
     <Grid
@@ -222,9 +177,7 @@ function Scene() {
 
       <GridHelper />
 
-      {/* View mode rendering (city/building/cell) */}
       <ViewModeRenderer />
-      <TransitionOrchestrator />
 
       {/* Other people in the collaboration session */}
       <CollaborationAvatars />

@@ -40,7 +40,7 @@ const shortcutCategories: ShortcutCategory[] = [
   {
     name: 'Navigation',
     shortcuts: [
-      { keys: ['Home'], description: 'Fly to root node' },
+      { keys: ['Home'], description: 'Fly back to the city overview' },
       { keys: ['Esc'], description: 'Deselect node' },
       { keys: ['Click'], description: 'Select node' },
       { keys: ['Double-click'], description: 'Fly to node' },

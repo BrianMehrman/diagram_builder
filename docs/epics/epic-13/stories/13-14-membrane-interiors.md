@@ -1,6 +1,6 @@
 # Story 13.14: Membrane Crossing and Per-Skin Interiors
 
-Status: not-started
+Status: ready-for-dev
 
 ## Story
 
@@ -51,6 +51,8 @@ Status: not-started
 
 - Epic 8's membrane-threshold-transition (8-13) was built for the old scene-swap world — mine it for the opacity-ramp shader/material approach, but the state machine is replaced by the pure distance function.
 - The vision's full organic "organelle" language (blobs/crystals/receptors by element type) is deliberately scoped OUT here — method-level interiors first. File a follow-up epic if organelle-level (statements/variables) detail is still wanted after using this.
+- From 13-13: `canvas/hooks/structureEnvelopes.ts` has the box of every structure (`Envelope`, `EnvelopeIndex`, published in the store as `envelopes`), and `deriveViewMode` the inner core (`CELL_CORE_RATIO`). A flight to a method ends in that core. The walls are single-sided, so from inside the camera looks out through them: the interior has to be drawn.
+- Unused but kept for you: `views/MembraneTransition.tsx`, `hooks/{useViewTransition,viewTransitionUtils}.ts`, layout engines `buildingLayout` and `cellLayout`.
 
 ## Dependencies
 - 13-13 (derived viewMode, scene swap gone)

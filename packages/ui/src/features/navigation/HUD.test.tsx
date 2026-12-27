@@ -84,6 +84,20 @@ describe('HUD', () => {
     expect(screen.getByText(/Fly/)).toBeInTheDocument()
   })
 
+  it('shows where the camera is, apart from the control mode', () => {
+    render(<HUD nodes={mockNodes} />)
+    expect(screen.getByText('View')).toBeInTheDocument()
+    expect(screen.getByTestId('view-mode-value')).toHaveTextContent('City')
+
+    act(() => useCanvasStore.getState().setDerivedViewMode('building'))
+    expect(screen.getByTestId('view-mode-value')).toHaveTextContent('Building')
+
+    act(() => useCanvasStore.getState().setDerivedViewMode('cell'))
+    expect(screen.getByTestId('view-mode-value')).toHaveTextContent('Cell')
+    // The control mode is still its own row
+    expect(screen.getByText(/Orbit/)).toBeInTheDocument()
+  })
+
   // === AC-2: Dark glass styling ===
 
   it('has dark glass background styling', () => {

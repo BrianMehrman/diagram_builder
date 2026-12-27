@@ -11,10 +11,8 @@ import { useCanvasStore } from '../store'
 
 export function SkinToggle() {
   const activeSkin = useCanvasStore((s) => s.activeSkin)
-  // The debug layout and the older building and cell views have no skins
-  const hasSkins = useCanvasStore(
-    (s) => s.parseResult !== null && s.activeLayout === 'city' && s.viewMode === 'city'
-  )
+  // The debug layout has no skins
+  const hasSkins = useCanvasStore((s) => s.parseResult !== null && s.activeLayout === 'city')
   if (!hasSkins) return null
 
   return (

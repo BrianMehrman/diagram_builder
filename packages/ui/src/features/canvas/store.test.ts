@@ -401,9 +401,9 @@ describe('nearestNodeId', () => {
     expect(useCanvasStore.getState().nearestNodeId).toBeNull()
   })
 
-  it('nearestNodeId is independent of focusedNodeId', () => {
+  it('nearestNodeId does not select anything', () => {
     useCanvasStore.getState().setNearestNodeId('node-nearest')
-    expect(useCanvasStore.getState().focusedNodeId).toBeNull()
+    expect(useCanvasStore.getState().selectedNodeId).toBeNull()
   })
 })
 

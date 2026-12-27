@@ -14,6 +14,8 @@
 import { describe, it, expect, beforeEach, vi, afterEach } from 'vitest'
 import { renderHook, act } from '@testing-library/react'
 import { useCanvasStore } from '../store'
+import { useCameraFlight } from '../../navigation/useCameraFlight'
+import { buildEnvelopeIndex } from './structureEnvelopes'
 import {
   useCameraTiltAssist,
   easeOutCubic,
@@ -140,11 +142,11 @@ describe('useCameraTiltAssist', () => {
     expect(rafCallbacks.length).toBe(0)
   })
 
-  it('does not tilt when not in city view mode', () => {
+  it('does not tilt when the camera is inside a structure', () => {
     renderHook(() => useCameraTiltAssist())
 
     act(() => {
-      useCanvasStore.getState().setViewMode('building', 'some-file')
+      useCanvasStore.getState().setDerivedViewMode('building')
     })
 
     act(() => {
@@ -152,6 +154,50 @@ describe('useCameraTiltAssist', () => {
     })
 
     expect(rafCallbacks.length).toBe(0)
+  })
+
+  it('does not tilt when the camera is inside a structure that the throttled mode has not noticed yet', () => {
+    renderHook(() => useCameraTiltAssist())
+    const store = useCanvasStore.getState()
+    store.setEnvelopes(
+      buildEnvelopeIndex([{ id: 'c', min: { x: -5, y: 0, z: -5 }, max: { x: 5, y: 10, z: 5 } }])
+    )
+    store.setCamera({ position: { x: 4, y: 5, z: 0 } })
+    expect(useCanvasStore.getState().viewMode).toBe('city')
+
+    act(() => {
+      useCanvasStore.getState().selectNode('node-1')
+    })
+
+    expect(rafCallbacks.length).toBe(0)
+  })
+
+  it('does not pull the camera out of the structure a flight just entered', () => {
+    mockMatchMedia(true)
+    const tilt = renderHook(() => useCameraTiltAssist())
+    const flight = renderHook(() => useCameraFlight())
+    const store = useCanvasStore.getState()
+    // A class 10 wide, and a method in it that the city has no place for
+    const nodes = [
+      { id: 'c', type: 'class', metadata: { label: 'c', path: 'c.ts' }, lod: 1 },
+      { id: 'm', type: 'method', parentId: 'c', metadata: { label: 'm', path: 'c.ts' }, lod: 1 },
+    ]
+    useCanvasStore.setState({ parseResult: { graph: { nodes, edges: [] } } as never })
+    store.setEnvelopes(
+      buildEnvelopeIndex([{ id: 'c', min: { x: -5, y: 0, z: -5 }, max: { x: 5, y: 10, z: 5 } }])
+    )
+    store.setLayoutPositions(new Map([['m', { x: 100, y: 0, z: 100 }]]))
+    store.setCamera({ position: { x: 30, y: 20, z: 30 } })
+
+    act(() => flight.result.current.flyToNode('m', { x: 100, y: 0, z: 100 }))
+
+    const { camera, viewMode } = useCanvasStore.getState()
+    expect(viewMode).toBe('cell')
+    expect(rafCallbacks.length).toBe(0)
+    // The target was not lifted by the tilt either: it looks at the middle of the class
+    expect(camera.target.y).toBeCloseTo(5)
+    tilt.unmount()
+    flight.unmount()
   })
 
   it('does not tilt during a camera flight', () => {
