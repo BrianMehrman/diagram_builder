@@ -35,7 +35,6 @@ describe('LeftPanel', () => {
     onCodebaseSelected: vi.fn(),
     refreshTrigger: 0,
     onImportSuccess: vi.fn(),
-    onImportComplete: vi.fn(),
   }
 
   beforeEach(() => {

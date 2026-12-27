@@ -25,10 +25,24 @@ import { createViewpointSchema, updateViewpointSchema } from '../validation/view
 import { ValidationError, NotFoundError, ForbiddenError } from '../errors'
 import { asyncHandler } from '../utils/async-handler'
 import { assertRepositoryAccess } from '../services/access-control'
-import type { CreateViewpointInput, UpdateViewpointInput } from '../types/viewpoint'
+import type { CreateViewpointInput, UpdateViewpointInput, Viewpoint } from '../types/viewpoint'
 
 const viewpointsRouter = Router()
 const log = createModuleLogger('viewpoints')
+
+/**
+ * The viewpoint with this id, for someone who can use its repository. Creating a viewpoint, or
+ * the viewpoint being public, is not enough: access ends when the user leaves the workspace.
+ * Share links (/share/:token) are the way to show one to people outside it.
+ */
+async function requireViewpoint(id: string, userId: string | undefined): Promise<Viewpoint> {
+  const viewpoint = await getViewpoint(id)
+  if (!viewpoint) {
+    throw new NotFoundError('Viewpoint not found', `Viewpoint with ID ${id} does not exist`)
+  }
+  await assertRepositoryAccess(viewpoint.repositoryId, userId)
+  return viewpoint
+}
 
 /**
  * POST /api/viewpoints
@@ -78,14 +92,10 @@ viewpointsRouter.get(
       throw new ValidationError('Invalid request', 'Viewpoint ID is required')
     }
 
-    const viewpoint = await getViewpoint(id)
-
-    if (!viewpoint) {
-      throw new NotFoundError('Viewpoint not found', `Viewpoint with ID ${id} does not exist`)
-    }
-
-    // Check if user has access (owner or public viewpoint)
     const userId = req.user?.userId
+    const viewpoint = await requireViewpoint(id, userId)
+
+    // Within the workspace: the creator's own, or public
     if (viewpoint.createdBy !== userId && !viewpoint.isPublic) {
       throw new ForbiddenError(
         'Access denied',
@@ -128,6 +138,8 @@ viewpointsRouter.put(
       throw new ValidationError('Invalid request', 'User ID not found in token')
     }
 
+    await requireViewpoint(id, userId)
+
     try {
       const viewpoint = await updateViewpoint(id, validation.data as UpdateViewpointInput, userId)
 
@@ -164,6 +176,8 @@ viewpointsRouter.delete(
       throw new ValidationError('Invalid request', 'User ID not found in token')
     }
 
+    await requireViewpoint(id, userId)
+
     try {
       const deleted = await deleteViewpoint(id, userId)
 
@@ -199,6 +213,8 @@ viewpointsRouter.post(
     if (!userId) {
       throw new ValidationError('Invalid request', 'User ID not found in token')
     }
+
+    await requireViewpoint(id, userId)
 
     try {
       const shareToken = await generateShareToken(id, userId)

@@ -1,9 +1,10 @@
-import { simpleGit } from 'simple-git'
+import { simpleGit, type SimpleGit } from 'simple-git'
 import fs from 'fs/promises'
 import os from 'os'
 import path from 'path'
 import { redactError, redactSecrets } from '../security/redact'
 import { validateBranchName } from '../security/url-validator'
+import { gitCredentials } from './git-credentials'
 
 /**
  * Git settings applied to every clone:
@@ -81,7 +82,7 @@ export async function cloneRepository(url: string, options: CloneOptions = {}): 
     () => false
   )
 
-  const git = simpleGit(gitOptions())
+  const git = gitForClone(url, options.auth?.token)
 
   const withHistory = (options.historyDays ?? 0) > 0 && options.depth === undefined
 
@@ -99,16 +100,9 @@ export async function cloneRepository(url: string, options: CloneOptions = {}): 
     cloneArgs.push('--depth', depth.toString())
   }
 
-  // Handle authentication if provided
-  let authUrl = url
-  if (options.auth?.token && url.startsWith('https://')) {
-    // Insert token into HTTPS URL
-    authUrl = insertTokenIntoUrl(url, options.auth.token)
-  }
-
   try {
     try {
-      await git.clone(authUrl, targetPath, cloneArgs)
+      await git.clone(url, targetPath, cloneArgs)
     } catch (error) {
       // The server may not offer partial clones, or have no commit in the window
       if (!withHistory || !/shallow|filter|no commits selected/i.test(String(error))) throw error
@@ -117,11 +111,7 @@ export async function cloneRepository(url: string, options: CloneOptions = {}): 
         (arg) =>
           !arg.startsWith('--filter') && !arg.startsWith('--shallow-since') && arg !== '--no-tags'
       )
-      await git.clone(authUrl, targetPath, [...plain, '--depth', '1'])
-    }
-    if (authUrl !== url) {
-      // The clone remembers the URL it came from, token included
-      await simpleGit(targetPath, gitOptions()).remote(['set-url', 'origin', url])
+      await git.clone(url, targetPath, [...plain, '--depth', '1'])
     }
     return targetPath
   } catch (error) {
@@ -231,15 +221,16 @@ function generateTempPath(): string {
 }
 
 /**
- * Inserts an OAuth token into an HTTPS URL
- *
- * @param url - Original URL
- * @param token - OAuth token
- * @returns URL with token
+ * Git for cloning a URL. A token is only sent over HTTPS, and never in git's arguments.
  */
-function insertTokenIntoUrl(url: string, token: string): string {
-  // Format: https://token@github.com/user/repo.git
-  const urlObj = new globalThis.URL(url)
-  urlObj.username = token
-  return urlObj.toString()
+function gitForClone(url: string, token: string | undefined): SimpleGit {
+  const base = gitOptions()
+  if (!token || !url.startsWith('https://')) return simpleGit(base)
+
+  const { env, options } = gitCredentials(url, token)
+  return simpleGit({
+    ...base,
+    ...options,
+    allowConfig: [...base.allowConfig, ...(options.allowConfig ?? [])],
+  }).env(env)
 }

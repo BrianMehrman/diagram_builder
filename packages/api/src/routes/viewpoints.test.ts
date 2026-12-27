@@ -20,6 +20,8 @@ import { errorHandler } from '../middleware/error-handler'
 import { generateToken } from '../auth/jwt'
 import type { Viewpoint } from '../types/viewpoint'
 import { startTestServer } from '../test-utils/test-server'
+import { assertRepositoryAccess } from '../services/access-control'
+import { ForbiddenError } from '../errors'
 
 // Membership is covered in access-control.test.ts and the *.membership.test.ts files
 vi.mock('../services/access-control', () => ({
@@ -629,6 +631,58 @@ describe('Viewpoint Management Endpoints', () => {
       expect(response.status).toBe(200)
       expect(response.body.count).toBe(0)
       expect(response.body.viewpoints).toHaveLength(0)
+    })
+  })
+
+  describe('a creator who no longer has access to the repository', () => {
+    let viewpointId: string
+    const auth = (): [string, string] => ['Authorization', `Bearer ${authToken}`]
+
+    beforeEach(async () => {
+      const created = await request(app)
+        .post('/api/viewpoints')
+        .set(...auth())
+        .send({
+          repositoryId: mockRepoId,
+          name: 'Before removal',
+          camera: { position: { x: 0, y: 0, z: 10 }, target: { x: 0, y: 0, z: 0 } },
+        })
+        .expect(201)
+      viewpointId = (created.body as Viewpoint).id
+      vi.mocked(assertRepositoryAccess).mockRejectedValueOnce(new ForbiddenError('Access denied'))
+    })
+
+    it('cannot read the viewpoint by id', async () => {
+      await request(app)
+        .get(`/api/viewpoints/${viewpointId}`)
+        .set(...auth())
+        .expect(403)
+      expect(assertRepositoryAccess).toHaveBeenLastCalledWith(mockRepoId, mockUserId)
+    })
+
+    it('cannot update it', async () => {
+      await request(app)
+        .put(`/api/viewpoints/${viewpointId}`)
+        .set(...auth())
+        .send({ name: 'After removal' })
+        .expect(403)
+      expect(mockViewpoints.get(viewpointId)?.name).toBe('Before removal')
+    })
+
+    it('cannot delete it', async () => {
+      await request(app)
+        .delete(`/api/viewpoints/${viewpointId}`)
+        .set(...auth())
+        .expect(403)
+      expect(mockViewpoints.has(viewpointId)).toBe(true)
+    })
+
+    it('cannot make a share link for it', async () => {
+      await request(app)
+        .post(`/api/viewpoints/${viewpointId}/share`)
+        .set(...auth())
+        .expect(403)
+      expect(mockViewpoints.get(viewpointId)?.shareToken).toBeUndefined()
     })
   })
 

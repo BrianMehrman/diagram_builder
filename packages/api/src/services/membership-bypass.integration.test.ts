@@ -220,4 +220,42 @@ describe.skipIf(process.env.NEO4J_INTEGRATION !== '1')('membership bypass (real 
       .expect(200)
     expect(JSON.stringify(graph.body)).not.toContain('node-in-b')
   })
+
+  it('a viewpoint is closed by id to people outside its workspace, even when public', async () => {
+    const { wsA, repoA } = await setup()
+    const created = await request(server)
+      .post('/api/viewpoints')
+      .set(...bearer(tokenA))
+      .send({ repositoryId: repoA, name: 'v', camera: { position, target: position } })
+      .expect(201)
+    const viewpointId = (created.body as { id: string }).id
+    ids.push(viewpointId)
+    const path = `/api/viewpoints/${viewpointId}`
+    const shared = await request(server)
+      .post(`${path}/share`)
+      .set(...bearer(tokenA))
+      .expect(200)
+
+    await request(server)
+      .get(path)
+      .set(...bearer(tokenA))
+      .expect(200)
+    await request(server)
+      .get(path)
+      .set(...bearer(tokenB))
+      .expect(403)
+
+    // Its creator loses it on leaving the workspace; the share link is meant for anyone
+    await runQuery("MATCH (w:Workspace {id: $wsA}) SET w.members = '[]'", { wsA })
+    await request(server)
+      .get(path)
+      .set(...bearer(tokenA))
+      .expect(403)
+    await request(server)
+      .delete(path)
+      .set(...bearer(tokenA))
+      .expect(403)
+    const { shareToken } = shared.body as { shareToken: string }
+    await request(server).get(`/api/viewpoints/share/${shareToken}`).expect(200)
+  })
 })

@@ -348,6 +348,9 @@ npm run test:e2e:headed
 # Debug E2E tests
 npm run test:e2e:debug
 
+# Start two built Docker images in production mode and sign in (as CI does)
+./scripts/smoke-docker.sh <api image> <ui image>
+
 # Measure load time and frame rate of a workspace (API and UI must be running)
 npm run perf -- <workspaceId> --min-fps=60
 ```

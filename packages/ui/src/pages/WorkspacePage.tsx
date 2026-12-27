@@ -63,9 +63,6 @@ export function WorkspacePage() {
   // Track if we've loaded parse result for completed status
   const loadedForCompletedRef = useRef(false)
 
-  // Track if camera should fly to root after import completes
-  const [pendingCameraFlight, setPendingCameraFlight] = useState(false)
-
   // Global search shortcut (⌘K / Ctrl+K)
   useGlobalSearchShortcut()
 
@@ -114,34 +111,6 @@ export function WorkspacePage() {
     requestFlyToNode(null)
   }, [pendingFlyToNodeId, flyToNode, requestFlyToNode])
 
-  // Handle import completion - trigger camera flight after graph loads
-  const handleImportComplete = useCallback((_repositoryId: string) => {
-    // Set flag to trigger camera flight when graph data becomes available
-    setPendingCameraFlight(true)
-  }, [])
-
-  // Effect: Trigger camera flight to root node after import completes
-  useEffect(() => {
-    if (pendingCameraFlight && parseResult?.graph.nodes && parseResult.graph.nodes.length > 0) {
-      // Find the root node - use the first file node as the entry point
-      // Files are the top-level containers in the graph structure
-      const rootNode =
-        parseResult.graph.nodes.find((node) => node.type === 'file') || parseResult.graph.nodes[0]
-
-      if (rootNode) {
-        // Prefer layout positions (from CityView), fall back to graph node position
-        const layoutPos = useCanvasStore.getState().layoutPositions.get(rootNode.id)
-        const position: Position3D = layoutPos ?? rootNode.position ?? { x: 0, y: 0, z: 0 }
-
-        // Trigger camera flight
-        flyToNode(rootNode.id, position)
-      }
-
-      // Clear the flag
-      setPendingCameraFlight(false)
-    }
-  }, [pendingCameraFlight, parseResult, flyToNode])
-
   // Everything that arrives belongs to the workspace it was asked for. Each change of workspace
   // (or leaving the page) starts a new generation, and answers of an older one are dropped.
   const generationRef = useRef(0)
@@ -161,7 +130,6 @@ export function WorkspacePage() {
       setShowSuccess(false)
       setSelectedCodebaseId(null)
       setSelectedRepositoryId(null)
-      setPendingCameraFlight(false)
       loadedForCompletedRef.current = false
       // The hold belongs to the link's own page; a switch ends it
       useCanvasStore.getState().setHoldCameraForSharedLink(false)
@@ -429,7 +397,6 @@ export function WorkspacePage() {
           onImportSuccess={() => {
             void loadWorkspace(workspace.id)
           }}
-          onImportComplete={handleImportComplete}
         />
 
         {/* Right Side Panel */}

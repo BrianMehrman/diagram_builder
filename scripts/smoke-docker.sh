@@ -1,0 +1,70 @@
+#!/usr/bin/env bash
+# Starts the two built images in production mode, with their own Neo4j and Redis, and signs in
+# through the UI in a browser. A build cannot show a blank page or an API that exits at start-up.
+#
+# Usage: ./scripts/smoke-docker.sh <api image> <ui image>
+# Needs Docker, `npm ci` and Playwright's Chromium. Uses a free port and its own container names,
+# so it can run beside a running copy of the app. Everything it starts is removed at the end.
+set -euo pipefail
+
+cd "$(dirname "$0")/.."
+api_image=${1:?api image}
+ui_image=${2:?ui image}
+run="diagram-builder-smoke-$$"
+
+export SMOKE_EMAIL=smoke@example.com
+SMOKE_PASSWORD="smoke-$(openssl rand -hex 12)"
+export SMOKE_PASSWORD
+neo4j_password="smoke-$(openssl rand -hex 12)"
+
+cleanup() {
+  code=$?
+  if [ "$code" -ne 0 ]; then
+    for name in api ui neo4j; do
+      echo "--- $name log"
+      docker logs --tail 40 "$run-$name" 2>&1 || true
+    done
+  fi
+  docker rm -fv "$run-ui" "$run-api" "$run-redis" "$run-neo4j" >/dev/null 2>&1 || true
+  docker network rm "$run" >/dev/null 2>&1 || true
+  exit "$code"
+}
+trap cleanup EXIT
+
+# wait_for <seconds> <what> <command...>
+wait_for() {
+  local limit=$1 what=$2
+  shift 2
+  for _ in $(seq "$limit"); do
+    if "$@" >/dev/null 2>&1; then
+      echo "ok   $what"
+      return 0
+    fi
+    sleep 1
+  done
+  echo "FAIL $what: not ready after ${limit}s"
+  return 1
+}
+
+docker network create "$run" >/dev/null
+docker run -d --name "$run-neo4j" --network "$run" --network-alias neo4j \
+  -e "NEO4J_AUTH=neo4j/$neo4j_password" neo4j:2026.11.0 >/dev/null
+docker run -d --name "$run-redis" --network "$run" --network-alias redis redis:7.4-alpine >/dev/null
+wait_for 90 "Neo4j answers" \
+  docker exec "$run-neo4j" cypher-shell -u neo4j -p "$neo4j_password" 'RETURN 1'
+
+# No NODE_ENV: the image must default to production
+docker run -d --name "$run-api" --network "$run" --network-alias api \
+  -e NEO4J_URI=bolt://neo4j:7687 -e NEO4J_USERNAME=neo4j -e "NEO4J_PASSWORD=$neo4j_password" \
+  -e REDIS_HOST=redis -e TRUST_PROXY=1 -e OTEL_ENABLED=false \
+  -e "JWT_SECRET=$(openssl rand -hex 32)" \
+  -e "TEST_USER_EMAIL=$SMOKE_EMAIL" -e "TEST_USER_PASSWORD=$SMOKE_PASSWORD" \
+  "$api_image" >/dev/null
+docker run -d --name "$run-ui" --network "$run" -p 127.0.0.1::80 "$ui_image" >/dev/null
+
+wait_for 60 "API is healthy" docker exec "$run-api" wget -qO- http://127.0.0.1:8741/health
+SMOKE_URL="http://$(docker port "$run-ui" 80/tcp | head -1)"
+export SMOKE_URL
+wait_for 30 "UI is served" curl -fsS "$SMOKE_URL/"
+
+node scripts/smoke-docker.mjs

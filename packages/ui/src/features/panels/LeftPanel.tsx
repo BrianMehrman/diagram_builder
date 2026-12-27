@@ -17,7 +17,6 @@ interface LeftPanelProps {
   onCodebaseSelected: (codebaseId: string) => void
   refreshTrigger: number
   onImportSuccess: () => void
-  onImportComplete: (repositoryId: string) => void
 }
 
 export function LeftPanel({
@@ -26,7 +25,6 @@ export function LeftPanel({
   onCodebaseSelected,
   refreshTrigger,
   onImportSuccess,
-  onImportComplete,
 }: LeftPanelProps) {
   const isOpen = useUIStore((state) => state.isLeftPanelOpen)
   const closePanel = useUIStore((state) => state.closeLeftPanel)
@@ -86,11 +84,7 @@ export function LeftPanel({
             <h3 className="text-xs font-semibold text-gray-400 uppercase tracking-wider">
               Actions
             </h3>
-            <ImportCodebaseButton
-              workspaceId={workspaceId}
-              onImportSuccess={onImportSuccess}
-              onImportComplete={onImportComplete}
-            />
+            <ImportCodebaseButton workspaceId={workspaceId} onImportSuccess={onImportSuccess} />
           </div>
 
           {/* Collaboration */}

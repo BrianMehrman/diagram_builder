@@ -1,7 +1,7 @@
 name: Docker Build
 
-# Builds both images to prove the Dockerfiles work. Nothing is pushed anywhere: there is no
-# registry login. To publish later, add a login step, secrets, and `push: true` on tag builds.
+# Builds both images, then starts them and signs in with a browser. Nothing is pushed anywhere:
+# there is no registry login. To publish later, add a login step, secrets, and `push: true` on tag builds.
 on:
   push:
     branches: [main, master]
@@ -10,20 +10,29 @@ on:
   pull_request:
     branches: [main, master]
 
+permissions:
+  contents: read
+
+# A new push to a pull request replaces the run of the previous one. Runs on main all finish.
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
 jobs:
   build-api:
     name: Build API Docker Image
     runs-on: ubuntu-latest
+    timeout-minutes: 15
 
     steps:
       - name: Checkout code
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7
 
       - name: Set up Docker Buildx
-        uses: docker/setup-buildx-action@v3
+        uses: docker/setup-buildx-action@v4
 
       - name: Build (no push)
-        uses: docker/build-push-action@v5
+        uses: docker/build-push-action@v7
         with:
           context: .
           file: ./docker/api/Dockerfile
@@ -35,16 +44,17 @@ jobs:
   build-ui:
     name: Build UI Docker Image
     runs-on: ubuntu-latest
+    timeout-minutes: 15
 
     steps:
       - name: Checkout code
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7
 
       - name: Set up Docker Buildx
-        uses: docker/setup-buildx-action@v3
+        uses: docker/setup-buildx-action@v4
 
       - name: Build (no push)
-        uses: docker/build-push-action@v5
+        uses: docker/build-push-action@v7
         with:
           context: .
           file: ./docker/ui/Dockerfile
@@ -52,3 +62,50 @@ jobs:
           tags: diagram-builder-ui:ci
           cache-from: type=gha,scope=ui
           cache-to: type=gha,mode=max,scope=ui
+
+  smoke:
+    name: Start Docker Images
+    runs-on: ubuntu-24.04 # Playwright 1.57 does not support 26.04, which ubuntu-latest now uses
+    timeout-minutes: 15
+    needs: [build-api, build-ui]
+
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v7
+
+      - name: Set up Docker Buildx
+        uses: docker/setup-buildx-action@v4
+
+      # Both come from the cache the build jobs just wrote
+      - name: Load the API image
+        uses: docker/build-push-action@v7
+        with:
+          context: .
+          file: ./docker/api/Dockerfile
+          load: true
+          tags: diagram-builder-api:ci
+          cache-from: type=gha,scope=api
+
+      - name: Load the UI image
+        uses: docker/build-push-action@v7
+        with:
+          context: .
+          file: ./docker/ui/Dockerfile
+          load: true
+          tags: diagram-builder-ui:ci
+          cache-from: type=gha,scope=ui
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v7
+        with:
+          node-version: 22.x
+          cache: 'npm'
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Install Chromium
+        run: npx playwright install --with-deps chromium
+
+      - name: Start the images and sign in
+        run: ./scripts/smoke-docker.sh diagram-builder-api:ci diagram-builder-ui:ci
