@@ -15,7 +15,12 @@ vi.mock('./parse-runner', () => ({
 import * as cache from '../cache/cache-utils'
 import { runQuery } from '../database/query-utils'
 import { deleteRepositoryGraph } from './graph-storage'
-import { deleteCodebase, getCodebaseById, retryCodebaseImport } from './codebase-service'
+import {
+  deleteCodebase,
+  getCodebaseById,
+  listWorkspaceCodebases,
+  retryCodebaseImport,
+} from './codebase-service'
 import { NotFoundError } from '../errors'
 
 const ofWorkspaceA = {
@@ -53,5 +58,41 @@ describe('a warm codebase cache must not skip the workspace check', () => {
 
   it('refuses a retry from another workspace', async () => {
     await expect(retryCodebaseImport('ws-B', 'cb-1')).rejects.toBeInstanceOf(NotFoundError)
+  })
+})
+
+/**
+ * A read that overlaps the last write of an import would put "processing" back after the write
+ * has cleared the cache, and everybody would see it until the entry expires.
+ */
+describe('only a finished import is cached', () => {
+  const row = (status: string, id = 'cb-1') => ({ ...ofWorkspaceA, id, status })
+
+  beforeEach(() => {
+    vi.mocked(cache.get).mockReset().mockResolvedValue(null)
+    vi.mocked(cache.set).mockClear()
+    vi.mocked(runQuery).mockReset()
+  })
+
+  it.each(['pending', 'processing'])('does not cache a codebase that is %s', async (status) => {
+    vi.mocked(runQuery).mockResolvedValue([row(status)])
+    await expect(getCodebaseById('ws-A', 'cb-1')).resolves.toMatchObject({ status })
+    expect(cache.set).not.toHaveBeenCalled()
+  })
+
+  it.each(['pending', 'processing'])(
+    'does not cache a list with one that is %s',
+    async (status) => {
+      vi.mocked(runQuery).mockResolvedValue([row('completed'), row(status, 'cb-2')])
+      await expect(listWorkspaceCodebases('ws-A')).resolves.toHaveLength(2)
+      expect(cache.set).not.toHaveBeenCalled()
+    }
+  )
+
+  it.each(['completed', 'failed'])('caches a codebase and a list that are %s', async (status) => {
+    vi.mocked(runQuery).mockResolvedValue([row(status)])
+    await getCodebaseById('ws-A', 'cb-1')
+    await listWorkspaceCodebases('ws-A')
+    expect(cache.set).toHaveBeenCalledTimes(2)
   })
 })
