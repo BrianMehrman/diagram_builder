@@ -6,6 +6,7 @@
  */
 
 import * as THREE from 'three'
+import { useXRayWall } from '../hooks/useXRayWall'
 import { isWallClickThrough } from './membraneCrossFade'
 import { useWallOpacity } from './membraneStore'
 
@@ -25,10 +26,12 @@ export interface Wall {
 }
 
 export function useWall(id: string): Wall {
-  const opacity = useWallOpacity(id)
+  const membrane = useWallOpacity(id)
+  // In x-ray mode every wall is see-through, near ones included. Only the membrane lets clicks pass.
+  const opacity = Math.min(membrane, useXRayWall())
   return {
     opacity,
     isFading: opacity < 1,
-    raycast: isWallClickThrough(opacity) ? NO_HIT : DEFAULT_RAYCAST,
+    raycast: isWallClickThrough(membrane) ? NO_HIT : DEFAULT_RAYCAST,
   }
 }

@@ -209,7 +209,7 @@ function App() {
 | Key | Action |
 |-----|--------|
 | `C` | Toggle Orbit / Fly camera control mode |
-| `X` | Toggle X-Ray mode (the walls of the nearest classes turn faint, and the methods inside show from outside) |
+| `X` | Toggle X-Ray mode (every wall turns faint and shows its outline; the nearest classes also show their methods from outside) |
 | `U` | Show or hide the underground pipes (imports and inheritance) |
 | `?` | Open keyboard shortcuts help modal |
 | `Home` | Fly back to the overview of the whole city |

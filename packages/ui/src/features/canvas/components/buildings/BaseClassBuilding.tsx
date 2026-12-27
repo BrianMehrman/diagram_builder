@@ -114,6 +114,7 @@ export function BaseClassBuilding({
           roughness={config.material.roughness}
           metalness={config.material.metalness}
           opacity={(isFocusMode ? focusOpacity : transitStyle.opacity) * wall.opacity}
+          key={String(wall.isFading)}
           transparent={isFocusMode || transitStyle.transparent || wall.isFading}
           depthWrite={!wall.isFading}
         />

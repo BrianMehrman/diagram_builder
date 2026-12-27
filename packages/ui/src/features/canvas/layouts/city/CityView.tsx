@@ -11,6 +11,7 @@ import { LodController } from '../../components/LodController'
 import { useCanvasStore } from '../../store'
 import { useSkin } from '../../skins'
 import { InteriorHost } from './InteriorHost'
+import { XRayOutlines } from './XRayOutlines'
 import { useCityLayout } from './useCityLayout'
 import { useSavePlacement } from './placementSync'
 import { useCameraTiltAssist } from '../../hooks/useCameraTiltAssist'
@@ -73,6 +74,7 @@ export function CityView() {
 
       {/* What is inside the structures near the camera (or all in x-ray mode) */}
       <InteriorHost graph={graph} />
+      <XRayOutlines />
     </group>
   )
 }

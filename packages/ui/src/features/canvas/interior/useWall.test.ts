@@ -3,6 +3,7 @@ import { beforeEach, describe, expect, it } from 'vitest'
 import * as THREE from 'three'
 import { MEMBRANE_REACH, membraneCrossFade } from './membraneCrossFade'
 import { useMembrane } from './membraneStore'
+import { useCanvasStore } from '../store'
 import { useWall } from './useWall'
 
 const fadeAt = (distance: number) => {
@@ -20,7 +21,10 @@ function isHit(raycast: THREE.Mesh['raycast']): boolean {
 }
 
 describe('useWall', () => {
-  beforeEach(() => useMembrane.getState().clear())
+  beforeEach(() => {
+    useMembrane.getState().clear()
+    useCanvasStore.getState().reset()
+  })
 
   it('is a solid wall that the pointer meets, for a structure the camera is not near', () => {
     const { result } = renderHook(() => useWall('far'))
@@ -47,5 +51,22 @@ describe('useWall', () => {
     const { result } = renderHook(() => useWall('mine'))
     act(() => useMembrane.getState().update(new Map([['other', fadeAt(0)]])))
     expect(result.current.opacity).toBe(1)
+  })
+
+  it('is see-through in x-ray mode, far from any interior, and still takes clicks', () => {
+    const { result } = renderHook(() => useWall('far'))
+    act(() => useCanvasStore.getState().toggleXRay())
+    expect(result.current.opacity).toBe(useCanvasStore.getState().xrayOpacity)
+    expect(result.current.isFading).toBe(true)
+    expect(isHit(result.current.raycast)).toBe(true)
+    act(() => useCanvasStore.getState().toggleXRay())
+    expect(result.current.opacity).toBe(1)
+  })
+
+  it('in x-ray mode, a wall that shows its interior lets the click through to the rooms', () => {
+    const { result } = renderHook(() => useWall('near'))
+    act(() => useCanvasStore.getState().toggleXRay())
+    act(() => useMembrane.getState().update(new Map([['near', fadeAt(0)]])))
+    expect(isHit(result.current.raycast)).toBe(false)
   })
 })

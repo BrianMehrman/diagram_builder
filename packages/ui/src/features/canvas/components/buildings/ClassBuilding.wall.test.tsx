@@ -91,6 +91,13 @@ describe.each(Object.entries(BUILDINGS))('%s wall', (_name, Building) => {
     expect(material.depthWrite).toBe(false)
   })
 
+  it('gets a new material when it first turns transparent: three.js keeps the opaque shader otherwise', async () => {
+    await render()
+    const solid = wall().material
+    act(() => useMembrane.getState().update(new Map([['Trio', { wall: 0.5, interior: 0.5 }]])))
+    expect(wall().material).not.toBe(solid)
+  })
+
   it('lets clicks through once it has faded', async () => {
     await render()
     act(() => useMembrane.getState().update(new Map([['Trio', { wall: 0.12, interior: 1 }]])))

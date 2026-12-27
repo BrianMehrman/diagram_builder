@@ -10,6 +10,7 @@ import { useEffect, useMemo, useState } from 'react'
 import * as THREE from 'three'
 import type { IVMGraph, IVMNode } from '../../../../shared/types'
 import { useFocusedConnections } from '../../hooks/useFocusedConnections'
+import { useXRayWall } from '../../hooks/useXRayWall'
 import { useTransitMapStyle } from '../../hooks/useTransitMapStyle'
 import { useCanvasStore } from '../../store'
 import { getDirectoryColor, getDirectoryFromLabel } from '../../views/colorUtils'
@@ -91,6 +92,7 @@ function BuildingGroup({
   const setHoveredNode = useCanvasStore((s) => s.setHoveredNode)
   const requestFlyToNode = useCanvasStore((s) => s.requestFlyToNode)
   const { geometry, color, edges } = LOOKS[kind]
+  const xray = useXRayWall()
 
   const buildings = useMemo(
     () =>
@@ -113,7 +115,7 @@ function BuildingGroup({
   const [first] = items
   if (!first) return null
   const { material } = getBuildingConfig(first.node)
-  const drawnOpacity = opacity * material.opacity
+  const drawnOpacity = opacity * material.opacity * xray
 
   return (
     <>
@@ -133,7 +135,9 @@ function BuildingGroup({
           roughness={material.roughness}
           metalness={material.metalness}
           opacity={drawnOpacity}
+          key={String(drawnOpacity < 1)}
           transparent={drawnOpacity < 1}
+          depthWrite={xray >= 1}
         />
       </InstancedBatch>
       {edges && (

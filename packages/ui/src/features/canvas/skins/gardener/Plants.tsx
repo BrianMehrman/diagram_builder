@@ -93,6 +93,9 @@ export function Plants({ plants, graph }: PlantsProps) {
   )
 }
 
+/** The least a plant's wood keeps of its opacity while its inside shows, so the plant stays in view */
+const WOOD_REST = 0.3
+
 interface PlantGroupProps {
   items: PlantItem[]
   opacity: number
@@ -111,6 +114,8 @@ function PlantGroup({ items, opacity, isSelected, hidden, wall }: PlantGroupProp
   // X-ray looks through the leaves at the branches. A plant on its own is told how much is left.
   const xrayFactor = useCanvasStore((s) => computeXRayWallOpacity(s.isXRayMode, s.xrayOpacity))
   const leafOpacity = opacity * (wall ?? xrayFactor)
+  const isFading = wall !== undefined && wall < 1
+  const woodOpacity = wall !== undefined && wall < 1 ? opacity * Math.max(wall, WOOD_REST) : opacity
 
   const limbs = useMemo(() => items.flatMap((plant) => plant.limbs), [items])
   const clumps = useMemo(() => items.flatMap((plant) => plant.clumps), [items])
@@ -146,6 +151,7 @@ function PlantGroup({ items, opacity, isSelected, hidden, wall }: PlantGroupProp
         emissive={isSelected ? '#facc15' : '#000000'}
         emissiveIntensity={isSelected ? 0.2 : 0}
         opacity={alpha}
+        key={String(alpha < 1)}
         transparent={alpha < 1}
         // A faded plant must not hide the clusters inside it
         depthWrite={!isFaded}
@@ -155,8 +161,9 @@ function PlantGroup({ items, opacity, isSelected, hidden, wall }: PlantGroupProp
 
   return (
     <>
-      {batch(LIMB, drawnLimbs, opacity)}
-      {batch(CLUMP, drawnClumps, leafOpacity, wall !== undefined && wall < 1)}
+      {/* The wood of a plant that shows its inside fades too: it must not hide the names in it */}
+      {batch(LIMB, drawnLimbs, woodOpacity, isFading)}
+      {batch(CLUMP, drawnClumps, leafOpacity, isFading)}
     </>
   )
 }

@@ -35,6 +35,35 @@ async function importRepository(page: Page, workspaceId: string, skin: string) {
   await page.waitForTimeout(2500)
 }
 
+/** The share of pixels that differ clearly between two screenshots, compared in the page */
+const differingShare = (page: Page, a: Buffer, b: Buffer) =>
+  page.evaluate(
+    async ([first, second]) => {
+      const load = async (base64: string) => {
+        const image = new Image()
+        image.src = `data:image/png;base64,${base64}`
+        await image.decode()
+        const canvas = document.createElement('canvas')
+        canvas.width = image.width
+        canvas.height = image.height
+        const context = canvas.getContext('2d')!
+        context.drawImage(image, 0, 0)
+        return context.getImageData(0, 0, image.width, image.height).data
+      }
+      const [x, y] = await Promise.all([load(first!), load(second!)])
+      let differing = 0
+      for (let i = 0; i < x.length; i += 4) {
+        const delta =
+          Math.abs(x[i]! - y[i]!) +
+          Math.abs(x[i + 1]! - y[i + 1]!) +
+          Math.abs(x[i + 2]! - y[i + 2]!)
+        if (delta > 60) differing++
+      }
+      return differing / (x.length / 4)
+    },
+    [a.toString('base64'), b.toString('base64')] as const
+  )
+
 const idOfClass = (page: Page, label: string) =>
   page.evaluate(
     (name) =>
@@ -189,7 +218,7 @@ test.describe('Interiors in a large city @P1', () => {
       page,
       testWorkspace,
       mockGraph,
-    }) => {
+    }, testInfo) => {
       test.slow()
       await page.route(`**/api/workspaces/${testWorkspace.id}/codebases`, (route) =>
         route.fulfill({
@@ -233,6 +262,23 @@ test.describe('Interiors in a large city @P1', () => {
       const shown = await page.evaluate(() => window.__membraneStore!().shown.size)
       expect(shown).toBeLessThanOrEqual(12)
       expect(await drawCalls()).toBeLessThan(600)
+
+      // From the overview every structure is see-through, not only the near ones
+      await page.evaluate(() => {
+        const store = window.__canvasStore!()
+        const { x, z } = store.layoutPositions.get('class-20-0')!
+        store.setCamera({ position: { x, y: 120, z: z + 120 }, target: { x, y: 0, z } })
+      })
+      await page.waitForTimeout(3000)
+      expect(await drawCalls()).toBeLessThan(600)
+      const withXRay = await page.screenshot()
+      await testInfo.attach(`x-ray-overview-${skin}`, { body: withXRay, contentType: 'image/png' })
+      await page.evaluate(() => window.__canvasStore!().toggleXRay())
+      await page.waitForTimeout(2000)
+      const without = await page.screenshot()
+      await testInfo.attach(`overview-${skin}`, { body: without, contentType: 'image/png' })
+      // The two pictures differ in many pixels: the city looks different with x-ray
+      expect(await differingShare(page, withXRay, without)).toBeGreaterThan(0.01)
     })
   }
 })

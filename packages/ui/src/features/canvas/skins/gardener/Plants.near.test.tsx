@@ -93,11 +93,11 @@ describe('Plants near the camera', () => {
     expect(meshes().length).toBeGreaterThan(2)
   })
 
-  it('fades only the leaves of the near plant', () => {
+  it('fades the near plant and no other', () => {
     act(() => useMembrane.getState().update(new Map([['a', { wall: 0.5, interior: 0.5 }]])))
     const opacities = leafOpacities()
     expect(opacities).toContain(0.5)
-    expect(opacities.filter((opacity) => opacity === 1).length).toBeGreaterThanOrEqual(3)
+    expect(opacities.filter((opacity) => opacity === 1).length).toBeGreaterThanOrEqual(2)
   })
 
   it('puts the plant back in the batches when the camera goes away', () => {
@@ -107,5 +107,31 @@ describe('Plants near the camera', () => {
     expect(totalDrawn()).toBe(
       plants.reduce((sum, { limbs, clumps }) => sum + limbs.length + clumps.length, 0)
     )
+  })
+
+  it('fades the wood of the near plant too, so that its own branches do not hide the names', () => {
+    const depthWrites = () => meshes().map((mesh) => (mesh.material as THREE.Material).depthWrite)
+    expect(depthWrites().every(Boolean)).toBe(true)
+    act(() => useMembrane.getState().update(new Map([['a', { wall: 0.5, interior: 0.5 }]])))
+    const batches = meshes()
+    // The two shared batches (wood and leaves of the other plants) are still solid
+    expect(batches.slice(0, 2).map((mesh) => (mesh.material as THREE.Material).depthWrite)).toEqual(
+      [true, true]
+    )
+    // The wood and the leaves of the near plant write no depth: a name behind them is not hidden
+    const own = batches.slice(2)
+    expect(own).toHaveLength(2)
+    for (const mesh of own) {
+      const material = mesh.material as THREE.MeshStandardMaterial
+      expect(material.depthWrite).toBe(false)
+      expect(material.transparent).toBe(true)
+    }
+    const [wood] = own
+    expect((wood!.material as THREE.MeshStandardMaterial).opacity).toBeLessThan(1)
+    // ... but the plant stays in view, also when its inside shows fully
+    act(() => useMembrane.getState().update(new Map([['a', { wall: 0.0, interior: 1 }]])))
+    expect(
+      (meshes().slice(2)[0]!.material as THREE.MeshStandardMaterial).opacity
+    ).toBeGreaterThanOrEqual(0.3)
   })
 })

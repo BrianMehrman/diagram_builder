@@ -9,6 +9,7 @@ import { useMemo, useState } from 'react'
 import * as THREE from 'three'
 import { useCanvasStore } from '../../store'
 import { InstancedBatch, type BatchInstance } from '../InstancedBatch'
+import { useXRayWall } from '../../hooks/useXRayWall'
 import { useTransitMapStyle } from '../../hooks/useTransitMapStyle'
 import { useFocusedConnections } from '../../hooks/useFocusedConnections'
 import {
@@ -58,7 +59,12 @@ export function FunctionShops({ shops, graph }: FunctionShopsProps) {
   )
 }
 
-function ShopGroup({ group: { shops, opacity, isSelected } }: { group: FunctionShopGroup }) {
+function ShopGroup({
+  group: { shops, opacity: groupOpacity, isSelected },
+}: {
+  group: FunctionShopGroup
+}) {
+  const opacity = groupOpacity * useXRayWall()
   const [hoveredId, setHoveredId] = useState<string | null>(null)
   const selectNode = useCanvasStore((s) => s.selectNode)
   const setHoveredNode = useCanvasStore((s) => s.setHoveredNode)
@@ -109,11 +115,19 @@ function ShopGroup({ group: { shops, opacity, isSelected } }: { group: FunctionS
           roughness={0.5}
           metalness={0.2}
           opacity={opacity}
+          key={String(opacity < 1)}
           transparent={opacity < 1}
+          depthWrite={opacity >= 1}
         />
       </InstancedBatch>
       <InstancedBatch geometry={BOX} instances={awnings}>
-        <meshStandardMaterial roughness={0.8} opacity={opacity} transparent={opacity < 1} />
+        <meshStandardMaterial
+          roughness={0.8}
+          opacity={opacity}
+          key={String(opacity < 1)}
+          transparent={opacity < 1}
+          depthWrite={opacity >= 1}
+        />
       </InstancedBatch>
     </>
   )

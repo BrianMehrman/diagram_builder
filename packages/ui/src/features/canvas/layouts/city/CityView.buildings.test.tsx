@@ -160,6 +160,21 @@ describe('CityView buildings', () => {
       expect(queryAllByTestId(/^xray-building-/)).toHaveLength(0)
     })
 
+    it('outlines every structure of the city, far or near, and nothing when x-ray is off', () => {
+      const { container, queryAllByTestId } = render(<CityView />)
+      const outlines = () => container.querySelectorAll('[name="xray-outlines"]')
+      const structures = store().envelopes.byId.size
+      expect(structures).toBeGreaterThan(0)
+      expect(outlines()).toHaveLength(0)
+      // The camera is far from all of them; the outline is for all, not the near ones
+      act(() => store().setCameraPosition({ x: 0, y: 5000, z: 0 }))
+      act(() => store().toggleXRay())
+      expect(outlines()).toHaveLength(1)
+      expect(queryAllByTestId(/^building-/).length).toBeGreaterThan(0)
+      act(() => store().toggleXRay())
+      expect(outlines()).toHaveLength(0)
+    })
+
     it('keeps the plots in x-ray mode', () => {
       store().toggleXRay()
       const { getByTestId } = render(<CityView />)

@@ -21,6 +21,7 @@ import { KIOSK_AWNING_COLOR, KIOSK_COLOR, KIOSK_HOVER_COLOR } from './kioskColor
 import { getBuildingConfig } from '../buildingGeometry'
 import { KIOSK_AWNING_OVERHANG, KIOSK_AWNING_THICKNESS } from '../../views/heightUtils'
 import { getNodeFocusOpacity } from '../../views/focusUtils'
+import { useXRayWall } from '../../hooks/useXRayWall'
 import { useTransitMapStyle } from '../../hooks/useTransitMapStyle'
 import { useFocusedConnections } from '../../hooks/useFocusedConnections'
 import type { TypedBuildingProps } from './types'
@@ -37,6 +38,7 @@ export function FunctionShop({ node, position, encodingOptions, graph }: Functio
   const setHoveredNode = useCanvasStore((s) => s.setHoveredNode)
   const requestFlyToNode = useCanvasStore((s) => s.requestFlyToNode)
   const transitStyle = useTransitMapStyle()
+  const xray = useXRayWall()
   const { directNodeIds, secondHopNodeIds } = useFocusedConnections(graph)
   const isFocusMode = selectedNodeId !== null
   const focusOpacity = getNodeFocusOpacity(node.id, selectedNodeId, directNodeIds, secondHopNodeIds)
@@ -84,8 +86,10 @@ export function FunctionShop({ node, position, encodingOptions, graph }: Functio
           emissiveIntensity={isSelected ? 0.4 : 0}
           roughness={config.material.roughness}
           metalness={config.material.metalness}
-          opacity={isFocusMode ? focusOpacity : transitStyle.opacity}
-          transparent={isFocusMode || transitStyle.transparent}
+          opacity={(isFocusMode ? focusOpacity : transitStyle.opacity) * xray}
+          key={String(xray < 1)}
+          transparent={isFocusMode || transitStyle.transparent || xray < 1}
+          depthWrite={xray >= 1}
         />
       </mesh>
 
@@ -96,8 +100,10 @@ export function FunctionShop({ node, position, encodingOptions, graph }: Functio
           color={KIOSK_AWNING_COLOR}
           roughness={0.8}
           metalness={0.0}
-          opacity={transitStyle.opacity}
-          transparent={transitStyle.transparent}
+          opacity={transitStyle.opacity * xray}
+          key={String(xray < 1)}
+          transparent={transitStyle.transparent || xray < 1}
+          depthWrite={xray >= 1}
         />
       </mesh>
 

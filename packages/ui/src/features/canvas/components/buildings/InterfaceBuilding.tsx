@@ -113,6 +113,7 @@ export function InterfaceBuilding({
                 ? transitStyle.opacity
                 : config.material.opacity) * wall.opacity
           }
+          key={String(wall.isFading)}
           transparent={
             isFocusMode || transitStyle.transparent || config.material.transparent || wall.isFading
           }
