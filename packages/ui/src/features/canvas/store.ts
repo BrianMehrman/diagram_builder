@@ -11,6 +11,7 @@ import type { Position3D } from '../../shared/types'
 import type { ClusterData } from './layouts/basic3d/clusterBuilder'
 import type { CityPlacement } from './layout/placementMemory'
 import type { SkinId } from './skins/types'
+import { latestPlacement, NO_POINTERS, pointersInto } from './openGraph'
 import { EMPTY_ENVELOPES, type EnvelopeIndex } from './hooks/structureEnvelopes'
 
 /**
@@ -442,7 +443,12 @@ export const useCanvasStore = create<CanvasState>((set) => ({
   placement: null,
   setPlacement: (placement) => set({ placement }),
   setParseResult: (result, placement = null) =>
-    set({ parseResult: result, resolver: createViewResolver(result), placement }),
+    set((state) => ({
+      parseResult: result,
+      resolver: createViewResolver(result),
+      placement: latestPlacement(state.placement, placement),
+      ...pointersInto(result, state),
+    })),
   setActiveLayout: (layout) => set({ activeLayout: layout }),
   setActiveSkin: (skin) => set({ activeSkin: skin }),
 
@@ -459,30 +465,21 @@ export const useCanvasStore = create<CanvasState>((set) => ({
       layoutState: 'idle' as LayoutState,
       layoutProgress: 0,
       clusters: new Map<string, ClusterData>(),
-      selectedNodeId: null,
-      hoveredNodeId: null,
-      highlightedNodeId: null,
-      nearestNodeId: null,
+      ...NO_POINTERS,
       showRadialOverlay: false,
-      focusedGroupId: null,
       isFlying: false,
       flightTargetNodeId: null,
-      pendingFlyToNodeId: null,
     }),
 
-  // Reset
   reset: () =>
     set({
       camera: DEFAULT_CAMERA,
       holdCameraForSharedLink: false,
       controlMode: 'orbit',
-      selectedNodeId: null,
-      hoveredNodeId: null,
-      highlightedNodeId: null,
+      ...NO_POINTERS,
       showRadialOverlay: false,
       isFlying: false,
       flightTargetNodeId: null,
-      pendingFlyToNodeId: null,
       lodLevel: 1,
       lodManualOverride: false,
       viewMode: 'city' as ViewMode,
@@ -496,7 +493,6 @@ export const useCanvasStore = create<CanvasState>((set) => ({
       layoutDensity: 1.0,
       visibleLayers: { aboveGround: true },
       citySettings: { ...DEFAULT_CITY_SETTINGS },
-      nearestNodeId: null,
       activeLayout: 'city',
       activeSkin: 'architect',
       placement: null,

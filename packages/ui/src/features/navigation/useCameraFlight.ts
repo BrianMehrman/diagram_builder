@@ -230,6 +230,18 @@ export function useCameraFlight(): UseCameraFlightReturn {
     [flyTo, settleCamera, setFlightState]
   )
 
+  // Another codebase was opened during the flight: its city does not have the target. Going on
+  // would end at a place that means nothing there, and select a node that does not exist.
+  useEffect(
+    () =>
+      useCanvasStore.subscribe(({ parseResult, flightTargetNodeId }, previous) => {
+        if (parseResult === previous.parseResult || !parseResult) return
+        if (animationFrameRef.current === null || flightTargetNodeId === null) return
+        if (!parseResult.graph.nodes.some((node) => node.id === flightTargetNodeId)) cancelFlight()
+      }),
+    [cancelFlight]
+  )
+
   // ESC key listener to cancel flight
   useEffect(() => {
     const handleKeyDown = (event: KeyboardEvent) => {

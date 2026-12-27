@@ -84,4 +84,40 @@ test.describe('The city stays in place @P1', () => {
     await someoneElse.goto(`/workspace/${testWorkspace.id}`)
     expect(await storedCity(someoneElse)).toEqual(after)
   })
+
+  test('[P1] should keep the stored city, and drop the selection, when a slow graph arrives', async ({
+    page,
+    testWorkspace,
+  }, testInfo) => {
+    // Slower than the page asks for the import's status, and than the city takes to be stored
+    let downloads = 0
+    await page.route('**/api/graph/*/parse-result*', async (route) => {
+      downloads += 1
+      await new Promise((done) => setTimeout(done, 3000))
+      await route.continue()
+    })
+    const folders = ['first', 'second'].map((name) => testInfo.outputPath(name))
+    for (const folder of folders) await cp(REPOSITORY, folder, { recursive: true })
+
+    await page.goto(`/workspace/${testWorkspace.id}`)
+    await page.getByTestId('toggle-left-panel').click()
+    await importFolder(page, folders[0]!)
+    const first = await storedCity(page)
+    // Time for a second download to arrive, if there were one
+    await page.waitForTimeout(4000)
+    expect(await page.evaluate(() => window.__canvasStore!().placement?.isOwn)).toBe(true)
+    expect(downloads).toBe(1)
+
+    await page.evaluate((id) => window.__canvasStore!().selectNode(id), Object.keys(first)[0]!)
+    await importFolder(page, folders[1]!)
+    await expect
+      .poll(
+        () => page.evaluate(() => window.__canvasStore?.().parseResult?.graph.metadata.rootPath),
+        {
+          timeout: 45_000,
+        }
+      )
+      .toBe(folders[1])
+    expect(await page.evaluate(() => window.__canvasStore!().selectedNodeId)).toBeNull()
+  })
 })

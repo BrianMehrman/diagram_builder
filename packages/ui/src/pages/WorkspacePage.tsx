@@ -61,9 +61,6 @@ export function WorkspacePage() {
   const toggleRightPanel = useUIStore((state) => state.toggleRightPanel)
   const openLeftPanel = useUIStore((state) => state.openLeftPanel)
 
-  // Track if we've loaded parse result for completed status
-  const loadedForCompletedRef = useRef(false)
-
   // Global search shortcut (⌘K / Ctrl+K)
   useGlobalSearchShortcut()
 
@@ -119,7 +116,6 @@ export function WorkspacePage() {
       setShowSuccess(false)
       setSelectedCodebaseId(null)
       setSelectedRepositoryId(null)
-      loadedForCompletedRef.current = false
       // The hold belongs to the link's own page; a switch ends it
       useCanvasStore.getState().setHoldCameraForSharedLink(false)
     }
@@ -135,26 +131,21 @@ export function WorkspacePage() {
   useEffect(() => {
     if (!id) return
 
-    // If status just became 'completed' and we haven't loaded yet, load parse result
-    if (processingStatus === 'completed' && !loadedForCompletedRef.current) {
-      loadedForCompletedRef.current = true
-      void loadParseResult(id)
-      return
-    }
-
-    // Reset the ref if status goes back to pending/processing
-    if (processingStatus && processingStatus !== 'completed' && processingStatus !== 'failed') {
-      loadedForCompletedRef.current = false
-    }
-
-    // Stop polling if status is null, completed, or failed
+    // Stop polling if status is null, completed, or failed. The load that found the import
+    // completed has loaded its graph too.
     if (!processingStatus || processingStatus === 'completed' || processingStatus === 'failed') {
       return
     }
 
-    // Poll every 2 seconds while processing
+    // Poll every 2 seconds while processing. The graph of a finished import can take longer than
+    // that: the next poll waits for it, as a second load would only repeat it.
+    let isLoading = false
     const pollInterval = setInterval(() => {
-      void loadParseResult(id)
+      if (isLoading) return
+      isLoading = true
+      void loadParseResult(id).finally(() => {
+        isLoading = false
+      })
     }, 2000)
 
     return () => {

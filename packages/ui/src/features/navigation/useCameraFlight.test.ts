@@ -8,6 +8,7 @@ import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
 import { renderHook, act } from '@testing-library/react'
 import { useCameraFlight } from './useCameraFlight'
 import { useCanvasStore } from '../canvas/store'
+import { conformanceGraph, toParseResult } from '../canvas/skins/conformanceFixtures'
 import { buildEnvelopeIndex } from '../canvas/hooks/structureEnvelopes'
 
 // Mock requestAnimationFrame for predictable tests
@@ -105,6 +106,20 @@ describe('useCameraFlight', () => {
 
     // Position should have changed from initial
     expect(currentPosition).not.toEqual(initialPosition)
+  })
+
+  it('ends a flight to a node that a newly opened graph does not have', () => {
+    const { result } = renderHook(() => useCameraFlight())
+    act(() => result.current.flyToNode('node-123', { x: 10, y: 5, z: 20 }))
+    act(() => useCanvasStore.getState().setParseResult(toParseResult(conformanceGraph)))
+    expect(result.current.isFlying).toBe(false)
+  })
+
+  it('goes on with a flight to a node that the newly opened graph has', () => {
+    const { result } = renderHook(() => useCameraFlight())
+    act(() => result.current.flyToNode('ClassB', { x: 10, y: 5, z: 20 }))
+    act(() => useCanvasStore.getState().setParseResult(toParseResult(conformanceGraph)))
+    expect(result.current.isFlying).toBe(true)
   })
 
   it('teleports instantly when prefers-reduced-motion is enabled', () => {
