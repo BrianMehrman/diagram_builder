@@ -257,9 +257,9 @@ development_status:
   epic-13: in-progress
   # Epic 13-A: Skin Seam (zero visual change)
   13-1-close-review-backlog: review  # Baseline green; regression suite covers v1 only, so 13-16 added; plan corrected - COMPLETE (2026-12-26)
-  13-16-v2-city-regression-suite: ready-for-dev  # NEXT, before 13-2: tests that notice when a part of the v2 city goes missing
-  13-2-sceneskin-interface-registry: not-started  # SceneSkin type, skins registry, useSkin(), activeSkin store field
-  13-3-delete-cityversion-v1: not-started  # Remove cityVersion axis; v2 is the only city; delete UndergroundLayer
+  13-16-v2-city-regression-suite: review  # CityView suite runs on v2 and fails when a part goes missing - COMPLETE (2026-12-26)
+  13-2-sceneskin-interface-registry: review  # SceneSkin type, skins registry, useSkin(), activeSkin store field - COMPLETE (2026-12-26)
+  13-3-delete-cityversion-v1: ready-for-dev  # NEXT. Remove cityVersion axis; v2 is the only city; delete UndergroundLayer
   13-4-cityview-through-skin: not-started  # CityView renders via skin slots; zero visual diff; freeze basic3d
   13-5-skin-conformance-harness: not-started  # Parameterized suite over Object.values(skins); architect baseline
   # Epic 13-B: Deterministic Semantic Layout
