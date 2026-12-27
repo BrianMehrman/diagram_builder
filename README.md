@@ -252,7 +252,7 @@ The same codebase can be shown as a city (Architect) or as a garden (Gardener). 
 
 ### Inside a class
 
-Fly close to a class (or search for one of its methods) and its walls fade out while its methods come into view: in the city, a room for each method with the method's name on it; in the garden, a cluster of leaves for each method, with its name. Only the structures near the camera show this, so a large codebase costs no more. Click a room or a cluster to select the method. `X` (X-Ray) makes every structure of the city see-through, at any distance, and draws the outline of each at its real size, so you can still tell them apart; the nearest structures (at most 12, within 60) also show their rooms or leaf clusters from outside. A see-through structure can still be clicked. In the garden the leaves go faint and the branches stay.
+Fly close to a class (or search for one of its methods) and its walls fade out while its methods come into view: in the city, a room for each method with the method's name on it; in the garden, a cluster of leaves for each method, with its name. Only the structures near the camera show this, so a large codebase costs no more. Click a room or a cluster to select the method, double-click it to fly to it. With a method selected the city is dimmed as if its class were selected. An interface has no interior (the names of its methods are not sent to the page). `X` (X-Ray) makes every structure of the city see-through, at any distance, and draws the outline of each at its real size, so you can still tell them apart; the nearest structures (at most 12, within 60) also show their rooms or leaf clusters from outside. A see-through structure can still be clicked. In the garden the leaves (and the blossoms for nested types) go faint and the branches stay; on the roofs of the city the tiers of nested types go faint and keep an outline.
 
 ## City Indicators
 
@@ -297,6 +297,7 @@ Best for navigating through the graph like a flight simulator.
 - **R**: Move up
 - **F**: Move down
 - **Mouse**: Look around
+- A flight (double-click, search, Home) turns the camera toward its target too; after it you steer freely
 - **Movement Speed**: 10 units/second
 
 ### HUD (Heads-Up Display)

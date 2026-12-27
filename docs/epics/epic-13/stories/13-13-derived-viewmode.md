@@ -76,6 +76,11 @@ Status: review
 
 **Checks:** type-check, lint, format of the changed files, build; unit tests ui 2,433 (192 files), parser 668, api, core, cli all passed; 123 Chromium tests passed. The new E2E first failed twice in runs under load because it read the camera while the flight was still passing through the class (the camera crosses the box on the way); it now waits for the flight to end, and passed 6 of 6 alone, then in the full run.
 
+### After the review (2026-12-27)
+
+- **A double-click on a room or a cluster** asks for a flight without a layout position; `planFlight` finds the class (`navigation/usePendingFlyTo.ts`). It used to drop requests for nodes without a position, and methods have none.
+- **Fly mode:** a flight now turns the camera too. Orbit controls look at the store's target by themselves, fly controls do not, so a flight to a method could end inside the class with the camera looking the old way. `useCameraFlight` tells `canvas/hooks/flightLook.ts` where the flight looks; `useFlightLookTurn` (in `CameraController`) turns the camera toward it with a smooth pull while the flight lasts, and exactly at arrival (also for an instant flight with reduced motion). A cancelled flight leaves the camera as it is, and nothing turns the camera when no flight has been started (framing a city, a shared link). While a flight in Fly mode runs, the store decides where the camera is (the per-frame write-back from the camera is paused). Switching Orbit and Fly right after a flight does not jump: the orbit target is the flight's target. After free steering in Fly mode the store's target is still the old one, so switching to Orbit then looks at it; that is not changed here.
+
 ### File List
 
 New in `packages/ui/src/features/canvas/`: `cityFraming.ts`, `hooks/{deriveViewMode,structureEnvelopes,useDerivedViewMode}.ts`, `components/viewModeControls.test.tsx`, and tests for each. New in `features/navigation/`: `flightPlan.ts` (+ test). New: `tests/e2e/derived-view-mode.spec.ts`
