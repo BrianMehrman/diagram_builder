@@ -1,6 +1,6 @@
 # Story 13.12: Skin Toggle UI with Camera and Selection Preservation
 
-Status: not-started
+Status: ready-for-dev
 
 ## Story
 
@@ -54,6 +54,8 @@ Status: not-started
 - Zustand: keep the store `activeSkin` selector primitive (string), never select the skin object.
 
 - The keys C, X and U do nothing while a side panel is open (`useGlobalKeyboardShortcuts.ts`). Decide whether the skin key follows that rule.
+
+- From 13-11: the indicator toggles describe the city ("Cranes", "Smog", "Striped overlay"). In the garden they mean new growth, withered leaves and bare plants, so their texts should follow the skin.
 
 ## Dependencies
 - 13-9, 13-10, 13-11 (complete gardener), 13-5 (harness to extend)

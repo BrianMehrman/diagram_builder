@@ -4,6 +4,7 @@ import { CitySky } from '../layouts/city/CitySky'
 import { CityAtmosphere } from '../layouts/city/CityAtmosphere'
 import { CityUnderground } from '../components/CityUnderground'
 import { GroundPlane } from '../views/GroundPlane'
+import { GardenerAtmosphere } from './gardener/GardenerAtmosphere'
 import { GardenerOverhead } from './gardener/GardenerOverhead'
 import { GardenerUnderground } from './gardener/GardenerUnderground'
 import { Meadow } from './gardener/Meadow'
@@ -22,14 +23,13 @@ export const architectSkin: SceneSkin = {
   Ground: GroundPlane,
 }
 
-/** Still borrows its indicators from the city (story 13-11). */
 export const gardenerSkin: SceneSkin = {
   id: 'gardener',
   label: 'Gardener',
   Structures: GardenerStructures,
   Overhead: GardenerOverhead,
   Underground: GardenerUnderground,
-  Atmosphere: CityAtmosphere,
+  Atmosphere: GardenerAtmosphere,
   Ground: Meadow,
 }
 

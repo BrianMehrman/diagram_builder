@@ -1,6 +1,6 @@
 # Story 13.11: Gardener Indicators (Equal-Citizen Data Facts)
 
-Status: ready-for-dev
+Status: review
 
 ## Story
 
@@ -46,17 +46,17 @@ Status: ready-for-dev
 ## Tasks/Subtasks
 
 ### Task 1: Extract shared indicator thresholds (AC: 1, 3)
-- [ ] Use the field names under "Data fields" in AC-1 (`changeCount`, `testCoverage`, `isDeprecated`, `isExported`); the crane threshold is in `craneUtils.ts`, the smog threshold in `smogUtils.ts`
-- [ ] Locate the churn/complexity/coverage threshold logic used by CityAtmosphere (e.g. 75th-percentile smog rule); extract to shared pure functions if component-local
+- [x] Use the field names under "Data fields" in AC-1 (`changeCount`, `testCoverage`, `isDeprecated`, `isExported`); the crane threshold is in `craneUtils.ts`, the smog threshold in `smogUtils.ts`
+- [x] Locate the churn/complexity/coverage threshold logic used by CityAtmosphere (e.g. 75th-percentile smog rule); extract to shared pure functions if component-local
 
 ### Task 2: Indicator implementations (AC: 1, 2, 3, 6)
-- [ ] New-growth tint (leaf color swap in `treeGeometry`), bare-branch mode, fireflies `Points` cloud, blight palette, fruit spheres — each behind its `atmosphereOverlays` flag
+- [x] New-growth tint (leaf color swap in `treeGeometry`), bare-branch mode, fireflies `Points` cloud, blight palette, fruit spheres — each behind its `atmosphereOverlays` flag
 
 ### Task 3: Orchestrator + registry completion (AC: 4, 5)
-- [ ] `GardenerAtmosphere`; remove final alias; run full harness both skins
+- [x] `GardenerAtmosphere`; remove final alias; run full harness both skins
 
 ### Task 4: Verify (AC: 7)
-- [ ] All four CI checks
+- [x] All four CI checks
 
 ---
 
@@ -65,6 +65,34 @@ Status: ready-for-dev
 - Seeds come from `relativeId` (`layout/engines/layoutKeys.ts`), not from the node id: ids contain the folder of the import, which is a new one each time for a Git repository.
 - Deprecated-tree interaction with 13-9: bare mode must override canopy density (a deprecated class with 20 methods is still bare — deprecation wins, mirroring how stripes cover any building).
 - Fireflies: one `Points` object per tree, positions seeded per node id; do NOT animate (vision doc principle: static, calm).
+
+## Dev Agent Record
+
+### Completion Notes (2026-12-27)
+
+- **One rule for both skins:** `useIndicators` decides what is marked (from LOD 3, by toggle, only with data). The city and the garden only draw it differently. The smog rule moved from `SmogOverlay` to `smogUtils`.
+- **New growth, bare and blight** change the colors and leaves of the plants, so they are drawn by `GardenerStructures`, not `GardenerAtmosphere`. They need no extra draw calls. How plants grow is worked out apart from this, so crossing LOD 3 does not grow them again.
+- **Fireflies** are one `Points` object for the whole garden instead of one per tree (as in the dev note): one draw call. Their number follows the city's glow, so 30% coverage or less has none.
+- **Fruit** is where the city has the sign of an exported symbol (`marquee`), at the same distances. Like that sign it has no toggle, and deprecated code has none.
+- Deprecated wins over everything else; blossoms (nested types) stay on a bare plant.
+- Only plants with leaves are marked: classes, functions and interfaces, the same as in the city.
+- A bare plant shows the pointer on its wood, because it has no leaves to light up.
+- **Limit:** new growth colors the upper leaves. A plant with a single ball of leaves (an interface, a small tree) that is also in a complex folder looks yellow, not withered. The other plants of the folder still show it.
+
+**Measured** with a real import of `packages/ui/src`, software rendering, near: 187 ms without indicators, 220 ms with all; one more draw call. Coverage and deprecation were filled in by hand, because that import has none.
+
+**Checks:** type-check, lint, format, build; unit tests ui 2,410, parser 668, api 609 (39 live tests skipped; the live placement tests passed on a separate Neo4j), core 477, cli 65; 119 Chromium tests.
+
+### File List
+
+New in `packages/ui/src/features/canvas/`: `layouts/city/useIndicators.ts`; `skins/gardener/GardenerAtmosphere.tsx`, `fireflies.ts`, `plantHealth.test.ts`
+Changed: `layouts/city/CityAtmosphere.tsx`, `components/atmosphere/SmogOverlay.tsx`, `smogUtils.ts`, `skins/index.ts`, `skins/skinConformance.test.tsx`, `skins/gardener/GardenerStructures.tsx`, `Plants.tsx`, `plantItems.ts`, `plantKinds.ts`, `treeGeometry.ts`
+
+### Deployment
+
+Only the UI changes. No settings, no data, no order.
+
+---
 
 ## Dependencies
 - 13-9, 13-10

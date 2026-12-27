@@ -6,6 +6,7 @@
  */
 
 import type { IVMNode } from '../../../../shared/types'
+import type { DistrictArcMetadata } from '../../layout/engines/radialCityLayout'
 import type { DistrictLayout } from '../../layout/types'
 
 /**
@@ -113,4 +114,30 @@ export function groupNodesByDistrict(
     groups.set(district.arc.id, nodes)
   }
   return groups
+}
+
+export interface SmogDistrict {
+  district: DistrictArcMetadata
+  /** From 0.15, just above the threshold, to 0.45 */
+  opacity: number
+}
+
+/** The districts whose average complexity is in the top quarter */
+export function findSmogDistricts(
+  districts: readonly DistrictArcMetadata[],
+  nodesByDistrict: ReadonlyMap<string, IVMNode[]>
+): SmogDistrict[] {
+  const averages = districts
+    .map((district) => ({
+      district,
+      average: getAverageComplexity(nodesByDistrict.get(district.id) ?? []),
+    }))
+    .filter(({ average }) => average > 0)
+  const threshold = computeSmogThreshold(averages.map(({ average }) => average))
+  return averages
+    .filter(({ average }) => shouldShowSmog(average, threshold))
+    .map(({ district, average }) => ({
+      district,
+      opacity: computeSmogOpacity(average, threshold),
+    }))
 }

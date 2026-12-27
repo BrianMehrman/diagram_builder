@@ -4,27 +4,17 @@
  * Semi-transparent particle cloud over districts with high average
  * complexity (above 75th percentile). Visible at LOD 3+ only.
  *
- * The caller provides district arc metadata and all graph nodes;
- * this component calculates per-district averages and renders
- * sprite-based smog where thresholds are exceeded.
+ * The caller decides which districts qualify (via smogUtils).
  */
 
 import { useMemo } from 'react'
 import * as THREE from 'three'
 import { useCanvasStore } from '../../store'
-import type { IVMNode } from '../../../../shared/types'
 import type { DistrictArcMetadata } from '../../layout/engines/radialCityLayout'
-import {
-  getAverageComplexity,
-  computeSmogThreshold,
-  shouldShowSmog,
-  computeSmogOpacity,
-} from './smogUtils'
+import type { SmogDistrict } from './smogUtils'
 
 export interface SmogOverlayProps {
-  districts: DistrictArcMetadata[]
-  /** Map from district id to nodes in that district */
-  districtNodeMap: Map<string, IVMNode[]>
+  districts: readonly SmogDistrict[]
 }
 
 /** Smog color — gray-brown haze */
@@ -63,35 +53,19 @@ function generateParticlePositions(arc: DistrictArcMetadata, count: number): THR
   return positions
 }
 
-export function SmogOverlay({ districts, districtNodeMap }: SmogOverlayProps) {
+export function SmogOverlay({ districts }: SmogOverlayProps) {
   const lodLevel = useCanvasStore((s) => s.lodLevel)
   const smogEnabled = useCanvasStore((s) => s.citySettings.atmosphereOverlays.smog)
 
-  // All hooks must be called unconditionally (React rules of hooks)
-  const smogDistricts = useMemo(() => {
-    const districtAverages: { district: DistrictArcMetadata; avg: number }[] = []
-
-    for (const district of districts) {
-      const districtNodes = districtNodeMap.get(district.id) ?? []
-      if (districtNodes.length === 0) continue
-
-      const avg = getAverageComplexity(districtNodes)
-      if (avg > 0) {
-        districtAverages.push({ district, avg })
-      }
-    }
-
-    const averages = districtAverages.map((d) => d.avg)
-    const threshold = computeSmogThreshold(averages)
-
-    return districtAverages
-      .filter((d) => shouldShowSmog(d.avg, threshold))
-      .map((d) => ({
-        ...d,
-        opacity: computeSmogOpacity(d.avg, threshold),
-        particles: generateParticlePositions(d.district, PARTICLES_PER_DISTRICT),
-      }))
-  }, [districts, districtNodeMap])
+  const smogDistricts = useMemo(
+    () =>
+      districts.map(({ district, opacity }) => ({
+        district,
+        opacity,
+        particles: generateParticlePositions(district, PARTICLES_PER_DISTRICT),
+      })),
+    [districts]
+  )
 
   // AC-5: visible at LOD 3+ only
   // AC-3: toggleable via atmosphereOverlays.smog

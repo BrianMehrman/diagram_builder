@@ -61,6 +61,10 @@ export function plantKind(node: IVMNode, isBaseClass: boolean): PlantKind {
   }
 }
 
+/** Kinds with leaves: the indicators mark these, as the city marks the same nodes' buildings */
+const LEAFY: ReadonlySet<PlantKind> = new Set(['tree', 'oldGrowth', 'abstract', 'birch', 'sapling'])
+export const isLeafy = (kind: PlantKind) => LEAFY.has(kind)
+
 export function plantLook(node: IVMNode, kind: PlantKind): PlantLook {
   const look = PLANT_LOOKS[kind]
   const service = SERVICE_COLORS[String(node.metadata.properties?.infrastructureType)]

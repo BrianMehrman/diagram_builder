@@ -160,3 +160,22 @@ export function growBlossoms({ width, height }: PlantSize, levels: number): Clum
     return ball([0, y - radius, 0], radius, i / 2)
   })
 }
+
+const MAX_FRUITS = 3
+
+/** Fruit on the outside of the leaves, spread over the crown */
+export function growFruits({ clumps }: Plant, random: () => number): Clump[] {
+  const count = Math.min(MAX_FRUITS, Math.max(2, clumps.length))
+  return Array.from({ length: count }, (_, i) => clumps[Math.floor((i * clumps.length) / count)])
+    .flatMap((clump) => clump ?? [])
+    .map(({ center: [x, y, z], scale: [radius] }, i) => {
+      const angle = i * GOLDEN_ANGLE + random() * Math.PI
+      const size = Math.min(0.16, radius * 0.35)
+      const reach = radius * 0.9
+      return ball(
+        [x + Math.cos(angle) * reach, y - radius * 0.3, z + Math.sin(angle) * reach],
+        size,
+        0
+      )
+    })
+}

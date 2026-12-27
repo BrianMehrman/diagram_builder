@@ -21,6 +21,11 @@ const LIMB = new THREE.CylinderGeometry(0.68, 1, 1, 6, 1, true)
 const CLUMP = new THREE.IcosahedronGeometry(1, 1)
 const HOVER_COLOR = '#fbbf24'
 
+const highlight = (parts: BatchInstance[], id: string | null) =>
+  id === null
+    ? parts
+    : parts.map((part) => (part.id === id ? { ...part, color: HOVER_COLOR } : part))
+
 interface PlantsProps {
   plants: PlantItem[]
   graph: IVMGraph
@@ -76,15 +81,13 @@ function PlantGroup({ items, opacity, isSelected }: PlantGroupProps) {
 
   const limbs = useMemo(() => items.flatMap((plant) => plant.limbs), [items])
   const clumps = useMemo(() => items.flatMap((plant) => plant.clumps), [items])
-  const highlighted = useMemo(
-    () =>
-      hoveredId === null
-        ? clumps
-        : clumps.map((clump) =>
-            clump.id === hoveredId ? { ...clump, color: HOVER_COLOR } : clump
-          ),
-    [clumps, hoveredId]
+  // Without leaves, the wood shows that the pointer is on the plant
+  const isBareHovered = hoveredId !== null && !clumps.some(({ id }) => id === hoveredId)
+  const drawnLimbs = useMemo(
+    () => highlight(limbs, isBareHovered ? hoveredId : null),
+    [limbs, isBareHovered, hoveredId]
   )
+  const drawnClumps = useMemo(() => highlight(clumps, hoveredId), [clumps, hoveredId])
 
   const batch = (geometry: THREE.BufferGeometry, instances: BatchInstance[], alpha: number) => (
     <InstancedBatch
@@ -110,8 +113,8 @@ function PlantGroup({ items, opacity, isSelected }: PlantGroupProps) {
 
   return (
     <>
-      {batch(LIMB, limbs, opacity)}
-      {batch(CLUMP, highlighted, leafOpacity)}
+      {batch(LIMB, drawnLimbs, opacity)}
+      {batch(CLUMP, drawnClumps, leafOpacity)}
     </>
   )
 }

@@ -113,6 +113,28 @@ function Layer({ skin, name }: { skin: SceneSkin; name: LayerName }) {
   return <Slot graph={graph} />
 }
 
+/**
+ * Everything the indicators may change: the geometry and colors of structures and atmosphere.
+ * A skin is free to add something, or to change how a structure looks.
+ */
+async function appearanceOf(skin: SceneSkin, graph: IVMGraph): Promise<string> {
+  await act(async () => store().setParseResult(toParseResult(graph)))
+  const scene = await draw(
+    <>
+      <Layer skin={skin} name="Structures" />
+      <Layer skin={skin} name="Atmosphere" />
+    </>
+  )
+  const colors: string[] = []
+  scene.traverseVisible((object) => {
+    if (object instanceof THREE.InstancedMesh && object.instanceColor) {
+      colors.push(Array.from(object.instanceColor.array, (value) => value.toFixed(3)).join())
+    }
+    if (object instanceof THREE.Sprite) colors.push('sprite')
+  })
+  return JSON.stringify([countCorners(scene), colors])
+}
+
 async function cornersOf(skin: SceneSkin, name: LayerName, graph: IVMGraph): Promise<number> {
   await act(async () => store().setParseResult(toParseResult(graph)))
   return countCorners(await draw(<Layer skin={skin} name={name} />))
@@ -212,6 +234,35 @@ describe.each(Object.values(skins))('skin conformance: $id', (skin) => {
         store().toggleAtmosphereOverlay(key)
       }
       expect(await cornersOf(skin, 'Atmosphere', conformanceGraph)).toBe(0)
+    })
+  })
+
+  describe('each indicator', () => {
+    const KEYS = ['cranes', 'smog', 'lighting', 'deprecated'] as const
+    const plain = createGraph(
+      nodes.map((node) => {
+        const metadata = { ...node.metadata }
+        delete metadata.complexity
+        const { isAbstract, isExternal } = metadata.properties ?? {}
+        const properties = { ...(isAbstract && { isAbstract }), ...(isExternal && { isExternal }) }
+        return { ...node, metadata: { ...metadata, properties } }
+      }),
+      edges
+    )
+
+    it.each(KEYS)('%s changes the picture, and only when it is on and has data', async (key) => {
+      for (const each of KEYS) store().toggleAtmosphereOverlay(each)
+      const [off, plainOff] = [
+        await appearanceOf(skin, conformanceGraph),
+        await appearanceOf(skin, plain),
+      ]
+      store().toggleAtmosphereOverlay(key)
+      expect(await appearanceOf(skin, conformanceGraph)).not.toBe(off)
+      expect(await appearanceOf(skin, plain)).toBe(plainOff)
+      store().setLodLevel(2)
+      const far = await appearanceOf(skin, conformanceGraph)
+      store().toggleAtmosphereOverlay(key)
+      expect(await appearanceOf(skin, conformanceGraph)).toBe(far)
     })
   })
 
