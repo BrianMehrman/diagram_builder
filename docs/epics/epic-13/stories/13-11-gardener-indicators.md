@@ -1,6 +1,6 @@
 # Story 13.11: Gardener Indicators (Equal-Citizen Data Facts)
 
-Status: not-started
+Status: ready-for-dev
 
 ## Story
 

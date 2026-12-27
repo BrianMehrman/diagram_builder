@@ -26,10 +26,28 @@ import { InstancedBatch, type BatchInstance } from './InstancedBatch'
 
 export interface Pipe {
   id: string
+  /** Ids of the nodes at both ends */
+  source: string
+  target: string
   sourcePosition: Position3D
   targetPosition: Position3D
   /** Edge relationship type: drives color and width */
   edgeType: string
+}
+
+/** How a skin draws what is below the ground. The width is the same in all of them. */
+export interface PipeLook {
+  /** By edge type */
+  colors: Record<string, string>
+  defaultColor: string
+  /** The way of one pipe, as separate pieces: start, end, start, end, … */
+  route: (pipe: Pipe) => Array<[number, number, number]>
+}
+
+const CITY_LOOK: PipeLook = {
+  colors: PIPE_COLORS,
+  defaultColor: PIPE_DEFAULT_COLOR,
+  route: ({ sourcePosition, targetPosition }) => getPipeSegments(sourcePosition, targetPosition),
 }
 
 const PIPE_OPACITY = 0.9
@@ -39,7 +57,7 @@ const BELOW_GROUND_ORDER = -1
 /** Pipes always come up vertically, so every arrowhead points up */
 const ARROWHEAD = new ConeGeometry(0.15, 0.5, 6)
 
-export function UndergroundPipes({ pipes }: { pipes: Pipe[] }) {
+export function UndergroundPipes({ pipes, look = CITY_LOOK }: { pipes: Pipe[]; look?: PipeLook }) {
   const byType = useMemo(() => {
     const groups = new Map<string, Pipe[]>()
     for (const pipe of pipes) {
@@ -53,19 +71,24 @@ export function UndergroundPipes({ pipes }: { pipes: Pipe[] }) {
   return (
     <group name="city-underground">
       {byType.map(([edgeType, group]) => (
-        <PipesOfType key={edgeType} edgeType={edgeType} pipes={group} />
+        <PipesOfType key={edgeType} edgeType={edgeType} pipes={group} look={look} />
       ))}
     </group>
   )
 }
 
-function PipesOfType({ edgeType, pipes }: { edgeType: string; pipes: Pipe[] }) {
-  const color = PIPE_COLORS[edgeType] ?? PIPE_DEFAULT_COLOR
+function PipesOfType({
+  edgeType,
+  pipes,
+  look,
+}: {
+  edgeType: string
+  pipes: Pipe[]
+  look: PipeLook
+}) {
+  const color = look.colors[edgeType] ?? look.defaultColor
 
-  const points = useMemo(
-    () => pipes.flatMap((p) => getPipeSegments(p.sourcePosition, p.targetPosition)),
-    [pipes]
-  )
+  const points = useMemo(() => pipes.flatMap(look.route), [pipes, look])
   const arrowheads = useMemo(
     () =>
       pipes.map(

@@ -34,7 +34,9 @@ export function Plants({ plants, graph }: PlantsProps) {
   const groups = useMemo(() => {
     const byOpacity = new Map<number, PlantItem[]>()
     for (const plant of plants) {
-      byOpacity.set(plant.opacity, [...(byOpacity.get(plant.opacity) ?? []), plant])
+      const group = byOpacity.get(plant.opacity)
+      if (group) group.push(plant)
+      else byOpacity.set(plant.opacity, [plant])
     }
     return [...byOpacity].flatMap(([own, items]) =>
       groupFunctionShops(items, selectedNodeId, directNodeIds, secondHopNodeIds, opacity).map(

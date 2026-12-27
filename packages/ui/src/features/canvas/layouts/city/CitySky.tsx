@@ -11,113 +11,51 @@
  * Updated in Story 11-11 to replace SkyEdge with OverheadWire.
  */
 
-import { Html } from '@react-three/drei'
 import { OverheadWire } from '../../components/OverheadWire'
 import { GroundShadow } from '../../components/GroundShadow'
-import { useCityLayout } from './useCityLayout'
-import { useCityFiltering } from './useCityFiltering'
 import { useCanvasStore } from '../../store'
-import { classifyEdgeRouting, isEdgeVisibleForLod } from '../../views/wireUtils'
-import { getContainmentHeight, getBuildingHeight, KIOSK_HEIGHT } from '../../views/heightUtils'
-import type { IVMGraph, IVMNode } from '../../../../shared/types'
-
-/** Compute rooftop Y for a node so OverheadWire arcs start/end at the correct height. */
-function getNodeRooftopY(node: IVMNode | undefined): number {
-  if (!node) return 0
-  if (
-    node.type === 'class' ||
-    (node.metadata.properties?.isAbstract as boolean | undefined) ||
-    node.type === 'interface'
-  ) {
-    return getContainmentHeight((node.metadata.properties?.methodCount as number | undefined) ?? 0)
-  }
-  if (node.type === 'function') {
-    return KIOSK_HEIGHT
-  }
-  return getBuildingHeight(node.metadata.properties?.depth as number | undefined)
-}
+import { EdgeTypeLabel } from './EdgeTypeLabel'
+import { getNodeRooftopY, useOverheadEdges } from './useOverheadEdges'
+import type { IVMGraph } from '../../../../shared/types'
 
 interface CitySkyProps {
   graph: IVMGraph
 }
 
 export function CitySky({ graph }: CitySkyProps) {
-  const { positions, districts } = useCityLayout()
-  const { visibleEdges, nodeMap } = useCityFiltering(graph, positions, districts)
-  const edgeTierVisibility = useCanvasStore((s) => s.citySettings.edgeTierVisibility)
+  const { edges, positions, nodeMap } = useOverheadEdges(graph)
   const selectedNodeId = useCanvasStore((s) => s.selectedNodeId)
-  const lodLevel = useCanvasStore((s) => s.lodLevel)
-  // isEdgeVisibleForLod only uses the camera at LOD 4 and closer
-  const cameraPosition = useCanvasStore((s) => (s.lodLevel >= 4 ? s.camera.position : null))
-
-  // Only overhead edges (method calls, composition),
-  // gated by the crossDistrict tier toggle.
-  // Structural edges (imports, inherits, depends_on) route underground via CityUnderground.
-  const edgesToRender = visibleEdges
-    .filter((e) => {
-      // Always include edges connected to the selected node, regardless of routing
-      if (selectedNodeId !== null && (e.source === selectedNodeId || e.target === selectedNodeId)) {
-        return true
-      }
-      return classifyEdgeRouting(e.type) === 'overhead' && edgeTierVisibility.crossDistrict
-    })
-    .filter((e) =>
-      isEdgeVisibleForLod(
-        e.source,
-        e.target,
-        selectedNodeId,
-        lodLevel,
-        positions.get(e.source),
-        positions.get(e.target),
-        cameraPosition
-      )
-    )
 
   return (
     <>
       {/* Dependency edges between buildings */}
-      {edgesToRender.map((edge) => {
+      {edges.map((edge) => {
         const srcPos = positions.get(edge.source)
         const tgtPos = positions.get(edge.target)
         if (!srcPos || !tgtPos) return null
 
-        const srcNode = nodeMap.get(edge.source)
-        const tgtNode = nodeMap.get(edge.target)
+        const sourceHeight = getNodeRooftopY(nodeMap.get(edge.source))
+        const targetHeight = getNodeRooftopY(nodeMap.get(edge.target))
         return (
           <group key={edge.id}>
             <OverheadWire
               sourcePosition={srcPos}
               targetPosition={tgtPos}
-              sourceHeight={getNodeRooftopY(srcNode)}
-              targetHeight={getNodeRooftopY(tgtNode)}
+              sourceHeight={sourceHeight}
+              targetHeight={targetHeight}
               edgeType={edge.type}
             />
             <GroundShadow edge={edge} sourcePosition={srcPos} targetPosition={tgtPos} />
-            {(edge.source === selectedNodeId || edge.target === selectedNodeId) &&
-              selectedNodeId && (
-                <Html
-                  position={[
-                    (srcPos.x + tgtPos.x) / 2,
-                    Math.max(getNodeRooftopY(srcNode), getNodeRooftopY(tgtNode)) + 2,
-                    (srcPos.z + tgtPos.z) / 2,
-                  ]}
-                  center
-                  style={{ pointerEvents: 'none' }}
-                >
-                  <div
-                    style={{
-                      background: 'rgba(0,0,0,0.7)',
-                      color: '#fff',
-                      padding: '2px 6px',
-                      borderRadius: '4px',
-                      fontSize: '10px',
-                      whiteSpace: 'nowrap',
-                    }}
-                  >
-                    {edge.type}
-                  </div>
-                </Html>
-              )}
+            {(edge.source === selectedNodeId || edge.target === selectedNodeId) && (
+              <EdgeTypeLabel
+                type={edge.type}
+                position={[
+                  (srcPos.x + tgtPos.x) / 2,
+                  Math.max(sourceHeight, targetHeight) + 2,
+                  (srcPos.z + tgtPos.z) / 2,
+                ]}
+              />
+            )}
           </group>
         )
       })}

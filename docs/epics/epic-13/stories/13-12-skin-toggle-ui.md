@@ -53,5 +53,7 @@ Status: not-started
 - Gate: 13-9/13-10/13-11 aliases must all be gone — shipping a toggle where half the gardener is secretly city components undermines the whole feature.
 - Zustand: keep the store `activeSkin` selector primitive (string), never select the skin object.
 
+- The keys C, X and U do nothing while a side panel is open (`useGlobalKeyboardShortcuts.ts`). Decide whether the skin key follows that rule.
+
 ## Dependencies
 - 13-9, 13-10, 13-11 (complete gardener), 13-5 (harness to extend)

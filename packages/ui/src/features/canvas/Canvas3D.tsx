@@ -187,6 +187,28 @@ function DrawCallReporter() {
   return null
 }
 
+/** Grid under everything. The garden has a meadow instead. */
+function GridHelper() {
+  const isGarden = useCanvasStore(
+    (s) => s.activeSkin === 'gardener' && s.activeLayout === 'city' && s.viewMode === 'city'
+  )
+  if (isGarden) return null
+  return (
+    <Grid
+      args={[50, 50]}
+      cellSize={1}
+      cellThickness={0.5}
+      cellColor="#6b7280"
+      sectionSize={5}
+      sectionThickness={1}
+      sectionColor="#374151"
+      fadeDistance={100}
+      fadeStrength={1}
+      infiniteGrid
+    />
+  )
+}
+
 /**
  * Scene content
  */
@@ -198,19 +220,7 @@ function Scene() {
       <directionalLight position={[10, 10, 5]} intensity={1} />
       <directionalLight position={[-10, -10, -5]} intensity={0.3} />
 
-      {/* Grid helper */}
-      <Grid
-        args={[50, 50]}
-        cellSize={1}
-        cellThickness={0.5}
-        cellColor="#6b7280"
-        sectionSize={5}
-        sectionThickness={1}
-        sectionColor="#374151"
-        fadeDistance={100}
-        fadeStrength={1}
-        infiniteGrid
-      />
+      <GridHelper />
 
       {/* View mode rendering (city/building/cell) */}
       <ViewModeRenderer />

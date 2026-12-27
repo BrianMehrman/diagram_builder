@@ -30,6 +30,9 @@ export const PLANT_LOOKS: Record<PlantKind, PlantLook> = {
   standingStone: { wood: '#6b4f3a', clumps: ['#7c8894', '#a3aeb9'], opacity: 1 },
 }
 
+/** The same size as the city's buildings for external libraries */
+export const STANDING_STONE = { width: 1.2, height: 2 }
+
 /** Standing stones of a known kind of service have its color */
 const SERVICE_COLORS: Record<string, string> = {
   database: '#4f86b8',

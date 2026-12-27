@@ -273,8 +273,8 @@ development_status:
   13-18-structural-edges-in-imports: review  # Draw implements edges; leave out edges inside a folder - COMPLETE (2026-12-26)
   # Epic 13-C: Gardener Skin
   13-9-gardener-node-components: review  # Trees/saplings/groves for every node kind, drawn in batches - COMPLETE (2026-12-27)
-  13-10-gardener-edge-components: ready-for-dev  # NEXT. VineEdge (calls) + RootEdge (imports/inheritance); shared routing
-  13-11-gardener-indicators: not-started  # New growth/bare/fireflies/blight/fruit — parity with city indicators
+  13-10-gardener-edge-components: review  # Vines (calls), roots (imports/inheritance), meadow; one visibility rule for both skins - COMPLETE (2026-12-27)
+  13-11-gardener-indicators: ready-for-dev  # NEXT. New growth/bare/fireflies/blight/fruit — parity with city indicators
   13-12-skin-toggle-ui: not-started  # Toolbar toggle + S shortcut; camera/selection/URL preservation
   # Epic 13-D: Continuous World
   13-13-derived-viewmode: not-started  # viewMode derived from camera; delete BuildingView/CellView scene swap

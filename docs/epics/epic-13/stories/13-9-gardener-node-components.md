@@ -64,7 +64,7 @@ Status: review
 - Every plant is made of two shapes: limbs (a cylinder) and clumps (a rounded stone). That gives two draw calls for each opacity in use, for the whole garden. One new option was needed: instances of `InstancedBatch` can be turned.
 - A plant fills the box of the building it replaces (`getBuildingConfig`). Labels, signs, edges and the indicators borrowed from the city therefore fit without changes.
 - The same node always grows the same plant, also after a new import of a Git repository.
-- X-ray looks through the leaves at the branches. Selection, hover, double click, focus and the transit map mode work as in the city.
+- X-ray looks through the leaves at the branches. Selection, hover and double click work as in the city (tried in 13-10, not in this story). Focus and the transit map mode use the same code; the transit map was not tried.
 - Nested types are blossoms on top of a tree, where the city has roof gardens.
 - Names are drawn once, on the sign or on a label.
 - **Shared by both skins now:** `DistrictGrounds`, `CityLabels` and `placeNodes` were taken out of `CityBlocks` and `CityDistricts`. The city looks the same.

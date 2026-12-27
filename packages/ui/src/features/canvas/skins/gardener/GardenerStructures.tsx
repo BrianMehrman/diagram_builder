@@ -21,13 +21,11 @@ import { useCityLayout } from '../../layouts/city/useCityLayout'
 import { useCanvasStore } from '../../store'
 import { buildIncomingEdgeCounts, detectBaseClasses } from '../../views/inheritanceUtils'
 import type { SkinLayerProps } from '../types'
-import { BED_COLOR, getSoilColor, plantKind, plantLook } from './plantKinds'
+import { BED_COLOR, getSoilColor, plantKind, plantLook, STANDING_STONE } from './plantKinds'
 import { toPlantItem } from './plantItems'
 import { Plants } from './Plants'
 import { growBlossoms, growPlant } from './treeGeometry'
 
-/** The same size as the city's buildings for external libraries */
-const STANDING_STONE = { width: 1.2, height: 2 }
 const NESTING_LEVELS = 3
 const LABEL: LabelStyle = { color: '#e7f5df', fontSize: 0.3, gap: 0.3 }
 

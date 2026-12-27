@@ -68,8 +68,13 @@ const files = ['api', 'web'].map((folder) =>
 )
 
 test.describe('Underground pipes @P1', () => {
-  for (const type of ['imports', 'extends'] as const) {
-    test(`[P1] should show a pipe for ${type} that stands out from the ground`, async ({
+  for (const [skin, type] of [
+    ['architect', 'imports'],
+    ['architect', 'extends'],
+    ['gardener', 'imports'],
+    ['gardener', 'extends'],
+  ] as const) {
+    test(`[P1] ${skin}: should show a line for ${type} that stands out from the ground`, async ({
       page,
       testWorkspace,
       mockGraph,
@@ -102,6 +107,7 @@ test.describe('Underground pipes @P1', () => {
           timeout: 45_000,
         })
         .toBeGreaterThan(0)
+      await page.evaluate((id) => window.__canvasStore!().setActiveSkin(id), skin)
       const off = await picture(page)
 
       await page.keyboard.press('u')
@@ -109,10 +115,16 @@ test.describe('Underground pipes @P1', () => {
         .poll(() => page.evaluate(() => window.__canvasStore!().citySettings.undergroundVisible))
         .toBe(true)
       const pipe = await brighter(page, off, await picture(page))
-      console.log('PIPE', type, JSON.stringify(pipe))
+      console.log('PIPE', skin, type, JSON.stringify(pipe))
       expect(pipe.count).toBeGreaterThan(100)
-      if (type === 'imports') expect(pipe.blue).toBeGreaterThan(pipe.red + 40)
-      else expect(pipe.red).toBeGreaterThan(pipe.blue + 40)
+      if (type === 'imports' && skin === 'architect') {
+        expect(pipe.blue).toBeGreaterThan(pipe.red + 40)
+      } else if (type === 'imports') {
+        // Pale, where inheritance is a strong orange
+        expect(pipe.blue).toBeGreaterThan(pipe.red * 0.55)
+      } else if (skin === 'gardener') {
+        expect(pipe.blue).toBeLessThan(pipe.red * 0.5)
+      } else expect(pipe.red).toBeGreaterThan(pipe.blue + 40)
 
       await page.keyboard.press('u')
       await expect
