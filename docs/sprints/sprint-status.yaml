@@ -254,9 +254,10 @@ development_status:
   12.5-20-top-level-files-missing: done  # Top-folder files drawn as plots; rings move out to make room - COMPLETE (2026-12-26)
 
   # Epic 13: One World, Two Skins — single canonical layout, pluggable visual skins
-  epic-13: planned
+  epic-13: in-progress
   # Epic 13-A: Skin Seam (zero visual change)
-  13-1-close-review-backlog: ready-for-dev  # Gate (rescoped): statuses already closed by PR #15; verify CI green + Epic 10-1 regression suite before refactoring on top
+  13-1-close-review-backlog: review  # Baseline green; regression suite covers v1 only, so 13-16 added; plan corrected - COMPLETE (2026-12-26)
+  13-16-v2-city-regression-suite: ready-for-dev  # NEXT, before 13-2: tests that notice when a part of the v2 city goes missing
   13-2-sceneskin-interface-registry: not-started  # SceneSkin type, skins registry, useSkin(), activeSkin store field
   13-3-delete-cityversion-v1: not-started  # Remove cityVersion axis; v2 is the only city; delete UndergroundLayer
   13-4-cityview-through-skin: not-started  # CityView renders via skin slots; zero visual diff; freeze basic3d
@@ -677,6 +678,7 @@ epics:
     stories:
       # 13-A: Skin Seam
       - 13-1-close-review-backlog
+      - 13-16-v2-city-regression-suite  # runs before 13-2
       - 13-2-sceneskin-interface-registry
       - 13-3-delete-cityversion-v1
       - 13-4-cityview-through-skin
@@ -698,7 +700,8 @@ epics:
       - "Epic 10/11 review backlog closed (Story 13-1 gate)"
     notes:
       - "4 sub-epics: 13-A (Skin Seam, zero visual change), 13-B (Deterministic Layout), 13-C (Gardener Skin), 13-D (Continuous World)"
-      - "Each sub-epic is independently shippable; 13-A is protected by the Epic 10-1 CityView interaction regression suite"
+      - "All stories go on one branch, feat/epic-13-one-world-two-skins, with one PR at the end (decided 2026-12-26)"
+      - "Each sub-epic is independently shippable; 13-A is protected by the CityView regression suite once 13-16 moves it to the v2 city"
       - "basic3d frozen in 13-4: debug-only, no new features; possible future rebirth as a wireframe skin"
       - "Skin-conformance harness (13-5) is the objective definition of done for any skin"
 

@@ -51,7 +51,7 @@ Status: not-started
 ## Dev Notes
 
 - Rename decision deferred: CityView keeps its name until Phase D (13-13) retires ViewModeRenderer; renaming to WorldView now would churn the regression suite for no behavioral gain.
-- The `visibleLayers.aboveGround` gate currently wraps CityBlocks+CitySky — preserve exact gating semantics around the equivalent skin slots.
+- The `visibleLayers.aboveGround` gate currently wraps CityBlocks, CitySky and CityAtmosphere (since Epic 12.5) — preserve exact gating semantics around the equivalent skin slots.
 
 ## Dependencies
 - 13-2 (skin registry), 13-3 (single rendering path)

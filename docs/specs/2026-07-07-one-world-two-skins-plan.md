@@ -17,8 +17,22 @@
 - ESLint: no `!` non-null assertions (use guards); `@ts-expect-error` not `@ts-ignore`; `exactOptionalPropertyTypes` — conditional spread for optional props
 - Zustand: primitive selectors only (whole-object selectors cause render loops); any new store field MUST also be added to `reset()` (it enumerates fields manually)
 - Zero visual change is the Phase-A acceptance bar: the Epic 10-1 CityView interaction suite (`packages/ui/src/features/canvas/layouts/city/CityView.test.tsx`) must pass without assertion edits (except where a test asserts v1 behavior — those get deleted, not adapted)
-- Story 13-1 (verify Phase A foundations — rescoped after PR #15 closed the Epic 10/11 statuses) gates all tasks below
+- Story 13-1 (verify Phase A foundations — rescoped after PR #15 closed the Epic 10/11 statuses) and Story 13-16 (regression suite for the v2 city) gate all tasks below
 - Branch convention: `feature/<short-name>`; PR target `main`; never push to main
+
+---
+
+## Findings from Story 13-1 (2026-12-26)
+
+Checked at `963bba8`. These change the plan; the tasks below are corrected where noted.
+
+1. **The regression suite does not protect Phase A.** `CityView.test.tsx` sets `cityVersion` to `v1` before every test, and Task 5 deletes v1. Removing the v2 buildings, overhead wires, underground pipes, ground fade or x-ray, one at a time, left all 2,192 UI tests green. Switched to v2, 10 of its 33 tests fail. **Story 13-16 fixes this and comes before Task 1.**
+2. **Task 6 would have brought back a fixed bug.** Since Epic 12.5, `CityAtmosphere` is inside the above-ground gate. The task's code had it outside. Corrected below; one test does catch this.
+3. **The conformance harness (Tasks 8 and 9) would pass without drawing anything.** The slots take positions from `useCityLayout()`, which reads the store and not the `graph` prop. With an empty store there are no districts or positions. The harness must call `setParseResult(buildParseResult(graph))` first and assert that something was rendered, not only that nothing threw.
+4. **The fixture in Task 8 does not match the types.** There is no `abstract_class` node type: it is a `class` with `properties.isAbstract`. `stats` needs `totalNodes`, `totalEdges`, `nodesByType` and `edgesByType`. The `as` casts hide both. An external node (`properties.isExternal`), which 13-5 AC-2 asks for, is missing. Edges between nodes of the same district are not drawn, so the fixture needs two districts.
+5. **`implements` edges are never drawn.** The parser creates them and `CityUnderground` handles them, but `useCityFiltering` drops them first. This bug is older than Epic 13. Fixing it changes the picture, so it does not belong in Phase A. `composes` wires, shown in the layer legend, have no source: it is not an edge type.
+6. **The U key does nothing useful in v2.** It toggles `isUndergroundMode`, which only v1 tunnels and `DependencyLegend` read: the user sees "Underground mode ON" and a legend, but no pipes. The button in the panel uses `citySettings.undergroundVisible`. When Task 5 removes v1, this key and the legend lose their purpose; decide then whether U should toggle the pipes (suggested).
+7. **More becomes unused in Task 5 than it lists:** `CityEdge`, `DependencyTunnel`, `TunnelJunction`, `filterImportEdges`, `ClusterBuilding`, the clusters in `useCityFiltering`, `visibleLayers.underground` and, depending on point 6, `DependencyLegend` and `tunnelEnhancedUtils`. `UndergroundLayer` has no test file to delete. Line numbers in the tasks are out of date; search by name.
 
 ---
 
@@ -388,16 +402,16 @@ export function CityView() {
         <>
           <skin.Structures graph={graph} />
           <skin.Overhead graph={graph} />
+          <skin.Atmosphere graph={graph} />
         </>
       )}
-      <skin.Atmosphere graph={graph} />
       <skin.Underground graph={graph} />
     </group>
   )
 }
 ```
 
-Gating semantics preserved exactly: `aboveGround` wraps Structures+Overhead (as it wrapped CityBlocks+CitySky); Atmosphere and Underground stay outside it, matching the pre-task JSX.
+Gating semantics preserved exactly: `aboveGround` wraps Structures, Overhead and Atmosphere (as it wraps CityBlocks, CitySky and CityAtmosphere); Underground stays outside it, matching the pre-task JSX.
 
 - [ ] **Step 2: Regression suite must pass unmodified**
 
@@ -444,6 +458,8 @@ git commit -m "chore(layouts): freeze basic3d as debug-only view (13-4)"
 ---
 
 ### Task 8: Conformance fixture (Story 13-5)
+
+> Read findings 3 and 4 first: the code below does not match the node and stats types.
 
 **Files:**
 - Create: `packages/ui/src/features/canvas/skins/conformanceFixtures.ts`
@@ -523,6 +539,8 @@ git commit -m "test(skins): conformance fixture graph — all node kinds, both e
 ---
 
 ### Task 9: Conformance harness (Story 13-5)
+
+> Read finding 3 first: without a parse result in the store, the code below passes without drawing anything.
 
 **Files:**
 - Create: `packages/ui/src/features/canvas/skins/skinConformance.test.tsx`
