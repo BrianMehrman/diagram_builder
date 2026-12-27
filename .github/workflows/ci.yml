@@ -118,9 +118,14 @@ jobs:
       - name: Build workspace dependencies
         run: npm run build -w @diagram-builder/core -w @diagram-builder/parser
 
-      # Every *.integration.test.ts file, so a new one runs here without a change to this job
+      # The test files that are skipped without NEO4J_INTEGRATION, so a new one runs here without a
+      # change to this job. Not *.integration.test.ts: some of those are mocked and run in `test`,
+      # and beside the live tests they slow them past their time limits.
       - name: Run the live tests against Neo4j
-        run: npm test -w @diagram-builder/api -- .integration.test
+        run: |
+          files=$(cd packages/api && grep -rl --include='*.test.ts' NEO4J_INTEGRATION src)
+          echo "$files"
+          npm test -w @diagram-builder/api -- $files
         env:
           NEO4J_INTEGRATION: '1'
           NEO4J_URI: bolt://localhost:7687
