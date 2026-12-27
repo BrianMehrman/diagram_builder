@@ -440,4 +440,4 @@ Read in this order:
 
 **Last Updated:** 2026-12-26  
 **Project:** Diagram Builder - 3D Codebase Visualization  
-**Status:** Active Development (Epic 12.5 Stabilization in progress; Epics 3–12 done)
+**Status:** Active Development (Epics 3–12.5 done; Epic 13 One World, Two Skins is next)

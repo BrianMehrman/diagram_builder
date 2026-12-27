@@ -4,7 +4,7 @@
 
 project_name: diagram_builder
 sprint_start: "2025-12-29"
-current_phase: "Epic 12.5: Stabilization — in progress (20 stories). Order after it (owner decision, 2026-12-26): Epic 13 One World, Two Skins first (spec: docs/specs/2026-07-07-one-world-two-skins-design.md), then Epic 14 Semantic Code Intelligence (spec: docs/specs/2026-05-16-epic-14-semantic-code-intelligence.md)"
+current_phase: "Epic 12.5: Stabilization — done (20 stories, merged in PR #19 on 2026-12-26). Next, in this order (owner decision, 2026-12-26): Epic 13 One World, Two Skins first (spec: docs/specs/2026-07-07-one-world-two-skins-design.md), then Epic 14 Semantic Code Intelligence (spec: docs/specs/2026-05-16-epic-14-semantic-code-intelligence.md)"
 
 # Epic and Story Status Tracking
 development_status:
@@ -231,27 +231,27 @@ development_status:
   12-22-grafana-dashboard-updates: done  # Parser and UI panels added to Grafana dashboards - COMPLETE (2026-04-05)
 
   # Epic 12.5: Stabilization — found in the 2026-12-25 project review
-  epic-12.5: in-progress
-  12.5-1-import-data-integrity: review  # Metrics stored, imports isolated, duplicates removed, simple-git 4.3.0 - COMPLETE (2026-12-25)
-  12.5-2-complexity-double-counting: review  # else-if, switch cases and the function keyword no longer double-count - COMPLETE (2026-12-25)
-  12.5-3-e2e-suite-repair: review  # 88 of 88 Chromium tests pass; CI job added, first GitHub run will be on the pull request - COMPLETE (2026-12-25)
-  12.5-4-docker-mode-repair: review  # images, nginx, compose, Helm render, CI build-only, blank prod bundle and metrics fixed; import checked with init.sh --mode=docker - COMPLETE (2026-12-26)
-  12.5-5-dependency-vulnerabilities: review  # 0 production advisories (was 3 critical, 14 high); OTel 0.303, router, zod; CI audit job; OTEL_ENABLED=false fix - COMPLETE (2026-12-26)
-  12.5-6-call-edges-from-callers: review  # Calls start at the calling function/method; name-only matches unique-or-dropped, marked uncertain - COMPLETE (2026-12-26)
-  12.5-7-indicator-data: review  # changeCount, testCoverage, isDeprecated, isExported stored and read; controls disabled without data; smog fixed and seen; deprecated overlay fixed and seen (shared building size); smog districts from the layout - COMPLETE (2026-12-26)
-  12.5-8-api-hardening: review  # login, limits, import sources, membership, token redaction, child-process parse timeout - COMPLETE (2026-12-26)
-  12.5-9-repositories-route: review  # /api/repositories import route removed - COMPLETE (2026-12-26)
-  12.5-10-cli-parse: review  # parse writes json/plantuml/mermaid/drawio/gltf/svg/png; clean failures; binary tested - COMPLETE (2026-12-26)
-  12.5-11-collaboration-wiring: review  # Collaboration connected: shared protocol in core, one client path, JWT, two-browser test - COMPLETE (2026-12-26)
-  12.5-12-docs-and-tracking-cleanup: review  # TASKS.md retired, paths fixed, env templates dropped from README, Epic 14 saved; Epic 13 first - COMPLETE (2026-12-26)
-  12.5-13-react-key-warnings: review  # Key passed directly; test fails on key warnings - COMPLETE (2026-12-26)
-  12.5-14-large-file-parsing: review  # Large files parse in full; unparsed files are counted in the UI - COMPLETE (2026-12-25)
-  12.5-15-intermittent-api-tests: review  # Other programs on the Mac answered test requests; tests now bind to 127.0.0.1 - COMPLETE (2026-12-25)
-  12.5-16-import-progress: review  # Progress returned by one shared mapper; list no longer flashes to a spinner while polling - COMPLETE (2026-12-26)
-  12.5-17-shared-viewpoint-links: review  # Links validated and opened; shared camera wins over URL sync and city framing - COMPLETE (2026-12-26)
-  12.5-18-bundle-label-fonts: review  # Noto Sans served from the app; unsupported characters show as U+FFFD; no request leaves the app - COMPLETE (2026-12-26)
-  12.5-19-ui-performance: review  # 1.9 to 104 fps moving, 74 s to 1.8 s load for 3,805 nodes - COMPLETE (2026-12-25)
-  12.5-20-top-level-files-missing: review  # Top-folder files drawn as plots; rings move out to make room - COMPLETE (2026-12-26)
+  epic-12.5: done
+  12.5-1-import-data-integrity: done  # Metrics stored, imports isolated, duplicates removed, simple-git 4.3.0 - COMPLETE (2026-12-25)
+  12.5-2-complexity-double-counting: done  # else-if, switch cases and the function keyword no longer double-count - COMPLETE (2026-12-25)
+  12.5-3-e2e-suite-repair: done  # 88 of 88 Chromium tests pass; CI job added, first GitHub run will be on the pull request - COMPLETE (2026-12-25)
+  12.5-4-docker-mode-repair: done  # images, nginx, compose, Helm render, CI build-only, blank prod bundle and metrics fixed; import checked with init.sh --mode=docker - COMPLETE (2026-12-26)
+  12.5-5-dependency-vulnerabilities: done  # 0 production advisories (was 3 critical, 14 high); OTel 0.303, router, zod; CI audit job; OTEL_ENABLED=false fix - COMPLETE (2026-12-26)
+  12.5-6-call-edges-from-callers: done  # Calls start at the calling function/method; name-only matches unique-or-dropped, marked uncertain - COMPLETE (2026-12-26)
+  12.5-7-indicator-data: done  # changeCount, testCoverage, isDeprecated, isExported stored and read; controls disabled without data; smog fixed and seen; deprecated overlay fixed and seen (shared building size); smog districts from the layout - COMPLETE (2026-12-26)
+  12.5-8-api-hardening: done  # login, limits, import sources, membership, token redaction, child-process parse timeout - COMPLETE (2026-12-26)
+  12.5-9-repositories-route: done  # /api/repositories import route removed - COMPLETE (2026-12-26)
+  12.5-10-cli-parse: done  # parse writes json/plantuml/mermaid/drawio/gltf/svg/png; clean failures; binary tested - COMPLETE (2026-12-26)
+  12.5-11-collaboration-wiring: done  # Collaboration connected: shared protocol in core, one client path, JWT, two-browser test - COMPLETE (2026-12-26)
+  12.5-12-docs-and-tracking-cleanup: done  # TASKS.md retired, paths fixed, env templates dropped from README, Epic 14 saved; Epic 13 first - COMPLETE (2026-12-26)
+  12.5-13-react-key-warnings: done  # Key passed directly; test fails on key warnings - COMPLETE (2026-12-26)
+  12.5-14-large-file-parsing: done  # Large files parse in full; unparsed files are counted in the UI - COMPLETE (2026-12-25)
+  12.5-15-intermittent-api-tests: done  # Other programs on the Mac answered test requests; tests now bind to 127.0.0.1 - COMPLETE (2026-12-25)
+  12.5-16-import-progress: done  # Progress returned by one shared mapper; list no longer flashes to a spinner while polling - COMPLETE (2026-12-26)
+  12.5-17-shared-viewpoint-links: done  # Links validated and opened; shared camera wins over URL sync and city framing - COMPLETE (2026-12-26)
+  12.5-18-bundle-label-fonts: done  # Noto Sans served from the app; unsupported characters show as U+FFFD; no request leaves the app - COMPLETE (2026-12-26)
+  12.5-19-ui-performance: done  # 1.9 to 104 fps moving, 74 s to 1.8 s load for 3,805 nodes - COMPLETE (2026-12-25)
+  12.5-20-top-level-files-missing: done  # Top-folder files drawn as plots; rings move out to make room - COMPLETE (2026-12-26)
 
   # Epic 13: One World, Two Skins — single canonical layout, pluggable visual skins
   epic-13: planned
