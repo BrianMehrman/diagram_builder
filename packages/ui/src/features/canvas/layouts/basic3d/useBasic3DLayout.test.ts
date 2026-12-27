@@ -72,14 +72,14 @@ const graphWithNodes: IVMGraph = {
 }
 
 // ---------------------------------------------------------------------------
-// Mock buildRadialTree
+// Mock buildFolderLayout
 // ---------------------------------------------------------------------------
 
 const mockRadialPositions = new Map<string, Position3D>()
 let mockMaxDepth = 0
 
-vi.mock('./radialTree', () => ({
-  buildRadialTree: vi.fn((_graph: IVMGraph) => ({
+vi.mock('./folderLayout', () => ({
+  buildFolderLayout: vi.fn((_graph: IVMGraph) => ({
     positions: mockRadialPositions,
     bounds: { min: { x: 0, y: 0, z: 0 }, max: { x: 0, y: 0, z: 0 } },
     maxDepth: mockMaxDepth,
@@ -232,7 +232,7 @@ describe('useBasic3DLayout store integration', () => {
     expect(stored.get('node-a')).toEqual({ x: 1, y: 2, z: 3 })
   })
 
-  it('returns maxDepth from buildRadialTree result', async () => {
+  it('returns maxDepth from buildFolderLayout result', async () => {
     const resolver = makeMockResolver(graphWithNodes)
     useCanvasStore.setState({ resolver, lodLevel: 1 })
 
@@ -447,7 +447,7 @@ describe('useBasic3DLayout — worker flow', () => {
       })
     })
 
-    // Falls back to synchronous buildRadialTree (already mocked)
+    // Falls back to synchronous buildFolderLayout (already mocked)
     expect(useCanvasStore.getState().layoutState).toBe('ready')
   })
 

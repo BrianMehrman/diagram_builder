@@ -10,6 +10,7 @@
 import { Billboard } from '@react-three/drei'
 import { useCanvasStore } from '../../store'
 import type { ClusterData } from './clusterBuilder'
+import { MIN_CLUSTER_RADIUS } from './folderLayout'
 import { LabelText } from '../../components/labels/LabelText'
 
 // Colour per dominant node type — mirrors basic3dShapes.ts palette
@@ -32,6 +33,12 @@ function clusterColor(dominantType: string): string {
   return TYPE_COLORS[dominantType] ?? '#4A90D9'
 }
 
+/** A name is about as wide as its sphere, so names of neighbors do not run into each other */
+function labelSize(label: string, radius: number): number {
+  const widthPerLetter = 0.55
+  return Math.min(Math.max((2 * radius) / (label.length * widthPerLetter), 1.2), 8)
+}
+
 interface ClusterProxyProps {
   cluster: ClusterData
 }
@@ -40,7 +47,7 @@ function ClusterProxy({ cluster }: ClusterProxyProps) {
   const setCameraPosition = useCanvasStore((s) => s.setCameraPosition)
   const setCameraTarget = useCanvasStore((s) => s.setCameraTarget)
   const color = clusterColor(cluster.dominantType)
-  const radius = Math.max(cluster.radius, 5) // minimum visible size
+  const radius = Math.max(cluster.radius, MIN_CLUSTER_RADIUS)
   const { centroid } = cluster
 
   function handleClick() {
@@ -64,8 +71,8 @@ function ClusterProxy({ cluster }: ClusterProxyProps) {
       {/* Label */}
       <Billboard>
         <LabelText
-          position={[0, radius + 2, 0]}
-          fontSize={3}
+          position={[0, radius + 1, 0]}
+          fontSize={labelSize(cluster.label, radius)}
           color="#FFFFFF"
           anchorX="center"
           anchorY="bottom"
