@@ -11,6 +11,7 @@ import { Edges } from '@react-three/drei'
 import { BuildingLabel } from './BuildingLabel'
 import { useCanvasStore } from '../../store'
 import { useWall } from '../../interior/useWall'
+import { useDispose } from '../../hooks/useDispose'
 import { getBuildingConfig } from '../buildingGeometry'
 import {
   getDirectoryFromLabel,
@@ -74,6 +75,7 @@ export function InterfaceBuilding({
 
     return geo
   }, [width, height, floorCount, methodCount, sortedMethods])
+  useDispose(geometry)
 
   const hasFloorBands = methodCount > 0
   const wall = useWall(node.id)

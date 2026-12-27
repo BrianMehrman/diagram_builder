@@ -13,6 +13,7 @@ import * as THREE from 'three'
 import { BuildingLabel } from './BuildingLabel'
 import { useCanvasStore } from '../../store'
 import { useWall } from '../../interior/useWall'
+import { useDispose } from '../../hooks/useDispose'
 import { getBuildingConfig } from '../buildingGeometry'
 import { BASE_CLASS_COLOR, BASE_CLASS_EMISSIVE } from '../../views/colorUtils'
 import { getNodeFocusOpacity } from '../../views/focusUtils'
@@ -73,6 +74,7 @@ export function BaseClassBuilding({
 
     return geo
   }, [width, height, depth, floorCount, methodCount, sortedMethods])
+  useDispose(geometry)
 
   const hasFloorBands = methodCount > 0
   const wall = useWall(node.id)

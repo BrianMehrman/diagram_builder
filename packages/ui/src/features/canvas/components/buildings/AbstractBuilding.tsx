@@ -10,6 +10,7 @@ import * as THREE from 'three'
 import { BuildingLabel } from './BuildingLabel'
 import { useCanvasStore } from '../../store'
 import { useWall } from '../../interior/useWall'
+import { useDispose } from '../../hooks/useDispose'
 import { getBuildingConfig } from '../buildingGeometry'
 import {
   getDirectoryFromLabel,
@@ -73,6 +74,7 @@ export function AbstractBuilding({
 
     return geo
   }, [width, height, floorCount, methodCount, sortedMethods])
+  useDispose(geometry)
 
   const hasFloorBands = methodCount > 0
   const wall = useWall(node.id)
@@ -87,6 +89,7 @@ export function AbstractBuilding({
     })
     return mat
   }, [color, isSelected])
+  useDispose(dashedMaterial)
 
   // Edge geometry from cone
   const edgeGeometry = useMemo(() => {
@@ -94,6 +97,7 @@ export function AbstractBuilding({
     const edges = new THREE.EdgesGeometry(cone)
     return edges
   }, [width, height])
+  useDispose(edgeGeometry)
 
   return (
     <group position={[position.x, position.y, position.z]}>

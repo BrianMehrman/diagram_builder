@@ -21,6 +21,7 @@
  */
 
 import { useMemo } from 'react'
+import { useDispose } from '../hooks/useDispose'
 import * as THREE from 'three'
 import { useCanvasStore } from '../store'
 import {
@@ -87,7 +88,7 @@ export function OverheadWire({
     const color = getWireColor(edgeType)
     const materialType = getWireMaterialType(edgeType)
 
-    let line: THREE.Line
+    let line: THREE.Line<THREE.BufferGeometry, THREE.LineBasicMaterial>
 
     if (materialType === 'dashed') {
       // LineDashedMaterial requires computeLineDistances() after geometry is set
@@ -149,6 +150,11 @@ export function OverheadWire({
 
     return cone
   }, [sourcePosition, targetPosition, sourceHeight, targetHeight, edgeType])
+
+  useDispose(lineObject.geometry)
+  useDispose(lineObject.material)
+  useDispose(arrowObject.geometry)
+  useDispose(arrowObject.material)
 
   // LOD gate — wires visible at LOD 2+ only
   // NOTE: both useMemo hooks above must be called unconditionally (Rules of Hooks);
