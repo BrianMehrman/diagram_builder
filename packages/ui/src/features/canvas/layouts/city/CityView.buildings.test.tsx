@@ -1,0 +1,201 @@
+/**
+ * CityView building tests: plots, class/function/interface buildings, external buildings,
+ * x-ray, and the signs and labels that depend on the level of detail. Default city (v2).
+ */
+
+import { describe, it, expect, vi, beforeEach } from 'vitest'
+import { act, render } from '@testing-library/react'
+import { CityView } from './CityView'
+import { useCanvasStore } from '../../store'
+import { resetCityStore } from './cityViewTestUtils'
+
+// Leaf components are mocked by their own module paths
+vi.mock('@react-three/fiber', async () => (await import('./cityViewMocks')).fiberModule)
+vi.mock('@react-three/drei', async () => (await import('./cityViewMocks')).dreiModule)
+vi.mock('./useCityLayout', async () => (await import('./cityViewMocks')).layoutModule)
+vi.mock('../../views/GroundPlane', async () => (await import('./cityViewMocks')).groundPlaneModule)
+vi.mock(
+  '../../components/LodController',
+  async () => (await import('./cityViewMocks')).lodControllerModule
+)
+vi.mock(
+  '../../components/DistrictGround',
+  async () => (await import('./cityViewMocks')).districtGroundModule
+)
+vi.mock('../../components/FilePlots', async () => (await import('./cityViewMocks')).filePlotsModule)
+vi.mock(
+  '../../components/NearbyLabels',
+  async () => (await import('./cityViewMocks')).nearbyLabelsModule
+)
+vi.mock(
+  '../../components/buildings/FunctionShops',
+  async () => (await import('./cityViewMocks')).functionShopsModule
+)
+vi.mock(
+  '../../components/labels/LabelText',
+  async () => (await import('./cityViewMocks')).labelTextModule
+)
+vi.mock(
+  '../../components/buildings/BuildingLabel',
+  async () => (await import('./cityViewMocks')).buildingLabelModule
+)
+vi.mock(
+  '../../views/XRayBuilding',
+  async () => (await import('./cityViewMocks')).xrayBuildingModule
+)
+vi.mock(
+  '../../views/BuildingFactory',
+  async () => (await import('./cityViewMocks')).buildingFactoryModule
+)
+vi.mock(
+  '../../views/ExternalBuilding',
+  async () => (await import('./cityViewMocks')).externalBuildingModule
+)
+vi.mock(
+  '../../views/InfrastructureFactory',
+  async () => (await import('./cityViewMocks')).infrastructureFactoryModule
+)
+vi.mock(
+  '../../components/signs/renderSign',
+  async () => (await import('./cityViewMocks')).renderSignModule
+)
+vi.mock(
+  '../../components/OverheadWire',
+  async () => (await import('./cityViewMocks')).overheadWireModule
+)
+vi.mock(
+  '../../components/GroundShadow',
+  async () => (await import('./cityViewMocks')).groundShadowModule
+)
+vi.mock(
+  '../../components/UndergroundPipe',
+  async () => (await import('./cityViewMocks')).undergroundPipeModule
+)
+vi.mock(
+  '../../components/atmosphere/SmogOverlay',
+  async () => (await import('./cityViewMocks')).smogOverlayModule
+)
+vi.mock(
+  '../../components/atmosphere/ConstructionCrane',
+  async () => (await import('./cityViewMocks')).craneModule
+)
+vi.mock(
+  '../../components/atmosphere/CoverageGlow',
+  async () => (await import('./cityViewMocks')).coverageGlowModule
+)
+vi.mock(
+  '../../components/atmosphere/DeprecatedOverlay',
+  async () => (await import('./cityViewMocks')).deprecatedOverlayModule
+)
+
+const store = () => useCanvasStore.getState()
+
+beforeEach(() => {
+  resetCityStore()
+})
+
+describe('CityView buildings', () => {
+  describe('file plots and buildings', () => {
+    it('draws one land plot per file block', () => {
+      const { getAllByTestId } = render(<CityView />)
+      const plots = getAllByTestId(/^file-plot-/).map((p) => p.dataset.testid)
+      expect(plots).toEqual(['file-plot-file-a', 'file-plot-file-d'])
+    })
+
+    it('draws class, interface and abstract class buildings on the plots', () => {
+      const { getByTestId } = render(<CityView />)
+      expect(getByTestId('building-class-class-b')).not.toBeNull()
+      expect(getByTestId('building-class-class-g')).not.toBeNull()
+      expect(getByTestId('building-interface-iface-e')).not.toBeNull()
+      expect(getByTestId('building-abstract-abs-f')).not.toBeNull()
+    })
+
+    it('draws functions as shops, in one batch', () => {
+      const { getByTestId, queryByTestId } = render(<CityView />)
+      expect(getByTestId('function-shops').dataset.ids).toBe('func-c,func-h')
+      expect(queryByTestId('building-function-func-c')).toBeNull()
+    })
+
+    it('does not draw a building for a file node: the file is the plot', () => {
+      const { queryByTestId } = render(<CityView />)
+      expect(queryByTestId('building-file-file-a')).toBeNull()
+    })
+  })
+
+  describe('external buildings', () => {
+    it('draws a wireframe building for an external library', () => {
+      const { getByTestId } = render(<CityView />)
+      expect(getByTestId('external-building-ext-lib')).not.toBeNull()
+    })
+
+    it('does not draw an external library as a plot or an internal building', () => {
+      const { queryByTestId } = render(<CityView />)
+      expect(queryByTestId('file-plot-ext-lib')).toBeNull()
+      expect(queryByTestId('building-file-ext-lib')).toBeNull()
+    })
+  })
+
+  describe('x-ray', () => {
+    it('draws x-ray buildings for classes and functions, and the plots stay', () => {
+      store().toggleXRay()
+      const { getByTestId, queryAllByTestId } = render(<CityView />)
+      for (const id of ['class-b', 'abs-f', 'func-c', 'iface-e', 'class-g', 'func-h']) {
+        expect(getByTestId(`xray-building-${id}`)).not.toBeNull()
+      }
+      expect(queryAllByTestId(/^building-/)).toHaveLength(0)
+      expect(queryAllByTestId('function-shops')).toHaveLength(0)
+      expect(getByTestId('file-plot-file-a')).not.toBeNull()
+    })
+
+    it('draws the normal buildings and no x-ray buildings when x-ray is off', () => {
+      const { queryAllByTestId } = render(<CityView />)
+      expect(queryAllByTestId(/^xray-building-/)).toHaveLength(0)
+      expect(queryAllByTestId(/^building-/).length).toBeGreaterThan(0)
+    })
+
+    it('goes back to the normal buildings when x-ray is turned off', () => {
+      store().toggleXRay()
+      const { queryAllByTestId } = render(<CityView />)
+      expect(queryAllByTestId(/^xray-building-/).length).toBeGreaterThan(0)
+
+      act(() => store().toggleXRay())
+      expect(queryAllByTestId(/^xray-building-/)).toHaveLength(0)
+      expect(queryAllByTestId(/^building-/).length).toBeGreaterThan(0)
+    })
+  })
+
+  describe('signs and labels by level of detail', () => {
+    it('draws no labels or signs at LOD 1', () => {
+      store().setLodLevel(1)
+      const { queryByTestId } = render(<CityView />)
+      expect(queryByTestId('nearby-labels')).toBeNull()
+    })
+
+    it('labels each file plot with its file name from LOD 2', () => {
+      store().setLodLevel(2)
+      const { getByTestId } = render(<CityView />)
+      expect(getByTestId('label-plot-file-a').textContent).toContain('file-a')
+      expect(getByTestId('label-plot-file-d').textContent).toContain('file-d')
+    })
+
+    it('hangs a sign on a class from LOD 2', () => {
+      store().setLodLevel(2)
+      const { getByTestId } = render(<CityView />)
+      expect(getByTestId('sign-sign-class-b').dataset.visible).toBe('true')
+    })
+
+    it('names a function shop with a label from LOD 2', () => {
+      store().setLodLevel(2)
+      const { getByTestId } = render(<CityView />)
+      expect(getByTestId('label-building-func-c').textContent).toContain('func-c')
+    })
+
+    it('draws only the plot labels in x-ray mode', () => {
+      store().setLodLevel(2)
+      store().toggleXRay()
+      const { queryByTestId } = render(<CityView />)
+      expect(queryByTestId('label-plot-file-a')).not.toBeNull()
+      expect(queryByTestId('label-building-class-b')).toBeNull()
+    })
+  })
+})
