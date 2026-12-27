@@ -6,10 +6,19 @@ on:
   pull_request:
     branches: [main, master]
 
+permissions:
+  contents: read
+
+# A new push to a pull request replaces the run of the previous one. Runs on main all finish.
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
 jobs:
   test:
     name: Test & Lint
     runs-on: ubuntu-latest
+    timeout-minutes: 15
 
     strategy:
       matrix:
@@ -17,10 +26,10 @@ jobs:
 
     steps:
       - name: Checkout code
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7
 
       - name: Setup Node.js ${{ matrix.node-version }}
-        uses: actions/setup-node@v4
+        uses: actions/setup-node@v7
         with:
           node-version: ${{ matrix.node-version }}
           cache: 'npm'
@@ -46,13 +55,14 @@ jobs:
   audit:
     name: Production dependency audit
     runs-on: ubuntu-latest
+    timeout-minutes: 15
 
     steps:
       - name: Checkout code
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7
 
       - name: Setup Node.js
-        uses: actions/setup-node@v4
+        uses: actions/setup-node@v7
         with:
           node-version: 22.x
 
@@ -64,10 +74,11 @@ jobs:
   helm:
     name: Helm Chart
     runs-on: ubuntu-latest
+    timeout-minutes: 15
 
     steps:
       - name: Checkout code
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7
 
       # Renders the default, Docker Desktop and production values; no cluster or secrets needed
       - name: Render the chart and check the API pod's scratch volumes
@@ -76,6 +87,7 @@ jobs:
   integration:
     name: Neo4j Integration Tests
     runs-on: ubuntu-latest
+    timeout-minutes: 15
 
     services:
       neo4j:
@@ -92,10 +104,10 @@ jobs:
 
     steps:
       - name: Checkout code
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7
 
       - name: Setup Node.js
-        uses: actions/setup-node@v4
+        uses: actions/setup-node@v7
         with:
           node-version: 22.x
           cache: 'npm'
@@ -106,8 +118,9 @@ jobs:
       - name: Build workspace dependencies
         run: npm run build -w @diagram-builder/core -w @diagram-builder/parser
 
-      - name: Run graph storage, access control and import recovery tests against Neo4j
-        run: npm test -w @diagram-builder/api -- graph-storage access-control membership-bypass import-recovery
+      # Every *.integration.test.ts file, so a new one runs here without a change to this job
+      - name: Run the live tests against Neo4j
+        run: npm test -w @diagram-builder/api -- .integration.test
         env:
           NEO4J_INTEGRATION: '1'
           NEO4J_URI: bolt://localhost:7687
@@ -143,10 +156,10 @@ jobs:
 
     steps:
       - name: Checkout code
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7
 
       - name: Setup Node.js
-        uses: actions/setup-node@v4
+        uses: actions/setup-node@v7
         with:
           node-version: 22.x
           cache: 'npm'
@@ -171,7 +184,7 @@ jobs:
 
       - name: Upload test report
         if: ${{ !cancelled() }}
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: playwright-report
           path: |
@@ -182,14 +195,15 @@ jobs:
   build:
     name: Build All Packages
     runs-on: ubuntu-latest
+    timeout-minutes: 15
     needs: test
 
     steps:
       - name: Checkout code
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7
 
       - name: Setup Node.js
-        uses: actions/setup-node@v4
+        uses: actions/setup-node@v7
         with:
           node-version: 22.x
           cache: 'npm'
@@ -204,7 +218,7 @@ jobs:
         run: npm run build
 
       - name: Upload build artifacts
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: dist
           path: packages/*/dist
