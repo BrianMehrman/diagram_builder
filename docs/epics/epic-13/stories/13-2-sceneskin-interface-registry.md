@@ -1,6 +1,6 @@
 # Story 13.2: SceneSkin Interface, Registry, and activeSkin Store Field
 
-Status: not-started
+Status: review
 
 ## Story
 
@@ -33,19 +33,19 @@ Status: not-started
 ## Tasks/Subtasks
 
 ### Task 1: SceneSkin types (AC: 1)
-- [ ] Create `skins/types.ts` with `SkinId` and `SceneSkin`
-- [ ] JSDoc each slot with its semantic role (structures = nodes, overhead = calls, underground = imports/inheritance)
+- [x] Create `skins/types.ts` with `SkinId` and `SceneSkin`
+- [x] JSDoc each slot with its semantic role (structures = nodes, overhead = calls, underground = imports/inheritance)
 
 ### Task 2: Store field (AC: 3, 4, 5)
-- [ ] Failing test: `activeSkin` defaults to `'architect'`, `setActiveSkin('gardener')` updates it, `reset()` restores it
-- [ ] Add field + action to `packages/ui/src/features/canvas/store.ts`, including `reset()`
+- [x] Failing test: `activeSkin` defaults to `'architect'`, `setActiveSkin('gardener')` updates it, `reset()` restores it
+- [x] Add field + action to `packages/ui/src/features/canvas/store.ts`, including `reset()`
 
 ### Task 3: Registry + hook (AC: 2, 5)
-- [ ] Failing test: `useSkin()` returns architect skin by default and resolves registry by `activeSkin`
-- [ ] Implement `skins/index.ts` with `architectSkin`, `skins` map, `useSkin()`
+- [x] Failing test: `useSkin()` returns architect skin by default and resolves registry by `activeSkin`
+- [x] Implement `skins/index.ts` with `architectSkin`, `skins` map, `useSkin()`
 
 ### Task 4: Verify (AC: 6)
-- [ ] `npm run type-check && npm run lint && npm run format:check && npm test`
+- [x] `npm run type-check && npm run lint && npm run format:check && npm test`
 
 ---
 
@@ -57,3 +57,22 @@ Status: not-started
 
 ## Dependencies
 - 13-1 (Phase A foundations verified)
+
+---
+
+## Completion Notes (2026-12-26)
+
+- `skins/types.ts` holds `SkinId`, `SkinLayerProps`, `SkinGroundProps` and `SceneSkin`. `skins/index.ts` holds `architectSkin`, `skins` and `useSkin()`. The store has `activeSkin` (default `'architect'`) and `setActiveSkin`, both in `reset()`.
+- `skins.gardener` points to `architectSkin` until story 13-9 (noted in a comment).
+- Differences from the plan: the plan's TEMP wording was cut to a short comment; the registry test also checks that `useSkin()` returns the architect skin by default. The store imports `SkinId` with `import type`, so there is no runtime cycle. `GroundPlane`'s `opacity` is optional but the slot type requires it; that is assignable.
+- No rendering changes; nothing consumes the skin yet (13-4).
+- Tests: 3 new in `store.test.ts`, 4 new in `skins/index.test.ts`. Full UI suite: 174 files, 2,199 tests pass (was 2,192). type-check, lint, format:check and the UI production build pass. Other packages were not run.
+
+### File list
+
+- `packages/ui/src/features/canvas/skins/types.ts` (new)
+- `packages/ui/src/features/canvas/skins/index.ts` (new)
+- `packages/ui/src/features/canvas/skins/index.test.ts` (new)
+- `packages/ui/src/features/canvas/store.ts`
+- `packages/ui/src/features/canvas/store.test.ts`
+- `docs/epics/epic-13/stories/13-2-sceneskin-interface-registry.md`

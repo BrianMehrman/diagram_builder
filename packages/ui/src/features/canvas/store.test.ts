@@ -522,3 +522,24 @@ describe('store — layout async state', () => {
     expect(useCanvasStore.getState().clusters.size).toBe(0)
   })
 })
+
+describe('activeSkin', () => {
+  beforeEach(() => {
+    useCanvasStore.getState().reset()
+  })
+
+  it('defaults to architect', () => {
+    expect(useCanvasStore.getState().activeSkin).toBe('architect')
+  })
+
+  it('setActiveSkin switches the skin', () => {
+    useCanvasStore.getState().setActiveSkin('gardener')
+    expect(useCanvasStore.getState().activeSkin).toBe('gardener')
+  })
+
+  it('reset restores architect', () => {
+    useCanvasStore.getState().setActiveSkin('gardener')
+    useCanvasStore.getState().reset()
+    expect(useCanvasStore.getState().activeSkin).toBe('architect')
+  })
+})
