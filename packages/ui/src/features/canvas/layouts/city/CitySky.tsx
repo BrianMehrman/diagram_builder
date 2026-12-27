@@ -13,7 +13,7 @@
 
 import { OverheadWire } from '../../components/OverheadWire'
 import { GroundShadow } from '../../components/GroundShadow'
-import { useCanvasStore } from '../../store'
+import { useFocusNodeId } from '../../hooks/useFocusNodeId'
 import { EdgeTypeLabel } from './EdgeTypeLabel'
 import { getNodeRooftopY, useOverheadEdges } from './useOverheadEdges'
 import type { IVMGraph } from '../../../../shared/types'
@@ -24,7 +24,7 @@ interface CitySkyProps {
 
 export function CitySky({ graph }: CitySkyProps) {
   const { edges, positions, nodeMap } = useOverheadEdges(graph)
-  const selectedNodeId = useCanvasStore((s) => s.selectedNodeId)
+  const focusNodeId = useFocusNodeId()
 
   return (
     <>
@@ -46,7 +46,7 @@ export function CitySky({ graph }: CitySkyProps) {
               edgeType={edge.type}
             />
             <GroundShadow edge={edge} sourcePosition={srcPos} targetPosition={tgtPos} />
-            {(edge.source === selectedNodeId || edge.target === selectedNodeId) && (
+            {(edge.source === focusNodeId || edge.target === focusNodeId) && (
               <EdgeTypeLabel
                 type={edge.type}
                 position={[

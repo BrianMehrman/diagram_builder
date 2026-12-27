@@ -52,13 +52,12 @@ interface SmallBuildingsProps {
 }
 
 export function SmallBuildings({ kind, items, graph }: SmallBuildingsProps) {
-  const selectedNodeId = useCanvasStore((s) => s.selectedNodeId)
   const { opacity } = useTransitMapStyle()
-  const { directNodeIds, secondHopNodeIds } = useFocusedConnections(graph)
+  const { focusNodeId, directNodeIds, secondHopNodeIds } = useFocusedConnections(graph)
 
   const groups = useMemo(
-    () => groupFunctionShops(items, selectedNodeId, directNodeIds, secondHopNodeIds, opacity),
-    [items, selectedNodeId, directNodeIds, secondHopNodeIds, opacity]
+    () => groupFunctionShops(items, focusNodeId, directNodeIds, secondHopNodeIds, opacity),
+    [items, focusNodeId, directNodeIds, secondHopNodeIds, opacity]
   )
 
   return (

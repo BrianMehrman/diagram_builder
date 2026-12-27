@@ -36,9 +36,9 @@ export function BaseClassBuilding({
   const setHoveredNode = useCanvasStore((s) => s.setHoveredNode)
   const requestFlyToNode = useCanvasStore((s) => s.requestFlyToNode)
   const transitStyle = useTransitMapStyle()
-  const { directNodeIds, secondHopNodeIds } = useFocusedConnections(graph)
+  const { focusNodeId, directNodeIds, secondHopNodeIds } = useFocusedConnections(graph)
   const isFocusMode = selectedNodeId !== null
-  const focusOpacity = getNodeFocusOpacity(node.id, selectedNodeId, directNodeIds, secondHopNodeIds)
+  const focusOpacity = getNodeFocusOpacity(node.id, focusNodeId, directNodeIds, secondHopNodeIds)
 
   const isSelected = selectedNodeId === node.id
   // Pass isBaseClass=true so the factory returns the wider footprint + stone material

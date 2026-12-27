@@ -41,13 +41,12 @@ interface FunctionShopsProps {
 }
 
 export function FunctionShops({ shops, graph }: FunctionShopsProps) {
-  const selectedNodeId = useCanvasStore((s) => s.selectedNodeId)
   const { opacity } = useTransitMapStyle()
-  const { directNodeIds, secondHopNodeIds } = useFocusedConnections(graph)
+  const { focusNodeId, directNodeIds, secondHopNodeIds } = useFocusedConnections(graph)
 
   const groups = useMemo(
-    () => groupFunctionShops(shops, selectedNodeId, directNodeIds, secondHopNodeIds, opacity),
-    [shops, selectedNodeId, directNodeIds, secondHopNodeIds, opacity]
+    () => groupFunctionShops(shops, focusNodeId, directNodeIds, secondHopNodeIds, opacity),
+    [shops, focusNodeId, directNodeIds, secondHopNodeIds, opacity]
   )
 
   return (

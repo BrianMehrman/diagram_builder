@@ -38,9 +38,8 @@ interface PlantsProps {
 }
 
 export function Plants({ plants, graph }: PlantsProps) {
-  const selectedNodeId = useCanvasStore((s) => s.selectedNodeId)
   const { opacity } = useTransitMapStyle()
-  const { directNodeIds, secondHopNodeIds } = useFocusedConnections(graph)
+  const { focusNodeId, directNodeIds, secondHopNodeIds } = useFocusedConnections(graph)
 
   const groups = useMemo(() => {
     const byOpacity = new Map<number, PlantItem[]>()
@@ -50,7 +49,7 @@ export function Plants({ plants, graph }: PlantsProps) {
       else byOpacity.set(plant.opacity, [plant])
     }
     return [...byOpacity].flatMap(([own, items]) =>
-      groupFunctionShops(items, selectedNodeId, directNodeIds, secondHopNodeIds, opacity).map(
+      groupFunctionShops(items, focusNodeId, directNodeIds, secondHopNodeIds, opacity).map(
         (group) => ({
           key: `${own}-${group.opacity}-${group.isSelected}`,
           items: group.shops,
@@ -59,7 +58,7 @@ export function Plants({ plants, graph }: PlantsProps) {
         })
       )
     )
-  }, [plants, selectedNodeId, directNodeIds, secondHopNodeIds, opacity])
+  }, [plants, focusNodeId, directNodeIds, secondHopNodeIds, opacity])
 
   // The few near the camera. Their fade moves in steps, and only they draw again for it.
   const near = useMembrane((state) => state.shown)
@@ -68,7 +67,7 @@ export function Plants({ plants, graph }: PlantsProps) {
   const nearGroups = useMemo(
     () =>
       nearPlants.flatMap((plant) =>
-        groupFunctionShops([plant], selectedNodeId, directNodeIds, secondHopNodeIds, opacity).map(
+        groupFunctionShops([plant], focusNodeId, directNodeIds, secondHopNodeIds, opacity).map(
           (group) => ({
             key: plant.id,
             items: group.shops,
@@ -78,7 +77,7 @@ export function Plants({ plants, graph }: PlantsProps) {
           })
         )
       ),
-    [nearPlants, selectedNodeId, directNodeIds, secondHopNodeIds, opacity, fades]
+    [nearPlants, focusNodeId, directNodeIds, secondHopNodeIds, opacity, fades]
   )
 
   return (

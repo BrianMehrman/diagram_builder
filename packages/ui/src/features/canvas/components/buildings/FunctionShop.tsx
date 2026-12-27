@@ -39,9 +39,9 @@ export function FunctionShop({ node, position, encodingOptions, graph }: Functio
   const requestFlyToNode = useCanvasStore((s) => s.requestFlyToNode)
   const transitStyle = useTransitMapStyle()
   const xray = useXRayWall()
-  const { directNodeIds, secondHopNodeIds } = useFocusedConnections(graph)
+  const { focusNodeId, directNodeIds, secondHopNodeIds } = useFocusedConnections(graph)
   const isFocusMode = selectedNodeId !== null
-  const focusOpacity = getNodeFocusOpacity(node.id, selectedNodeId, directNodeIds, secondHopNodeIds)
+  const focusOpacity = getNodeFocusOpacity(node.id, focusNodeId, directNodeIds, secondHopNodeIds)
 
   const isSelected = selectedNodeId === node.id
   const config = useMemo(() => getBuildingConfig(node, encodingOptions), [node, encodingOptions])

@@ -13,6 +13,7 @@ import { isSkyEdgeVisible } from '../../components/skyEdgeUtils'
 import { EdgeTypeLabel } from '../../layouts/city/EdgeTypeLabel'
 import { getNodeRooftopY, useOverheadEdges } from '../../layouts/city/useOverheadEdges'
 import { useCanvasStore } from '../../store'
+import { useFocusNodeId } from '../../hooks/useFocusNodeId'
 import { getWireMaterialType, isWireVisible } from '../../views/wireUtils'
 import type { IVMEdge, IVMNode, Position3D } from '../../../../shared/types'
 import type { SkinLayerProps } from '../types'
@@ -47,7 +48,7 @@ interface PlacedEdge {
 export function GardenerOverhead({ graph }: SkinLayerProps) {
   const { edges, positions, nodeMap } = useOverheadEdges(graph)
   const lodLevel = useCanvasStore((s) => s.lodLevel)
-  const selectedNodeId = useCanvasStore((s) => s.selectedNodeId)
+  const focusNodeId = useFocusNodeId()
   const { rootPath } = graph.metadata
 
   const placed = useMemo(
@@ -86,7 +87,7 @@ export function GardenerOverhead({ graph }: SkinLayerProps) {
       ))}
       <Paths placed={placed} />
       {placed.map(({ edge, from, to }) =>
-        edge.source === selectedNodeId || edge.target === selectedNodeId ? (
+        edge.source === focusNodeId || edge.target === focusNodeId ? (
           <EdgeTypeLabel
             key={edge.id}
             type={edge.type}

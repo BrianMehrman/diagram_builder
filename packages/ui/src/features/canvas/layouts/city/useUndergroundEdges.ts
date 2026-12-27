@@ -10,6 +10,7 @@
 import { useMemo } from 'react'
 import type { Pipe } from '../../components/UndergroundPipes'
 import { useCanvasStore } from '../../store'
+import { useFocusNodeId } from '../../hooks/useFocusNodeId'
 import { classifyEdgeRouting } from '../../views/wireUtils'
 import { useCityLayout } from './useCityLayout'
 import { useCityFiltering } from './useCityFiltering'
@@ -19,7 +20,7 @@ export function useUndergroundEdges(graph: IVMGraph): Pipe[] {
   const undergroundVisible = useCanvasStore((s) => s.citySettings.undergroundVisible)
   const externalPipesVisible = useCanvasStore((s) => s.citySettings.externalPipesVisible)
   const edgeTierVisibility = useCanvasStore((s) => s.citySettings.edgeTierVisibility)
-  const selectedNodeId = useCanvasStore((s) => s.selectedNodeId)
+  const focusNodeId = useFocusNodeId()
 
   const { positions, districts } = useCityLayout()
   const { visibleEdges } = useCityFiltering(graph, positions, districts)
@@ -35,14 +36,14 @@ export function useUndergroundEdges(graph: IVMGraph): Pipe[] {
 
   return useMemo(() => {
     // Master gate: nothing when the underground layer is off and nothing is selected
-    if (!undergroundVisible && selectedNodeId === null) return []
+    if (!undergroundVisible && focusNodeId === null) return []
 
     return visibleEdges.flatMap((edge): Pipe[] => {
       if (classifyEdgeRouting(edge.type) !== 'underground') return []
 
-      if (selectedNodeId !== null) {
+      if (focusNodeId !== null) {
         // Only the pipes of the selected node, but also those to external libraries
-        if (edge.source !== selectedNodeId && edge.target !== selectedNodeId) return []
+        if (edge.source !== focusNodeId && edge.target !== focusNodeId) return []
       } else if (!externalPipesVisible) {
         if (externalNodeIds.has(edge.source) || externalNodeIds.has(edge.target)) return []
       }
@@ -61,7 +62,7 @@ export function useUndergroundEdges(graph: IVMGraph): Pipe[] {
     visibleEdges,
     positions,
     externalNodeIds,
-    selectedNodeId,
+    focusNodeId,
     undergroundVisible,
     externalPipesVisible,
     edgeTierVisibility.inheritance,

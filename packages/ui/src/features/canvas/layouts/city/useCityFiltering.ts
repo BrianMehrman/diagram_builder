@@ -8,7 +8,7 @@
 
 import { useMemo } from 'react'
 import { buildMethodChildMap } from '../../components/buildings/floorBandUtils'
-import { useCanvasStore } from '../../store'
+import { useFocusNodeId } from '../../hooks/useFocusNodeId'
 import type { DistrictLayout } from '../../layout/types'
 import type { IVMEdge, IVMGraph, IVMNode, Position3D } from '../../../../shared/types'
 
@@ -48,7 +48,7 @@ export function useCityFiltering(
   positions: Map<string, Position3D>,
   districts: DistrictLayout[]
 ): CityFilteringResult {
-  const selectedNodeId = useCanvasStore((s) => s.selectedNodeId)
+  const focusNodeId = useFocusNodeId()
 
   // Separate internal and external nodes
   const internalNodes = useMemo(
@@ -87,12 +87,12 @@ export function useCityFiltering(
     return graph.edges.filter(({ type, source, target }) => {
       if (!DRAWN_EDGE_TYPES.has(type) || source === target) return false
       if (!positions.has(source) || !positions.has(target)) return false
-      if (source === selectedNodeId || target === selectedNodeId) return true
+      if (source === focusNodeId || target === focusNodeId) return true
       // External libraries stand in no district
       const district = districtOf.get(source)
       return district === undefined || district !== districtOf.get(target)
     })
-  }, [graph.edges, positions, districts, selectedNodeId])
+  }, [graph.edges, positions, districts, focusNodeId])
 
   return {
     internalNodes,

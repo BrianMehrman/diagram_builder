@@ -6,9 +6,12 @@
  */
 import { useMemo } from 'react'
 import { useCanvasStore } from '../store'
+import { useFocusNodeId } from './useFocusNodeId'
 import type { IVMGraph, IVMEdge } from '../../../shared/types'
 
 export interface FocusedConnectionsResult {
+  /** The node the city focuses on: the selected one, or the class of a selected method. */
+  focusNodeId: string | null
   /** IDs of nodes directly connected to the selected node (1 hop). */
   directNodeIds: Set<string>
   /** IDs of nodes connected via a direct node (2 hops, excluding selected + direct). */
@@ -20,11 +23,19 @@ export interface FocusedConnectionsResult {
 }
 
 export function useFocusedConnections(graph: IVMGraph): FocusedConnectionsResult {
-  const selectedNodeId = useCanvasStore((s) => s.selectedNodeId)
+  const selected = useCanvasStore((s) => s.selectedNodeId)
+  const resolved = useFocusNodeId()
+  // A graph that holds the method itself (the full graph) keeps it as the focus
+  const selectedNodeId = useMemo(
+    () =>
+      resolved !== selected && graph.nodes.some(({ id }) => id === selected) ? selected : resolved,
+    [graph.nodes, selected, resolved]
+  )
 
   return useMemo(() => {
     if (!selectedNodeId) {
       return {
+        focusNodeId: null,
         directNodeIds: new Set<string>(),
         secondHopNodeIds: new Set<string>(),
         directEdges: [] as IVMEdge[],
@@ -69,6 +80,12 @@ export function useFocusedConnections(graph: IVMGraph): FocusedConnectionsResult
       }
     }
 
-    return { directNodeIds, secondHopNodeIds, directEdges, secondHopEdges }
+    return {
+      focusNodeId: selectedNodeId,
+      directNodeIds,
+      secondHopNodeIds,
+      directEdges,
+      secondHopEdges,
+    }
   }, [graph.edges, selectedNodeId])
 }

@@ -1,5 +1,6 @@
 import { useShallow } from 'zustand/react/shallow'
 import { useCanvasStore } from '../../store'
+import { useFocusNodeId } from '../../hooks/useFocusNodeId'
 import { classifyEdgeRouting, isEdgeVisibleForLod } from '../../views/wireUtils'
 import { getContainmentHeight, getBuildingHeight, KIOSK_HEIGHT } from '../../views/heightUtils'
 import { useCityLayout } from './useCityLayout'
@@ -37,18 +38,19 @@ export function useOverheadEdges(graph: IVMGraph): OverheadEdges {
   const { positions, districts } = useCityLayout()
   const { visibleEdges, nodeMap } = useCityFiltering(graph, positions, districts)
 
+  const focusNodeId = useFocusNodeId()
   const edges = useCanvasStore(
-    useShallow(({ citySettings, selectedNodeId, lodLevel, camera }) =>
+    useShallow(({ citySettings, lodLevel, camera }) =>
       visibleEdges.filter(({ type, source, target }) => {
         const isOfSelected =
-          selectedNodeId !== null && (source === selectedNodeId || target === selectedNodeId)
+          focusNodeId !== null && (source === focusNodeId || target === focusNodeId)
         const isOverhead =
           classifyEdgeRouting(type) === 'overhead' && citySettings.edgeTierVisibility.crossDistrict
         if (!isOfSelected && !isOverhead) return false
         return isEdgeVisibleForLod(
           source,
           target,
-          selectedNodeId,
+          focusNodeId,
           lodLevel,
           positions.get(source),
           positions.get(target),

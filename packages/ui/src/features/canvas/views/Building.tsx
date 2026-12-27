@@ -33,9 +33,9 @@ export function Building({ node, position, encodingOptions, graph }: BuildingPro
   const transitStyle = useTransitMapStyle()
 
   const isSelected = selectedNodeId === node.id
-  const { directNodeIds, secondHopNodeIds } = useFocusedConnections(graph)
+  const { focusNodeId, directNodeIds, secondHopNodeIds } = useFocusedConnections(graph)
   const isFocusMode = selectedNodeId !== null
-  const focusOpacity = getNodeFocusOpacity(node.id, selectedNodeId, directNodeIds, secondHopNodeIds)
+  const focusOpacity = getNodeFocusOpacity(node.id, focusNodeId, directNodeIds, secondHopNodeIds)
   const config = getBuildingConfig(node, encodingOptions)
   const buildingHeight = config.geometry.height
   const directory = getDirectoryFromLabel(node.metadata.label)
