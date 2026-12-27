@@ -10,7 +10,16 @@ import { expect } from 'vitest'
 /**
  * Valid node types
  */
-const VALID_NODE_TYPES = ['file', 'class', 'function', 'method', 'variable'] as const
+const VALID_NODE_TYPES = [
+  'file',
+  'class',
+  'function',
+  'method',
+  'interface',
+  'enum',
+  'variable',
+  'module',
+] as const
 
 /**
  * Valid edge types

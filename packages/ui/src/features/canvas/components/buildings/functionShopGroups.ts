@@ -6,21 +6,21 @@ export interface FunctionShopItem {
   position: Position3D
 }
 
-export interface FunctionShopGroup {
+export interface FunctionShopGroup<T extends FunctionShopItem = FunctionShopItem> {
   opacity: number
   isSelected: boolean
-  shops: FunctionShopItem[]
+  shops: T[]
 }
 
-/** Group shops that share a material, so each group can be drawn in one go */
-export function groupFunctionShops(
-  shops: FunctionShopItem[],
+/** Group shops, or other small buildings, that share a material: each group is drawn in one go */
+export function groupFunctionShops<T extends FunctionShopItem>(
+  shops: T[],
   selectedNodeId: string | null,
   directNodeIds: Set<string>,
   secondHopNodeIds: Set<string>,
   defaultOpacity: number
-): FunctionShopGroup[] {
-  const groups = new Map<string, FunctionShopGroup>()
+): FunctionShopGroup<T>[] {
+  const groups = new Map<string, FunctionShopGroup<T>>()
   for (const shop of shops) {
     const isSelected = shop.id === selectedNodeId
     const opacity =

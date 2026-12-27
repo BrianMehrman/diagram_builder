@@ -47,6 +47,8 @@ function buildTree(nodes: IVMNode[]): TreeNode[] {
   // Extract a human-readable label: prefer metadata.label (IVM format), then top-level label, then id
   function getDisplayLabel(node: IVMNode): string {
     const raw = node.metadata?.label || node.id
+    // The name of a library can have a '/' in it: @react-three/fiber
+    if (node.metadata?.properties?.isExternal === true) return raw
     return raw.includes('/') ? (raw.split('/').pop() ?? raw) : raw
   }
 

@@ -1,4 +1,5 @@
 import type { Tree, SyntaxNode } from 'tree-sitter'
+import { boundNames, unwrapDeclaration } from './declaration-extractor'
 import { extractExports } from './import-export-extractor'
 
 /** What the source says about a file's declarations, by name */
@@ -7,13 +8,14 @@ export interface DeclarationFlags {
   exportedNames: Set<string>
   /** True when the file has any export statement, including re-exports */
   hasExports: boolean
-  /** Names of top-level classes, functions and constants documented `@deprecated` */
+  /** Names of top-level declarations documented `@deprecated` */
   deprecatedNames: Set<string>
   /** Methods documented `@deprecated`, as `Class.method` */
   deprecatedMethods: Set<string>
 }
 
 const CLASS_TYPES = new Set(['class_declaration', 'abstract_class_declaration'])
+const NAMED_TYPES = new Set(['function_declaration', 'interface_declaration', 'enum_declaration'])
 // The tag must start a line of the comment; prose that mentions it does not count
 
 const DEPRECATED_TAG = /(?:^|\n)\s*(?:\/\*+|\*|\/\/+)?\s*@deprecated\b/
@@ -41,10 +43,7 @@ export function extractDeclarationFlags(tree: Tree): DeclarationFlags {
   }
 
   for (const statement of tree.rootNode.namedChildren) {
-    const declaration =
-      statement.type === 'export_statement'
-        ? (statement.childForFieldName('declaration') ?? statement)
-        : statement
+    const declaration = unwrapDeclaration(statement)
     const documented = hasDeprecatedComment(statement)
 
     if (CLASS_TYPES.has(declaration.type)) {
@@ -52,7 +51,7 @@ export function extractDeclarationFlags(tree: Tree): DeclarationFlags {
       if (!className) continue
       if (documented) flags.deprecatedNames.add(className)
       collectDeprecatedMethods(declaration, className, flags)
-    } else if (declaration.type === 'function_declaration') {
+    } else if (NAMED_TYPES.has(declaration.type)) {
       const name = declaration.childForFieldName('name')?.text
       if (name && documented) flags.deprecatedNames.add(name)
     } else if (
@@ -61,8 +60,10 @@ export function extractDeclarationFlags(tree: Tree): DeclarationFlags {
     ) {
       if (!documented) continue
       for (const child of declaration.namedChildren) {
-        const name = child.type === 'variable_declarator' ? child.childForFieldName('name') : null
-        if (name) flags.deprecatedNames.add(name.text)
+        if (child.type !== 'variable_declarator') continue
+        for (const name of boundNames(child.childForFieldName('name'))) {
+          flags.deprecatedNames.add(name)
+        }
       }
     }
   }

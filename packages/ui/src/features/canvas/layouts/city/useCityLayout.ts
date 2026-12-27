@@ -12,10 +12,10 @@ import { withSpan } from '../../../../lib/telemetry'
 import { RadialCityLayoutEngine } from '../../layout/engines/radialCityLayout'
 import { flattenHierarchicalLayout } from '../../layout/hierarchicalUtils'
 import { useCanvasStore } from '../../store'
+import { getModuleGroups } from './moduleGroups'
 import { SemanticTier } from '@diagram-builder/core'
-import type { GroupNode, NodeType, EdgeType } from '@diagram-builder/core'
+import type { NodeType, EdgeType } from '@diagram-builder/core'
 import type { IVMGraph, Position3D } from '../../../../shared/types'
-import type { CityPlan } from '../../layout/engines/districtPlacement'
 import type { Placement } from '../../layout/placementMemory'
 import type { DistrictArcMetadata } from '../../layout/engines/radialCityLayout'
 import type { BoundingBox, DistrictLayout, ExternalZoneLayout } from '../../layout/types'
@@ -55,7 +55,7 @@ export interface CityLayoutResult {
   /** External infrastructure zone layouts */
   externalZones: ExternalZoneLayout[]
   /** The city at density 1, to remember for the next import */
-  plan: CityPlan | null
+  placement: Placement | null
 }
 
 function computeLayout(graph: IVMGraph, density: number, memory: Placement | null) {
@@ -93,12 +93,6 @@ function isSamePlaces(a: Map<string, Position3D>, b: Map<string, Position3D>): b
     if (!other || other.x !== x || other.y !== y || other.z !== z) return false
   }
   return true
-}
-
-/** Recursively collect all Module-tier groups from the hierarchy root */
-function getModuleGroups(root: GroupNode): GroupNode[] {
-  if (root.tier === SemanticTier.Module) return [root]
-  return root.children.flatMap(getModuleGroups)
 }
 
 /**
@@ -172,7 +166,7 @@ export function useCityLayout(): CityLayoutResult & { graph: IVMGraph } {
   useEffect(() => {
     if (!parseResult || !layout.flatPositions.size) return
 
-    const centroids = getModuleGroups(parseResult.hierarchy.root).flatMap((group) => {
+    const centroids = getModuleGroups(parseResult).flatMap((group) => {
       const points = group.nodeIds.flatMap((id) => layout.flatPositions.get(id) ?? [])
       if (!points.length) return []
       const mean = (axis: 'x' | 'y' | 'z') =>
@@ -219,7 +213,7 @@ export function useCityLayout(): CityLayoutResult & { graph: IVMGraph } {
     groundDepth,
     districts: layout.districts,
     externalZones: layout.externalZones,
-    plan: (layout.metadata?.plan as CityPlan | undefined) ?? null,
+    placement: (layout.metadata?.placement as Placement | undefined) ?? null,
     graph,
   }
 }

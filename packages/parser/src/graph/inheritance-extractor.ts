@@ -173,9 +173,8 @@ function extractImplementsParents(node: SyntaxNode): string[] {
   if (implementsClause) {
     // Find all type identifiers in the implements_clause
     for (const child of implementsClause.children) {
-      if (child.type === 'identifier' || child.type === 'type_identifier') {
-        parents.push(child.text)
-      }
+      const name = typeName(child)
+      if (name) parents.push(name)
     }
     return parents
   }
@@ -213,12 +212,18 @@ function extractInterfaceExtendsParents(node: SyntaxNode): string[] {
 
   // Extract all type identifiers from the extends clause
   for (const child of extendsClause.children) {
-    if (child.type === 'type_identifier' || child.type === 'identifier') {
-      parents.push(child.text)
-    }
+    const name = typeName(child)
+    if (name) parents.push(name)
   }
 
   return parents
+}
+
+/** Name of a type, without its arguments: `Store` for `Store<User>` */
+function typeName(node: SyntaxNode): string | undefined {
+  if (node.type === 'identifier' || node.type === 'type_identifier') return node.text
+  const name = node.type === 'generic_type' ? node.childForFieldName('name') : null
+  return name?.type === 'type_identifier' ? name.text : undefined
 }
 
 /**

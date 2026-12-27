@@ -37,7 +37,7 @@ describe('initializeDatabase while another process sets up the same database', (
   it('retries a constraint that hit a deadlock', async () => {
     failStatement('CREATE CONSTRAINT', DEADLOCK, 2)
     await expect(initializeDatabase()).resolves.toBeUndefined()
-    expect(callsStartingWith('CREATE CONSTRAINT')).toBe(8 + 2)
+    expect(callsStartingWith('CREATE CONSTRAINT')).toBe(11 + 2)
     expect(callsStartingWith('CREATE INDEX')).toBe(4)
   })
 

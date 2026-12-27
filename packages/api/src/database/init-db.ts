@@ -15,7 +15,16 @@ import { createModuleLogger } from '../logger'
 
 const log = createModuleLogger('neo4j')
 
-const CODE_ELEMENT_LABELS = ['File', 'Class', 'Function', 'Method', 'Interface']
+const CODE_ELEMENT_LABELS = [
+  'File',
+  'Class',
+  'Function',
+  'Method',
+  'Interface',
+  'Enum',
+  'Variable',
+  'Module',
+]
 
 const SCHEMA_ATTEMPTS = 10
 const SCHEMA_RETRY_MS = 50

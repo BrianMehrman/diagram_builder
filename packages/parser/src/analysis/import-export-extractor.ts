@@ -1,4 +1,5 @@
 import type { Tree, SyntaxNode } from 'tree-sitter'
+import { boundNames, unwrapDeclaration } from './declaration-extractor'
 
 export interface ImportSpecifier {
   imported: string
@@ -203,7 +204,7 @@ function extractExportStatement(node: SyntaxNode): ExportStatement | undefined {
   }
 
   // Check for declaration export (export function/class/const/etc.)
-  const declaration = node.childForFieldName('declaration')
+  const declaration = node.childForFieldName('declaration') && unwrapDeclaration(node)
   if (declaration) {
     // Extract name from declaration
     let declarationName: string | undefined
@@ -211,7 +212,9 @@ function extractExportStatement(node: SyntaxNode): ExportStatement | undefined {
     if (
       declaration.type === 'function_declaration' ||
       declaration.type === 'class_declaration' ||
-      declaration.type === 'abstract_class_declaration'
+      declaration.type === 'abstract_class_declaration' ||
+      declaration.type === 'interface_declaration' ||
+      declaration.type === 'enum_declaration'
     ) {
       const nameNode = declaration.childForFieldName('name')
       if (nameNode) {
@@ -224,12 +227,8 @@ function extractExportStatement(node: SyntaxNode): ExportStatement | undefined {
       // Extract variable names
       for (const child of declaration.children) {
         if (child.type === 'variable_declarator') {
-          const nameNode = child.childForFieldName('name')
-          if (nameNode) {
-            specifiers.push({
-              local: nameNode.text,
-              exported: nameNode.text,
-            })
+          for (const name of boundNames(child.childForFieldName('name'))) {
+            specifiers.push({ local: name, exported: name })
           }
         }
       }

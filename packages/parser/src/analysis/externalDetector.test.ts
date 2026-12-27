@@ -197,8 +197,8 @@ describe('externalDetector', () => {
       expect(result.externalNodes[0].name).toBe('@react-three/fiber')
       expect(result.externalNodes[0].id).toBe('external:@react-three/fiber')
 
-      // Two edges (one per import statement)
-      expect(result.externalEdges).toHaveLength(2)
+      // One edge per file
+      expect(result.externalEdges).toHaveLength(1)
     })
 
     it('should cross-reference package.json for version info', () => {

@@ -28,6 +28,10 @@ vi.mock(
   async () => (await import('./cityViewMocks')).nearbyLabelsModule
 )
 vi.mock(
+  '../../components/buildings/SmallBuildings',
+  async () => (await import('./cityViewMocks')).smallBuildingsModule
+)
+vi.mock(
   '../../components/buildings/FunctionShops',
   async () => (await import('./cityViewMocks')).functionShopsModule
 )
@@ -106,8 +110,22 @@ describe('CityView buildings', () => {
       const { getByTestId } = render(<CityView />)
       expect(getByTestId('building-class-class-b')).not.toBeNull()
       expect(getByTestId('building-class-class-g')).not.toBeNull()
-      expect(getByTestId('building-interface-iface-e')).not.toBeNull()
+      expect(getByTestId('small-interface-iface-e')).not.toBeNull()
+      expect(getByTestId('small-variable-var-i')).not.toBeNull()
       expect(getByTestId('building-abstract-abs-f')).not.toBeNull()
+    })
+
+    it('shows the name of a variable once: on its sign if visible, else on a label', () => {
+      const labelsAt = (lod: number) => {
+        store().setLodLevel(lod)
+        const { getByTestId, unmount } = render(<CityView />)
+        const item = getByTestId('label-building-var-i')
+        const labels = item.querySelectorAll('[data-testid="building-label"]').length
+        unmount()
+        return labels
+      }
+      expect(labelsAt(2)).toBe(1)
+      expect(labelsAt(4)).toBe(0)
     })
 
     it('draws functions as shops, in one batch', () => {

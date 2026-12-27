@@ -8,9 +8,9 @@ import {
 } from './blockLayoutUtils'
 import { withDensity } from './cityDensity'
 import { buildCoupling } from './couplingOrder'
-import { planCity, type PlotInput } from './districtPlacement'
-import { layoutExternalZones } from './externalZones'
-import { planFromMemory, type Placement } from '../placementMemory'
+import { planCity, type CityPlan, type PlotInput } from './districtPlacement'
+import { layoutExternalZones, planLibraries } from './externalZones'
+import { planFromMemory, toPlacement, type Placement } from '../placementMemory'
 import {
   compareKeys,
   depthOf,
@@ -90,9 +90,8 @@ export class RadialCityLayoutEngine implements LayoutEngine {
     )
 
     const coupling = buildCoupling(graph)
-    const normalPlan =
-      (memory && planFromMemory(contents.plots, coupling, memory)) ??
-      planCity(contents.plots, coupling)
+    const remembered = memory ? planFromMemory(contents.plots, coupling, memory) : null
+    const normalPlan = remembered ?? planCity(contents.plots, coupling)
     const plan = withDensity(normalPlan, density)
 
     const positions = new Map<string, Position3D>()
@@ -134,11 +133,20 @@ export class RadialCityLayoutEngine implements LayoutEngine {
     )
     const districtArcs = orderedDistricts.filter((d) => !isCenter(d)).map((d) => d.arc)
 
-    const cityRadius = [...plan.districts.values()].reduce(
-      (radius, { outerRadius }) => Math.max(radius, outerRadius),
-      0
+    const libraries = planLibraries(
+      externalNodes,
+      rootPath,
+      radiusOf(normalPlan),
+      new Map(remembered && memory?.libraries.map(([id, x, z]) => [id, { x, z }]))
     )
-    const externalZones = layoutExternalZones(externalNodes, cityRadius, density)
+    const externalZones = layoutExternalZones(
+      externalNodes,
+      rootPath,
+      libraries,
+      radiusOf(normalPlan),
+      radiusOf(plan),
+      density
+    )
     for (const { nodeId, position } of externalZones.flatMap((zone) => zone.nodes)) {
       positions.set(nodeId, position)
     }
@@ -152,8 +160,9 @@ export class RadialCityLayoutEngine implements LayoutEngine {
         externalCount: externalNodes.length,
         entryPointCount: districts.get(ENTRY_DISTRICT_ID)?.blocks.length ?? 0,
         districtArcs,
-        /** The city at density 1, to remember */
+        /** The city at density 1, and the same in the form that is remembered */
         plan: normalPlan,
+        placement: toPlacement(normalPlan, libraries),
         infrastructureZones: externalZones.map((zone) => zone.zoneMetadata),
       },
       districts: orderedDistricts,
@@ -165,6 +174,10 @@ export class RadialCityLayoutEngine implements LayoutEngine {
     return graph.nodes.length > 0
   }
 }
+
+/** How far the city reaches */
+const radiusOf = ({ districts }: CityPlan) =>
+  Math.max(0, ...[...districts.values()].map((area) => area.outerRadius))
 
 /** Ends the id of the plot for nodes of a folder that belong to none of its files */
 const ORPHANS = '/__orphans__'

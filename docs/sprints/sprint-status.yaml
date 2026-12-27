@@ -267,9 +267,9 @@ development_status:
   13-6-deterministic-layout-ordering: review  # Same repository, same city, from any folder; one plot per file - COMPLETE (2026-12-26)
   13-7-coupling-proximity-default: review  # Plots in coupling order, no overlap at any setting of the density slider - COMPLETE (2026-12-26)
   13-8-placement-stability-reparse: review  # Files keep their place across imports, same city for everyone, stored on the server - COMPLETE (2026-12-26)
-  13-19-all-node-kinds-in-imports: ready-for-dev  # NEXT. Interfaces, enums, variables and external libraries in real imports; after 13-8, before 13-9
+  13-19-all-node-kinds-in-imports: review  # Interfaces, enums, variables and external libraries in real imports - COMPLETE (2026-12-26)
   # Epic 13-C: Gardener Skin
-  13-9-gardener-node-components: not-started  # Trees/saplings/groves for every node kind; instancing-friendly
+  13-9-gardener-node-components: ready-for-dev  # NEXT. Trees/saplings/groves for every node kind; instancing-friendly
   13-10-gardener-edge-components: not-started  # VineEdge (calls) + RootEdge (imports/inheritance); shared routing
   13-11-gardener-indicators: not-started  # New growth/bare/fireflies/blight/fruit — parity with city indicators
   13-12-skin-toggle-ui: not-started  # Toolbar toggle + S shortcut; camera/selection/URL preservation

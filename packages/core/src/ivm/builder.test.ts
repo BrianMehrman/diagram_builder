@@ -83,7 +83,7 @@ describe('IVM Builder', () => {
 
     it('should assign correct LOD for detail items', () => {
       expect(assignLOD('method')).toBe(5)
-      expect(assignLOD('variable')).toBe(5)
+      expect(assignLOD('variable')).toBe(4)
       expect(assignLOD('type')).toBe(5)
     })
   })

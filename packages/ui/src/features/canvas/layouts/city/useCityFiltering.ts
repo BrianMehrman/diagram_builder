@@ -8,17 +8,10 @@
  */
 
 import { useMemo } from 'react'
-import { SemanticTier } from '@diagram-builder/core'
-import type { GroupNode } from '@diagram-builder/core'
 import { buildMethodChildMap } from '../../components/buildings/floorBandUtils'
 import { useCanvasStore } from '../../store'
+import { getModuleGroups } from './moduleGroups'
 import type { IVMGraph, IVMNode, Position3D } from '../../../../shared/types'
-
-/** Recursively collect all Module-tier groups from the hierarchy root */
-function getModuleGroups(root: GroupNode): GroupNode[] {
-  if (root.tier === SemanticTier.Module) return [root]
-  return root.children.flatMap(getModuleGroups)
-}
 
 export interface CityFilteringResult {
   /** Nodes that are not external libraries */
@@ -68,7 +61,7 @@ export function useCityFiltering(
   // detection and district-level data (CityAtmosphere).
   const districtGroups = useMemo(() => {
     if (!parseResult) return new Map<string, string[]>()
-    return new Map(getModuleGroups(parseResult.hierarchy.root).map((g) => [g.id, g.nodeIds]))
+    return new Map(getModuleGroups(parseResult).map((g) => [g.id, g.nodeIds]))
   }, [parseResult])
 
   // Reverse lookup: nodeId → district path (for cross-district edge detection)

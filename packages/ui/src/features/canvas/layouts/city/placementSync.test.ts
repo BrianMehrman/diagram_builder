@@ -2,9 +2,8 @@ import { act, renderHook, waitFor } from '@testing-library/react'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { graph as graphApi } from '../../../../shared/api/endpoints'
 import type { IVMGraph } from '../../../../shared/types'
-import type { CityPlan } from '../../layout/engines/districtPlacement'
 import { RadialCityLayoutEngine } from '../../layout/engines/radialCityLayout'
-import { toPlacement, type Placement } from '../../layout/placementMemory'
+import type { Placement } from '../../layout/placementMemory'
 import { createRepoGraph } from '../../layout/testing/repoGraph'
 import { toParseResult } from '../../skins/conformanceFixtures'
 import { useCanvasStore } from '../../store'
@@ -20,7 +19,7 @@ const filesOf = (count: number) =>
   Object.fromEntries(Array.from({ length: count }, (_, i) => [`src/f${i % 3}/file${i}.ts`, i % 4]))
 const GRAPH = createRepoGraph({ files: filesOf(20) })
 const placementOf = (graph: IVMGraph): Placement =>
-  toPlacement(new RadialCityLayoutEngine().layout(graph).metadata?.plan as CityPlan)
+  new RadialCityLayoutEngine().layout(graph).metadata?.placement as Placement
 const MINE = placementOf(GRAPH)
 /** A city of the same files, where two of them have traded places */
 const THEIRS: Placement = {
@@ -41,7 +40,7 @@ const open = (graph = GRAPH, placement = store().placement) =>
   act(() => store().setParseResult(toParseResult(graph), placement))
 const useCity = () => {
   const city = useCityLayout()
-  useSavePlacement(city.graph, city.plan)
+  useSavePlacement(city.graph, city.placement)
   return city
 }
 const firstImport = { repositoryId: 'repo-1', memory: null, isOwn: false }

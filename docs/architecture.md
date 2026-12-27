@@ -1799,13 +1799,15 @@ diagram-builder/
 **Data Boundaries:**
 
 **Neo4j Schema:**
-- **Nodes**: `:Repository`, `:File`, `:Class`, `:Function`, `:Method`
+- **Nodes**: `:Repository`, `:File`, `:Class`, `:Function`, `:Method`, `:Interface`, `:Enum`, `:Variable` (top-level only), `:Module` (an external library: `isExternal`, `packageVersion`, `infrastructureType`; one per package and import)
 - **`:Placement`**: `repositoryId` (unique), `workspaceId`, `source`, `branch`, `importedAt`, `version`, `data` (JSON). Not linked to the repository, so that it survives when an old import is deleted; the newest 5 per source are kept, and deleting the workspace deletes them
 
 **City layout rules** (`packages/ui/src/features/canvas/layout/`):
 - The same repository gives the same city: the layout uses paths relative to the repository, never node ids or the order of the input
 - A folder is a district, a file is one plot, and files that use each other stand close together. Plots never overlap, at any density
 - A new import continues from the stored placement: files that are still there keep their place. With less than half of the files in common, the city is planned again
+- External libraries stand outside the last ring, are stored with the placement and keep their place when another one is added
+- Kinds with hundreds of nodes (functions, variables, enums, interfaces without methods) are drawn in batches, not one by one
 - A skin changes how things look, never where they are
 - **Relationships**: `:CONTAINS`, `:DEPENDS_ON`, `:CALLS`, `:IMPORTS`, `:EXTENDS`
 - **Properties**: camelCase (`fileName`, `createdAt`, `lineCount`)

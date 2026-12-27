@@ -45,6 +45,7 @@ export const NODES: IVMNode[] = [
   node('iface-e', 'interface', UTILS_FILE, { parentId: 'file-d' }),
   node('class-g', 'class', UTILS_FILE, { parentId: 'file-d' }),
   node('func-h', 'function', UTILS_FILE, { parentId: 'file-d' }),
+  node('var-i', 'variable', UTILS_FILE, { parentId: 'file-d' }),
   node('ext-lib', 'file', 'node_modules/lodash/index.js', { props: { isExternal: true } }),
 ]
 
@@ -68,7 +69,7 @@ export const GRAPH: IVMGraph = {
     stats: {
       totalNodes: NODES.length,
       totalEdges: EDGES.length,
-      nodesByType: { file: 3, class: 3, function: 2, interface: 1 } as never,
+      nodesByType: { file: 3, class: 3, function: 2, interface: 1, variable: 1 } as never,
       edgesByType: { calls: 2, imports: 2, extends: 1 } as never,
     },
   },
@@ -126,6 +127,7 @@ export const DISTRICTS: DistrictLayout[] = [
         ['iface-e', -2],
         ['class-g', 0],
         ['func-h', 2],
+        ['var-i', 3],
       ]),
     ],
   },

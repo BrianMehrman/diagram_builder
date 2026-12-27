@@ -10,8 +10,7 @@ import { useEffect, useRef } from 'react'
 import { SemanticTier } from '@diagram-builder/core'
 import { graph as graphApi } from '../../../../shared/api/endpoints'
 import type { IVMGraph } from '../../../../shared/types'
-import type { CityPlan } from '../../layout/engines/districtPlacement'
-import { parsePlacement, toPlacement, type CityPlacement } from '../../layout/placementMemory'
+import { parsePlacement, type CityPlacement, type Placement } from '../../layout/placementMemory'
 import { useCanvasStore } from '../../store'
 
 /** The server accepts 1 MB. A city of about 11,000 files is larger than this. */
@@ -35,7 +34,7 @@ export async function loadPlacement(repositoryId: string): Promise<CityPlacement
 }
 
 /** Saves the city once when the repository has none yet, and continues with the stored one */
-export function useSavePlacement(graph: IVMGraph, plan: CityPlan | null): void {
+export function useSavePlacement(graph: IVMGraph, city: Placement | null): void {
   const placement = useCanvasStore((s) => s.placement)
   const resolver = useCanvasStore((s) => s.resolver)
   const setPlacement = useCanvasStore((s) => s.setPlacement)
@@ -43,22 +42,21 @@ export function useSavePlacement(graph: IVMGraph, plan: CityPlan | null): void {
 
   useEffect(() => {
     // `placement` is null when loading failed: saving could replace a remembered city for everybody
-    if (!placement || placement.isOwn || !plan || plan.plots.size === 0) return
+    if (!placement || placement.isOwn || !city || city.plots.length === 0) return
     // Not the city around one selected node, which can have more in it
     if (graph !== resolver?.getTier(SemanticTier.Symbol)) return
     const { repositoryId } = placement
     if (savedForRef.current === repositoryId) return
     savedForRef.current = repositoryId
 
-    const mine = toPlacement(plan)
-    const bytes = new TextEncoder().encode(JSON.stringify(mine)).length
+    const bytes = new TextEncoder().encode(JSON.stringify(city)).length
     if (bytes > MAX_BYTES) {
       console.warn(`The city is too large to remember (${bytes} bytes)`)
       return
     }
 
     graphApi
-      .savePlacement(repositoryId, mine)
+      .savePlacement(repositoryId, city)
       .then(({ own }) => {
         // Someone else may have saved first: then theirs is the city
         const memory = parsePlacement(own)
@@ -66,5 +64,5 @@ export function useSavePlacement(graph: IVMGraph, plan: CityPlan | null): void {
         if (memory && isStillOpen) setPlacement({ repositoryId, memory, isOwn: true })
       })
       .catch((error: unknown) => console.warn('Could not save the placement of the city', error))
-  }, [graph, plan, placement, resolver, setPlacement])
+  }, [graph, city, placement, resolver, setPlacement])
 }

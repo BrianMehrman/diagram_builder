@@ -55,6 +55,9 @@ interface Neo4jNode {
   isExported?: boolean
   changeCount?: number
   testCoverage?: number
+  infrastructureType?: string
+  packageVersion?: string
+  isBuiltin?: boolean
   properties?: Record<string, unknown>
 }
 
@@ -178,6 +181,8 @@ export async function getFullGraph(repoId: string): Promise<IVMGraph | null> {
            n.isAbstract as isAbstract, n.hasNestedTypes as hasNestedTypes,
            n.isDeprecated as isDeprecated, n.isExported as isExported,
            n.changeCount as changeCount, n.testCoverage as testCoverage,
+           n.infrastructureType as infrastructureType,
+           n.packageVersion as packageVersion, n.isBuiltin as isBuiltin,
            n.properties as properties
   `
     const nodeResults = await tracedRunQuery<Neo4jNode>('getFullGraph.nodes', nodesQuery, {
@@ -238,6 +243,11 @@ export async function getFullGraph(repoId: string): Promise<IVMGraph | null> {
             ...(node.isExported !== undefined && { isExported: node.isExported }),
             ...(node.changeCount !== undefined && { changeCount: node.changeCount }),
             ...(node.testCoverage !== undefined && { testCoverage: node.testCoverage }),
+            ...(node.infrastructureType !== undefined && {
+              infrastructureType: node.infrastructureType,
+            }),
+            ...(node.packageVersion !== undefined && { packageVersion: node.packageVersion }),
+            ...(node.isBuiltin !== undefined && { isBuiltin: node.isBuiltin }),
             ...(node.properties ?? {}),
           },
         },

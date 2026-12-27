@@ -184,6 +184,58 @@ describe.skipIf(process.env.NEO4J_INTEGRATION !== '1')('graph storage (real Neo4
     expect(byId.get(FILE)?.properties).not.toHaveProperty('isDeprecated')
   })
 
+  it('round-trips libraries, interfaces, enums and variables, and deletes them', async () => {
+    const position = { x: 0, y: 0, z: 0 }
+    const properties = {
+      isExternal: true,
+      isBuiltin: false,
+      infrastructureType: 'api',
+      packageVersion: '^5.0.0',
+    }
+    const graph = sampleGraph()
+    graph.nodes.push(
+      {
+        id: 'external:express',
+        type: 'module',
+        position,
+        lod: 2,
+        metadata: { label: 'express', path: 'express', properties },
+      },
+      ...(['interface', 'enum', 'variable'] as const).map((type) => ({
+        id: `${type}:/it/a.ts:X`,
+        type,
+        position,
+        lod: 4 as const,
+        parentId: FILE,
+        metadata: { label: 'X', path: '/it/a.ts', properties: { isExported: true } },
+      }))
+    )
+    graph.edges.push({
+      id: 'to-express',
+      source: FILE,
+      target: 'external:express',
+      type: 'imports',
+      lod: 3,
+      metadata: {},
+    })
+    await storeGraph(repoA, graph)
+
+    const stored = await getFullGraph(repoA)
+    const find = (id: string) => stored?.nodes.find((n) => n.id === id)
+    expect(find('external:express')).toMatchObject({ type: 'module', metadata: { properties } })
+    for (const type of ['interface', 'enum', 'variable']) {
+      expect(find(`${type}:/it/a.ts:X`)).toMatchObject({ type, parentId: FILE })
+    }
+    expect(stored?.edges.map((e) => e.id)).toContain('to-express')
+
+    await deleteRepositoryGraph(repoA)
+    const [left] = await runQuery<{ count: unknown }>(
+      'MATCH (n {repositoryId: $repoA}) RETURN toString(count(n)) AS count',
+      { repoA }
+    )
+    expect(left?.count).toBe('0')
+  })
+
   it('counts total lines once when classes sit inside files', async () => {
     await storeGraph(repoA, sampleGraph())
     expect((await getFullGraph(repoA))?.metadata.stats.totalLoc).toBe(12)

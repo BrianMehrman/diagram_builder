@@ -18,6 +18,8 @@ export const placementSchema = z
     plots: z.array(z.tuple([name, number, number, number])).max(MAX_ROWS),
     /** [folder, arcStart, arcEnd, innerRadius, outerRadius] */
     districts: z.array(z.tuple([name, number, number, number, number])).max(MAX_ROWS),
+    /** [library, x, z] */
+    libraries: z.array(z.tuple([name, number, number])).max(MAX_ROWS),
   })
   .strict()
 

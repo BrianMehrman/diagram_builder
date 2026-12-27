@@ -22,6 +22,7 @@ const placement = {
   version: 1,
   plots: [['src/a.ts', 1.5, -2, 4]],
   districts: [['.', 0, 6.28, 0, 16]],
+  libraries: [['external:react', 30, -4.5]],
 }
 
 describe('placement routes', () => {
@@ -80,8 +81,12 @@ describe('placement routes', () => {
     ['no version', { ...placement, version: undefined }],
     ['a text as coordinate', { ...placement, plots: [['a', '1', 2, 4]] }],
     ['a missing coordinate', { ...placement, plots: [['a', 1, 2]] }],
-    ['a number that is not finite', '{"version":1,"plots":[["a",1e999,0,4]],"districts":[]}'],
+    [
+      'a number that is not finite',
+      '{"version":1,"plots":[["a",1e999,0,4]],"districts":[],"libraries":[]}',
+    ],
     ['an unknown field', { ...placement, workspaceId: 'someone-elses' }],
+    ['no libraries', { ...placement, libraries: undefined }],
     ['damaged JSON', '{"version":1,'],
   ])('PUT answers 400 for %s', async (_name, body) => {
     expectProblem(await put(body), 400)

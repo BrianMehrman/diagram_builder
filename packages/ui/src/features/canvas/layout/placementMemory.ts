@@ -21,10 +21,11 @@ import {
   type PlacedPlot,
   type PlotInput,
 } from './engines/districtPlacement'
+import type { LibrarySpot } from './engines/externalZones'
 import { compareKeys, TOP_FOLDER } from './engines/layoutKeys'
 
 /** Raise it when the layout rules change so much that old cities should be planned again */
-export const PLACEMENT_VERSION = 1
+export const PLACEMENT_VERSION = 2
 
 export interface Placement {
   version: number
@@ -32,6 +33,8 @@ export interface Placement {
   plots: Array<[string, number, number, number]>
   /** [folder, arcStart, arcEnd, innerRadius, outerRadius] */
   districts: Array<[string, number, number, number, number]>
+  /** [relative id, x, z] of the external libraries */
+  libraries: Array<[string, number, number]>
 }
 
 /** The remembered city of a repository */
@@ -52,7 +55,10 @@ const TOLERANCE = 0.05
 /** No two cells of the largest size reach farther than this */
 const GRID = 30
 
-export function toPlacement({ plots, districts }: CityPlan): Placement {
+export function toPlacement(
+  { plots, districts }: CityPlan,
+  libraries: ReadonlyMap<string, LibrarySpot> = new Map()
+): Placement {
   return {
     version: PLACEMENT_VERSION,
     plots: [...plots].map(([key, { x, z, size }]) => [key, x, z, size]),
@@ -63,6 +69,7 @@ export function toPlacement({ plots, districts }: CityPlan): Placement {
       a.innerRadius,
       a.outerRadius,
     ]),
+    libraries: [...libraries].map(([id, { x, z }]) => [id, x, z]),
   }
 }
 
@@ -80,8 +87,16 @@ const isRowList = (value: unknown, numbers: number): boolean =>
 /** Null for anything that is not a valid placement of this version */
 export function parsePlacement(value: unknown): Placement | null {
   if (typeof value !== 'object' || value === null) return null
-  const { version, plots, districts } = value as Partial<Record<keyof Placement, unknown>>
-  if (version !== PLACEMENT_VERSION || !isRowList(plots, 3) || !isRowList(districts, 4)) return null
+  const { version, plots, districts, libraries } = value as Partial<
+    Record<keyof Placement, unknown>
+  >
+  if (
+    version !== PLACEMENT_VERSION ||
+    !isRowList(plots, 3) ||
+    !isRowList(districts, 4) ||
+    !isRowList(libraries, 2)
+  )
+    return null
   const placement = value as Placement
   // Without the center there is no city to continue
   return placement.districts.some(([id]) => id === TOP_FOLDER) ? placement : null

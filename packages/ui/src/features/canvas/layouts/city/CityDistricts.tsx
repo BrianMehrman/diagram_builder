@@ -2,7 +2,7 @@
  * CityDistricts Component
  *
  * Renders the hierarchical city: files as land plots, with classes and functions as
- * buildings on them. Plots and function kiosks are drawn in batches; labels and signs are
+ * buildings on them. Plots and small buildings are drawn in batches; labels and signs are
  * shown only near the camera.
  */
 
@@ -12,6 +12,12 @@ import { FilePlots, type FilePlot } from '../../components/FilePlots'
 import { NearbyLabels, type LabelItem } from '../../components/NearbyLabels'
 import { BuildingLabel } from '../../components/buildings/BuildingLabel'
 import { FunctionShops } from '../../components/buildings/FunctionShops'
+import { SmallBuildings } from '../../components/buildings/SmallBuildings'
+import {
+  smallBuildingKind,
+  type SmallBuildingItem,
+  type SmallBuildingKind,
+} from '../../components/buildings/smallBuildingUtils'
 import { getBuildingConfig } from '../../components/buildingGeometry'
 import { getDistrictColor } from '../../components/districtGroundUtils'
 import { getSignType, getSignVisibility, renderSign } from '../../components/signs'
@@ -40,6 +46,14 @@ interface CityDistrictsProps {
 interface PlacedNode {
   node: IVMNode
   position: Position3D
+}
+
+/** Labels of the buildings that are drawn in batches. All others bring their own. */
+const BATCH_LABELS = {
+  function: { color: '#ffffff', fontSize: 0.25, gap: 0.4 },
+  variable: { color: '#d4a574', fontSize: 0.25, gap: 0.3 },
+  enum: { color: '#c4b5fd', fontSize: 0.25, gap: 0.3 },
+  interface: { color: '#94a3b8', fontSize: 0.35, gap: 0.5 },
 }
 
 const shortName = (text: string) => text.split('/').pop() ?? text
@@ -89,6 +103,31 @@ export function CityDistricts({
     [functions]
   )
 
+  const { small, single } = useMemo(() => {
+    const small: Record<SmallBuildingKind, SmallBuildingItem[]> = {
+      variable: [],
+      enum: [],
+      interface: [],
+    }
+    const single: PlacedNode[] = []
+    for (const { node, position } of others) {
+      // Types nested in an interface stand on its roof
+      const kind = nestedTypeMap.has(node.id) ? null : smallBuildingKind(node)
+      if (!kind) {
+        single.push({ node, position })
+        continue
+      }
+      const incomingEdgeCount = incomingEdgeCounts.get(node.id) ?? 0
+      small[kind].push({
+        id: node.id,
+        node,
+        position,
+        encodingOptions: { encoding, incomingEdgeCount },
+      })
+    }
+    return { small, single }
+  }, [others, nestedTypeMap, incomingEdgeCounts, encoding])
+
   const labels = useMemo(() => {
     if (lodLevel < 2) return []
     const items: LabelItem[] = plots.map(({ block }) => ({
@@ -116,6 +155,11 @@ export function CityDistricts({
 
     for (const { node, position } of [...functions, ...others]) {
       const signType = getSignType(node)
+      const kind = nestedTypeMap.has(node.id) ? null : smallBuildingKind(node)
+      const hasSign = getSignVisibility(signType, lodLevel)
+      // There are many small buildings, so their name is drawn once: on the sign if there is one
+      const smallLabel = kind && !hasSign ? BATCH_LABELS[kind] : null
+      const label = node.type === 'function' ? BATCH_LABELS.function : smallLabel
       const { height } = getBuildingConfig(node, {
         encoding,
         incomingEdgeCount: incomingEdgeCounts.get(node.id) ?? 0,
@@ -126,11 +170,11 @@ export function CityDistricts({
         position,
         render: () => (
           <>
-            {node.type === 'function' && (
+            {label && (
               <BuildingLabel
-                position={[position.x, position.y + height + 0.4, position.z]}
-                fontSize={0.25}
-                color="#ffffff"
+                position={[position.x, position.y + height + label.gap, position.z]}
+                fontSize={label.fontSize}
+                color={label.color}
                 anchorX="center"
                 anchorY="bottom"
                 outlineWidth={0.02}
@@ -144,14 +188,14 @@ export function CityDistricts({
               signType,
               text: name,
               position: { x: position.x, y: position.y + height + 1.5, z: position.z },
-              visible: getSignVisibility(signType, lodLevel),
+              visible: hasSign,
             })}
           </>
         ),
       })
     }
     return items
-  }, [plots, functions, others, lodLevel, isXRayMode, encoding, incomingEdgeCounts])
+  }, [plots, functions, others, lodLevel, isXRayMode, encoding, incomingEdgeCounts, nestedTypeMap])
 
   return (
     <>
@@ -179,7 +223,10 @@ export function CityDistricts({
       ) : (
         <>
           <FunctionShops shops={shops} graph={graph} />
-          {others.map(({ node, position }) => {
+          {(['variable', 'enum', 'interface'] as const).map((kind) => (
+            <SmallBuildings key={kind} kind={kind} items={small[kind]} graph={graph} />
+          ))}
+          {single.map(({ node, position }) => {
             const heightOptions: EncodedHeightOptions = {
               encoding,
               incomingEdgeCount: incomingEdgeCounts.get(node.id) ?? 0,

@@ -69,6 +69,16 @@ export const functionShopsModule = {
   ),
 }
 
+export const smallBuildingsModule = {
+  SmallBuildings: ({ kind, items }: { kind: string; items: Array<{ id: string }> }) => (
+    <>
+      {items.map(({ id }) => (
+        <div key={id} data-testid={`small-${kind}-${id}`} />
+      ))}
+    </>
+  ),
+}
+
 export const labelTextModule = {
   LabelText: ({ children }: { children?: ReactNode }) => <div>{children}</div>,
 }

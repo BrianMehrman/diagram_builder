@@ -23,6 +23,7 @@ const placement = (name: string, version = 1): StoredPlacement => ({
   version,
   plots: [[name, 1.25, -3, 4]],
   districts: [['.', 0, 6.283185307179586, 0, 16]],
+  libraries: [['external:react', 36, 0]],
 })
 
 describe.skipIf(process.env.NEO4J_INTEGRATION !== '1')('placements (real Neo4j)', () => {

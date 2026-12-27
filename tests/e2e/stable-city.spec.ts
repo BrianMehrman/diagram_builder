@@ -64,10 +64,16 @@ test.describe('The city stays in place @P1', () => {
     )
     await importFolder(page, folder)
     await expect
-      .poll(() => page.evaluate(() => window.__canvasStore!().placement?.repositoryId), {
-        timeout: 45_000,
-      })
-      .not.toBe(firstRepository)
+      .poll(
+        () =>
+          page.evaluate((first) => {
+            // There is no store while the canvas is being replaced
+            const id = window.__canvasStore?.().placement?.repositoryId
+            return id !== undefined && id !== first
+          }, firstRepository),
+        { timeout: 45_000 }
+      )
+      .toBe(true)
     const after = await storedCity(page)
 
     expect(after[added]).toBeDefined()

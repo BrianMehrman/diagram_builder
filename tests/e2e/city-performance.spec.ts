@@ -33,6 +33,13 @@ const functions = files.flatMap((file, i) =>
   )
 )
 
+// As many interfaces, enums and variables as in a real import of this size
+const smallNodes = files.flatMap((file, i) =>
+  (['interface', 'enum', 'variable'] as const).map((type) =>
+    createGraphNode({ id: `${type}-${i}`, type, parentId: file.id, path: file.metadata.path })
+  )
+)
+
 /** Look at a node from the given height, so it is in the middle of the view */
 const lookAt = (page: Page, nodeId: string, height: number) =>
   page.evaluate(
@@ -70,12 +77,12 @@ test.describe('City performance @P1', () => {
         },
       })
     )
-    await mockGraph({ nodes: [...topFiles, ...files, ...functions] })
+    await mockGraph({ nodes: [...topFiles, ...files, ...functions, ...smallNodes] })
     await page.goto(`/workspace/${testWorkspace.id}`)
     await expect.poll(() => drawCalls(page), { timeout: 60_000 }).toBeGreaterThan(0)
   })
 
-  test('[P1] should draw 1,501 nodes with few draw calls', async ({ page }) => {
+  test('[P1] should draw 2,403 nodes with few draw calls', async ({ page }) => {
     await expect.poll(() => drawCalls(page)).toBeGreaterThan(20)
     expect(await drawCalls(page)).toBeLessThan(200)
 

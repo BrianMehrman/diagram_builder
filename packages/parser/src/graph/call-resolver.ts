@@ -63,7 +63,7 @@ const EXTENSIONS = ['.ts', '.tsx', '.js', '.jsx', '.mjs', '.cjs']
  * The import resolver guesses an extension from the importing file. Find the file that really
  * exists: the guess, the same name with another extension, or a folder's index file.
  */
-function knownFile(index: CallIndex, resolvedPath: string): string | undefined {
+export function knownFile(index: CallIndex, resolvedPath: string): string | undefined {
   if (index.files.has(resolvedPath)) return resolvedPath
   const base = resolvedPath.replace(/\.[cm]?[jt]sx?$/, '')
   for (const ext of EXTENSIONS) {

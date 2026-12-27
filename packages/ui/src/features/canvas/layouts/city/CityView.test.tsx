@@ -29,6 +29,10 @@ vi.mock(
   async () => (await import('./cityViewMocks')).nearbyLabelsModule
 )
 vi.mock(
+  '../../components/buildings/SmallBuildings',
+  async () => (await import('./cityViewMocks')).smallBuildingsModule
+)
+vi.mock(
   '../../components/buildings/FunctionShops',
   async () => (await import('./cityViewMocks')).functionShopsModule
 )

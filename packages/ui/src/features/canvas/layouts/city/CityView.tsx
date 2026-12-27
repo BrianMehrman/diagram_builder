@@ -19,8 +19,8 @@ export function CityView() {
   const visibleLayers = useCanvasStore((s) => s.visibleLayers)
   const undergroundVisible = useCanvasStore((s) => s.citySettings.undergroundVisible)
 
-  const { groundWidth, groundDepth, graph, plan } = useCityLayout()
-  useSavePlacement(graph, plan)
+  const { groundWidth, groundDepth, graph, placement } = useCityLayout()
+  useSavePlacement(graph, placement)
   const skin = useSkin()
 
   // Tilt camera upward on node selection to reveal sky edges

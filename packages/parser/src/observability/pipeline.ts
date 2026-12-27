@@ -3,6 +3,7 @@ import { readFile } from 'fs/promises'
 import path from 'path'
 import { loadRepository, type RepositoryConfig } from '../repository/repository-loader'
 import { buildDependencyGraph } from '../graph/graph-builder'
+import { readPackageInfo } from '../repository/package-info'
 import { convertToIVM, type IVMConversionOptions } from '../ivm/ivm-converter'
 import type { IVMGraph } from '../../../core/src/ivm/types.js'
 import { parserFilesTotal, parserRunDuration, parserErrorsTotal } from './metrics'
@@ -125,7 +126,8 @@ export async function runParserPipeline(
       parserRunDuration.record((Date.now() - parseStart) / 1000, { language, phase: 'parse' })
 
       // Build dependency graph (synchronous — no active span wrapper needed)
-      const depGraph = buildDependencyGraph(fileInputs)
+      const packages = await readPackageInfo(repoContext.path, repoContext.files)
+      const depGraph = buildDependencyGraph(fileInputs, packages)
 
       // Change history and test coverage, when the source has them (never fails the run)
       const indicators = await addIndicatorData(depGraph, repoContext.path, repoContext.files)
