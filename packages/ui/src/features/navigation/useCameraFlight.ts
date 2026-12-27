@@ -14,6 +14,7 @@
 import { useCallback, useRef, useEffect } from 'react'
 import { useCanvasStore } from '../canvas/store'
 import { deriveViewMode } from '../canvas/hooks/deriveViewMode'
+import { useFlightLook } from '../canvas/hooks/flightLook'
 import { planFlight } from './flightPlan'
 import type { CameraView } from '../canvas/cityFraming'
 import type { Position3D } from '../../shared/types'
@@ -92,6 +93,7 @@ export function useCameraFlight(): UseCameraFlightReturn {
       cancelAnimationFrame(animationFrameRef.current)
       animationFrameRef.current = null
     }
+    useFlightLook.getState().clear()
     setFlightState(false, null)
   }, [setFlightState])
 
@@ -142,6 +144,10 @@ export function useCameraFlight(): UseCameraFlightReturn {
       // Cancel any existing animation
       cancelFlight()
 
+      // Fly controls do not turn the camera to the target by themselves: the flight asks for it
+      const look = useFlightLook.getState()
+      look.begin(view.target)
+
       // Check prefers-reduced-motion
       const prefersReducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches
 
@@ -150,6 +156,7 @@ export function useCameraFlight(): UseCameraFlightReturn {
         setCamera(view)
         setCameraTarget(view.target)
         onArrival()
+        look.arrive()
         return
       }
 
@@ -186,6 +193,7 @@ export function useCameraFlight(): UseCameraFlightReturn {
         } else {
           // Animation complete
           onArrival()
+          look.arrive()
         }
       }
 
@@ -239,6 +247,7 @@ export function useCameraFlight(): UseCameraFlightReturn {
     return () => {
       if (animationFrameRef.current !== null) {
         cancelAnimationFrame(animationFrameRef.current)
+        useFlightLook.getState().clear()
       }
       if (highlightTimeoutRef.current) {
         clearTimeout(highlightTimeoutRef.current)

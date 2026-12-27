@@ -5,12 +5,15 @@
  */
 
 import React, { Suspense, useRef } from 'react'
-import { Canvas, useFrame } from '@react-three/fiber'
+import { Canvas, useFrame, useThree } from '@react-three/fiber'
+import type * as THREE from 'three'
 import { withSpan } from '../../lib/telemetry'
 import { OrbitControls, FlyControls, Grid, PerspectiveCamera } from '@react-three/drei'
 import { useCanvasStore } from './store'
 import { ViewModeRenderer } from './views'
 import { cityPoints, frameCity } from './cityFraming'
+import { useFlightLook } from './hooks/flightLook'
+import { useFlightLookTurn } from './hooks/useFlightLook'
 import { FocusToggleButton } from './components/FocusToggleButton'
 import { RadialOverlay } from './components/RadialOverlay'
 import { useUIStore } from '../../shared/stores/uiStore'
@@ -21,6 +24,8 @@ import './visualization/setup' // register built-in visualization styles
 declare global {
   interface Window {
     __canvasStore?: typeof useCanvasStore.getState
+    /** The camera that draws the scene, for E2E tests that check where it looks */
+    __threeCamera?: THREE.Camera
   }
 }
 
@@ -45,6 +50,15 @@ function CameraController() {
   const controlMode = useCanvasStore((state) => state.controlMode)
   const layoutPositions = useCanvasStore((state) => state.layoutPositions)
   const parseResult = useCanvasStore((state) => state.parseResult)
+
+  const drawingCamera = useThree((state) => state.camera)
+  React.useEffect(() => {
+    if (!import.meta.env.DEV) return
+    window.__threeCamera = drawingCamera
+    return () => {
+      delete window.__threeCamera
+    }
+  }, [drawingCamera])
 
   const heldForRef = React.useRef<{ graphKey: string; layout: string } | null>(null)
 
@@ -85,8 +99,10 @@ function CameraController() {
   // Sync FlyControls camera position to store each frame.
   // OrbitControls uses onChange for this; FlyControls has no equivalent event.
   // Only update when position has meaningfully changed to avoid unnecessary re-renders.
+  // A flight turns the camera too (fly mode), and the store is where it is while that lasts
+  useFlightLookTurn(controlMode)
   useFrame(({ camera: threeCamera }) => {
-    if (controlMode !== 'fly') return
+    if (controlMode !== 'fly' || useFlightLook.getState().target) return
     const current = useCanvasStore.getState().camera.position
     const x = threeCamera.position.x
     const y = threeCamera.position.y

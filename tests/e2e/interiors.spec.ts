@@ -314,6 +314,65 @@ test.describe('Interiors @P1', () => {
       expect(await interiorOf(page, invoice)).toBe(0)
     })
 
+    test(`[P1] should arrive looking at the method in Fly mode, and switch modes without a jump (${skin})`, async ({
+      page,
+      testWorkspace,
+    }) => {
+      test.setTimeout(150_000)
+      await importRepository(page, testWorkspace.id, skin)
+      // Fly mode: C toggles the controls
+      await page.keyboard.press('c')
+      await expect.poll(() => page.evaluate(() => window.__canvasStore!().controlMode)).toBe('fly')
+      const look = () =>
+        page.evaluate(() => {
+          const camera = window.__threeCamera!
+          const { camera: view } = window.__canvasStore!()
+          const q = camera.quaternion
+          // The way the camera looks: the quaternion applied to (0, 0, -1)
+          const [x, y, z, w] = [q.x, q.y, q.z, q.w]
+          const f = {
+            x: 2 * (x * z + w * y) * -1,
+            y: 2 * (y * z - w * x) * -1,
+            z: -(1 - 2 * (x * x + y * y)),
+          }
+          const to = {
+            x: view.target.x - camera.position.x,
+            y: view.target.y - camera.position.y,
+            z: view.target.z - camera.position.z,
+          }
+          const length = Math.hypot(to.x, to.y, to.z) || 1
+          return {
+            dot: (f.x * to.x + f.y * to.y + f.z * to.z) / length,
+            quaternion: [x, y, z, w],
+          }
+        })
+      await searchMethod(page, 'badge')
+      await page.waitForTimeout(500)
+      expect(await page.evaluate(() => window.__canvasStore!().controlMode)).toBe('fly')
+      // Inside the class, with the method in front of the camera
+      expect((await look()).dot).toBeGreaterThan(0.999)
+
+      // Switching to Orbit and back right after the flight turns nothing
+      const angleTo = (a: number[], b: number[]) =>
+        2 * Math.acos(Math.min(1, Math.abs(a.reduce((sum, v, i) => sum + v * b[i]!, 0))))
+      const before = (await look()).quaternion
+      await page.keyboard.press('c')
+      await page.waitForTimeout(600)
+      expect(await page.evaluate(() => window.__canvasStore!().controlMode)).toBe('orbit')
+      expect(angleTo(before, (await look()).quaternion)).toBeLessThan(0.01)
+      await page.keyboard.press('c')
+      await page.waitForTimeout(600)
+      expect(angleTo(before, (await look()).quaternion)).toBeLessThan(0.01)
+
+      // Nothing turns the camera when no flight runs: a new target of the store changes nothing
+      await page.evaluate(() => {
+        const store = window.__canvasStore!()
+        store.setCameraTarget({ x: 500, y: 0, z: 500 })
+      })
+      await page.waitForTimeout(600)
+      expect(angleTo(before, (await look()).quaternion)).toBeLessThan(0.01)
+    })
+
     test(`[P1] should show the interiors from outside in x-ray mode, and only then (${skin})`, async ({
       page,
       testWorkspace,
