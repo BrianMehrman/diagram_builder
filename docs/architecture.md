@@ -478,7 +478,7 @@ export default defineConfig({
 - **TypeScript**: Strict type checking enabled by default
 - **React 19**: Latest React with concurrent features
 - **ES Modules**: Modern JavaScript module system
-- **Node.js 20.19+ / 22.12+**: Required for Vite
+- **Node.js 22.12+ / 24**: Required for Vite
 
 **Styling Solution:**
 - **Tailwind CSS**: Utility-first CSS framework
@@ -759,7 +759,7 @@ After basic starter initialization, you'll need to add:
   **ui-build.yml**:
   - Trigger: PR to main, push to main
   - Steps: Checkout → Setup Node.js → Install deps → Lint → Test → Build → Upload artifacts
-  - Matrix: Test on Node 20, 22
+  - Matrix: Test on Node 22, 24
   
   **backend-build.yml**:
   - Trigger: PR to main, push to main
@@ -1379,7 +1379,7 @@ diagram-builder/
 ├── package.json                    # Root package.json with workspaces
 ├── tsconfig.json                   # Root TypeScript config
 ├── .gitignore
-├── .nvmrc                          # Node version (20.19+ or 22.12+)
+├── .nvmrc                          # Node version (22.12+ or 24)
 ├── LICENSE
 │
 ├── .github/
@@ -2134,7 +2134,7 @@ All architectural decisions work together without conflicts:
 - **3D Rendering**: react-three-fiber v9.4.2 + @react-three/drei v10.7.7 compatible with React 19, Three.js has mature WebGL support across browsers
 - **State Management**: Zustand v5.0.2 integrates seamlessly with React 19 and react-three-fiber
 - **Routing**: React Router v7.1.1 latest stable version, supports code splitting and lazy loading
-- **Backend Stack**: Node.js 20/22 + TypeScript + Express + Neo4j + Redis is industry-proven at scale
+- **Backend Stack**: Node.js 22/24 + TypeScript + Express + Neo4j + Redis is industry-proven at scale
 - **Authentication**: JWT works across REST API, WebSocket (handshake), and CLI (token flag)
 - **Deployment**: Docker + Kubernetes + Helm standard production stack with horizontal scaling
 
@@ -2144,8 +2144,8 @@ All architectural decisions work together without conflicts:
 | React 19 | Zustand v5.0.2 | ✅ Compatible | Zustand React 18+ compatible |
 | React 19 | React Router v7.1.1 | ✅ Compatible | Latest stable version |
 | React 19 | react-three-fiber v9.4.2 | ✅ Compatible | R3F supports React 18+ |
-| Node.js 20/22 | Neo4j latest | ✅ Compatible | Neo4j driver supports Node 18+ |
-| Node.js 20/22 | Redis v7.4.x | ✅ Compatible | ioredis supports all Node LTS |
+| Node.js 22/24 | Neo4j latest | ✅ Compatible | Neo4j driver supports Node 18+ |
+| Node.js 22/24 | Redis v7.4.x | ✅ Compatible | ioredis supports all Node LTS |
 | TypeScript | All libraries | ✅ Compatible | All chosen libraries have TS support |
 
 **Pattern Consistency:**

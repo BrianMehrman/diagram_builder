@@ -20,11 +20,13 @@ This is a TypeScript monorepo with 5 packages:
 
 | Tool | Version | Required For |
 |------|---------|-------------|
-| **Node.js** | 20.19+ or 22.12+ LTS | Local development |
+| **Node.js** | 22.12+ or 24 LTS | Local development |
 | **npm** | 10.0.0+ | All modes |
 | **Docker Desktop** | Latest (Kubernetes enabled for k8s mode) | All modes |
 | **Helm** | 3.x ([install](https://helm.sh/docs/intro/install/)) | `--mode=k8s` only |
 | **kubectl** | 1.29+ ([install](https://kubernetes.io/docs/tasks/tools/)) | `--mode=k8s` only |
+
+> **Node 24 on ARM Linux or Alpine:** `tree-sitter` has no ready-made build there and compiles during the install. Node 24 needs a newer C++ setting for it: `CXXFLAGS=-std=c++20 npm ci`. macOS, Windows and x64 Linux need nothing extra. The Docker images use Node 22.
 
 ## Quick Start
 
@@ -192,7 +194,7 @@ When running with `--mode=docker` or `--mode=k8s`, the full observability stack 
 Both application services have multi-stage Dockerfiles. Run all commands from the **monorepo root** — the full workspace is the build context.
 
 ```bash
-# API (node:22.12-alpine3.21 runtime, ~node + dist only)
+# API (node:22.24.0-alpine3.25 runtime, ~node + dist only)
 docker build -f docker/api/Dockerfile -t diagram-builder-api:local .
 
 # UI (nginx:1.27-alpine3.21 runtime, serves Vite output)
