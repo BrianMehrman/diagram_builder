@@ -4,7 +4,6 @@ import {
   calculateBlockFootprint,
   placeChildrenInGrid,
   buildFileBlockHierarchy,
-  createCompoundBlock,
   positionBlocksInArc,
 } from './blockLayoutUtils'
 import { BUILDING_Y_OFFSET } from '../../views/cityViewUtils'
@@ -282,47 +281,6 @@ describe('buildFileBlockHierarchy', () => {
 
     expect(result.fileBlocks.get('f1')!.map((n) => n.id)).toEqual(['c1'])
     expect(result.fileBlocks.get('f2')!.map((n) => n.id)).toEqual(['c2'])
-  })
-})
-
-// ---------------------------------------------------------------------------
-// createCompoundBlock
-// ---------------------------------------------------------------------------
-
-describe('createCompoundBlock', () => {
-  it('merges children from multiple files', () => {
-    const files = [makeFileNode('f1'), makeFileNode('f2')]
-    const childrenByFile = new Map<string, IVMNode[]>([
-      ['f1', [makeNode('c1', 'class')]],
-      ['f2', [makeNode('c2', 'function')]],
-    ])
-    const pos = { x: 10, y: 0, z: 5 }
-
-    const block = createCompoundBlock(files, childrenByFile, pos)
-
-    expect(block.isMerged).toBe(true)
-    expect(block.children).toHaveLength(2)
-    expect(block.position).toEqual(pos)
-  })
-
-  it('creates deterministic fileId from sorted file IDs', () => {
-    const files = [makeFileNode('f2'), makeFileNode('f1')]
-    const childrenByFile = new Map<string, IVMNode[]>()
-
-    const block = createCompoundBlock(files, childrenByFile, { x: 0, y: 0, z: 0 })
-
-    expect(block.fileId).toBe('f1+f2')
-  })
-
-  it('handles files with no children', () => {
-    const files = [makeFileNode('f1')]
-    const childrenByFile = new Map<string, IVMNode[]>()
-    const pos = { x: 0, y: 0, z: 0 }
-
-    const block = createCompoundBlock(files, childrenByFile, pos)
-
-    expect(block.children).toHaveLength(0)
-    expect(block.footprint).toEqual({ width: 4, depth: 4 })
   })
 })
 

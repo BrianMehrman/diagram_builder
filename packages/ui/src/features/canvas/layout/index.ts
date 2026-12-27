@@ -25,6 +25,10 @@ export {
   boundsFromPositions,
 } from './bounds'
 
+// Keys and random numbers that are the same for every import of a repository
+export { relativeId, relativePath, compareKeys } from './engines/layoutKeys'
+export { seededRandom } from './seededRandom'
+
 // Engines
 export { CityLayoutEngine } from './engines/cityLayout'
 export type { CityLayoutConfig } from './engines/cityLayout'

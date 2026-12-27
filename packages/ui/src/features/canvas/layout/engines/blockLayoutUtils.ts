@@ -1,6 +1,6 @@
 import type { IVMNode, Position3D } from '../../../../shared/types'
-import type { BlockLayout } from '../types'
 import { BUILDING_Y_OFFSET } from '../../views/heightUtils'
+import { compareKeys } from './layoutKeys'
 
 /**
  * Calculate the footprint (width x depth) of a file block based on child count and types.
@@ -29,7 +29,7 @@ export function calculateBlockFootprint(
  * Place child nodes in a grid within the block's footprint.
  *
  * Grid dimensions: ceil(sqrt(n)) x ceil(sqrt(n)).
- * Children are sorted alphabetically by ID for deterministic output.
+ * Children are sorted by ID for deterministic output.
  * Each child's localPosition is relative to the block center, within footprint bounds.
  */
 export function placeChildrenInGrid(
@@ -38,7 +38,7 @@ export function placeChildrenInGrid(
 ): { nodeId: string; localPosition: Position3D }[] {
   if (children.length === 0) return []
 
-  const sorted = [...children].sort((a, b) => a.id.localeCompare(b.id))
+  const sorted = [...children].sort((a, b) => compareKeys(a.id, b.id))
   const gridSize = Math.ceil(Math.sqrt(sorted.length))
 
   const cellW = footprint.width / gridSize
@@ -128,38 +128,6 @@ export function buildFileBlockHierarchy(nodes: IVMNode[]): {
   }
 
   return { fileBlocks, orphans, cycleBreaks }
-}
-
-/**
- * Merge 1-3 file nodes into a single compound block.
- *
- * All children from the constituent files are combined.
- * isMerged is set to true.
- */
-export function createCompoundBlock(
-  files: IVMNode[],
-  childrenByFile: Map<string, IVMNode[]>,
-  position: Position3D
-): BlockLayout {
-  const allChildren: IVMNode[] = []
-  const sortedFiles = [...files].sort((a, b) => a.id.localeCompare(b.id))
-
-  for (const file of sortedFiles) {
-    const children = childrenByFile.get(file.id) ?? []
-    allChildren.push(...children)
-  }
-
-  const childTypes = allChildren.map((c) => c.type)
-  const footprint = calculateBlockFootprint(allChildren.length, childTypes)
-  const placedChildren = placeChildrenInGrid(allChildren, footprint)
-
-  return {
-    fileId: sortedFiles.map((f) => f.id).join('+'),
-    position,
-    footprint,
-    children: placedChildren,
-    isMerged: true,
-  }
 }
 
 /**

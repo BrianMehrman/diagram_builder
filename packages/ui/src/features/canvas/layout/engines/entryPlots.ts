@@ -1,6 +1,7 @@
 import type { IVMNode } from '../../../../shared/types'
 import type { BlockLayout } from '../types'
 import { calculateBlockFootprint, placeChildrenInGrid } from './blockLayoutUtils'
+import { compareKeys } from './layoutKeys'
 
 /** Free ground left between two plots */
 const PLOT_GAP = 2
@@ -25,7 +26,7 @@ export function layoutEntryPlots(
   if (files.length === 0) return { blocks: [], extent: 0 }
 
   const sized = [...files]
-    .sort((a, b) => a.id.localeCompare(b.id))
+    .sort((a, b) => compareKeys(a.id, b.id))
     .map((file) => {
       const children = childrenByFile.get(file.id) ?? []
       const footprint = calculateBlockFootprint(
@@ -77,7 +78,6 @@ export function layoutEntryPlots(
         position,
         footprint,
         children: placeChildrenInGrid(children, footprint),
-        isMerged: false,
       })
       extent = Math.max(
         extent,

@@ -49,13 +49,11 @@ describe('flattenHierarchicalLayout', () => {
       position: { x: 5, y: 0, z: 10 },
       footprint: { width: 2, depth: 2 },
       children: [],
-      isMerged: false,
     }
     const district: DistrictLayout = {
       id: 'src',
       arc: makeArc('src'),
       blocks: [block],
-      isCompound: false,
     }
 
     const map = flattenHierarchicalLayout(makeResult({ districts: [district] }))
@@ -72,13 +70,11 @@ describe('flattenHierarchicalLayout', () => {
         { nodeId: 'child-a', localPosition: { x: 1, y: 2, z: 3 } },
         { nodeId: 'child-b', localPosition: { x: -1, y: 0, z: -2 } },
       ],
-      isMerged: false,
     }
     const district: DistrictLayout = {
       id: 'src',
       arc: makeArc('src'),
       blocks: [block],
-      isCompound: false,
     }
 
     const map = flattenHierarchicalLayout(makeResult({ districts: [district] }))
@@ -93,41 +89,36 @@ describe('flattenHierarchicalLayout', () => {
       position: { x: 3, y: 0, z: 7 },
       footprint: { width: 2, depth: 2 },
       children: [],
-      isMerged: true,
     }
     const district: DistrictLayout = {
       id: 'lib',
       arc: makeArc('lib'),
       blocks: [block],
-      isCompound: false,
     }
 
     const map = flattenHierarchicalLayout(makeResult({ districts: [district] }))
     expect(map.get('merged-file')).toEqual({ x: 3, y: 0, z: 7 })
   })
 
-  it('enumerates blocks in compound districts', () => {
+  it('enumerates all blocks of a district', () => {
     const blocks: BlockLayout[] = [
       {
         fileId: 'f1',
         position: { x: 1, y: 0, z: 1 },
         footprint: { width: 1, depth: 1 },
         children: [],
-        isMerged: false,
       },
       {
         fileId: 'f2',
         position: { x: 2, y: 0, z: 2 },
         footprint: { width: 1, depth: 1 },
         children: [],
-        isMerged: false,
       },
     ]
     const district: DistrictLayout = {
       id: 'utils',
       arc: makeArc('utils'),
       blocks,
-      isCompound: true,
     }
 
     const map = flattenHierarchicalLayout(makeResult({ districts: [district] }))
@@ -145,17 +136,14 @@ describe('flattenHierarchicalLayout', () => {
           position: { x: 1, y: 0, z: 0 },
           footprint: { width: 1, depth: 1 },
           children: [],
-          isMerged: false,
         },
         {
           fileId: 'b',
           position: { x: 2, y: 0, z: 0 },
           footprint: { width: 1, depth: 1 },
           children: [],
-          isMerged: false,
         },
       ],
-      isCompound: false,
     }
     const d2: DistrictLayout = {
       id: 'lib',
@@ -166,10 +154,8 @@ describe('flattenHierarchicalLayout', () => {
           position: { x: 3, y: 0, z: 0 },
           footprint: { width: 1, depth: 1 },
           children: [],
-          isMerged: false,
         },
       ],
-      isCompound: false,
     }
 
     const map = flattenHierarchicalLayout(makeResult({ districts: [d1, d2] }))
@@ -203,10 +189,8 @@ describe('flattenHierarchicalLayout', () => {
           position: { x: 10, y: 0, z: 10 },
           footprint: { width: 2, depth: 2 },
           children: [{ nodeId: 'child-1', localPosition: { x: 0, y: 1, z: 0 } }],
-          isMerged: false,
         },
       ],
-      isCompound: false,
     }
     const zone: ExternalZoneLayout = {
       zoneMetadata: makeZoneMeta('api'),
@@ -234,10 +218,8 @@ describe('flattenHierarchicalLayout', () => {
           position: { x: 5, y: 0, z: 5 },
           footprint: { width: 1, depth: 1 },
           children: [],
-          isMerged: false,
         },
       ],
-      isCompound: false,
     }
 
     const map = flattenHierarchicalLayout(

@@ -103,7 +103,6 @@ function block(fileId: string, x: number, children: Array<[string, number]>) {
     position: { x, y: 0, z: 0 },
     footprint: { width: 8, depth: 8 },
     children: children.map(([nodeId, dx]) => ({ nodeId, localPosition: { x: dx, y: 0, z: 0 } })),
-    isMerged: false,
   }
 }
 
@@ -111,7 +110,6 @@ export const DISTRICTS: DistrictLayout[] = [
   {
     id: 'group:features',
     arc: FEATURES_ARC,
-    isCompound: false,
     blocks: [
       block('file-a', -20, [
         ['class-b', -2],
@@ -123,7 +121,6 @@ export const DISTRICTS: DistrictLayout[] = [
   {
     id: 'group:utils',
     arc: UTILS_ARC,
-    isCompound: false,
     blocks: [
       block('file-d', 20, [
         ['iface-e', -2],

@@ -24,19 +24,10 @@ const multiExportBlock: BlockLayout = {
   fileId: 'src/features/auth/AuthService.ts',
   position: { x: 5, y: 0, z: 3 },
   footprint: { width: 4, depth: 3 },
-  isMerged: false,
   children: [
     { nodeId: 'AuthService', localPosition: { x: 0, y: 0, z: 0 } },
     { nodeId: 'AuthHelper', localPosition: { x: 2, y: 0, z: 0 } },
   ],
-}
-
-const mergedBlock: BlockLayout = {
-  fileId: 'src/utils/helpers.ts',
-  position: { x: -2, y: 0, z: 1 },
-  footprint: { width: 2, depth: 2 },
-  isMerged: true,
-  children: [{ nodeId: 'helpers', localPosition: { x: 0, y: 0, z: 0 } }],
 }
 
 describe('FileBlock', () => {
@@ -47,16 +38,9 @@ describe('FileBlock', () => {
     expect(container).toBeDefined()
   })
 
-  it('renders multi-export block (isMerged=false)', () => {
+  it('renders multi-export block', () => {
     const { container } = render(
       <FileBlock block={multiExportBlock} districtColor="#4a3d2d" lodLevel={2} />
-    )
-    expect(container).toBeDefined()
-  })
-
-  it('renders merged block (isMerged=true)', () => {
-    const { container } = render(
-      <FileBlock block={mergedBlock} districtColor="#2d3a4a" lodLevel={2} />
     )
     expect(container).toBeDefined()
   })
@@ -78,7 +62,7 @@ describe('FileBlock', () => {
 
   it('draws the see-through ground once per frame, not once per side', () => {
     const { container } = render(
-      <FileBlock block={mergedBlock} districtColor="#2d3a4a" lodLevel={1} />
+      <FileBlock block={multiExportBlock} districtColor="#2d3a4a" lodLevel={1} />
     )
     const material = container.querySelector('meshbasicmaterial')!
     // jsdom drops this unknown attribute, so read the prop React received

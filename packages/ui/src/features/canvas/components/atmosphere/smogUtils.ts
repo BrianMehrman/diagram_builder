@@ -84,7 +84,7 @@ export function computeSmogOpacity(averageComplexity: number, threshold: number)
 /**
  * Finds the nodes of each district from what the layout placed in it: the files on its plots
  * and the classes and functions standing on them. The layout alone decides this (the top-level
- * files form the "." district, and a district may hold merged or compound plots), so nothing here
+ * files form the "." district), so nothing here
  * guesses at folder names or at the group hierarchy, which imports do not fill in.
  *
  * The map is keyed by the district's arc id, which is what the smog overlay looks up.
@@ -108,9 +108,6 @@ export function groupNodesByDistrict(
       add(block.fileId)
       for (const child of block.children) {
         add(child.nodeId)
-        // A merged plot (compound district) stands for several files: find them by their children
-        const parent = nodeMap.get(child.nodeId)?.parentId
-        if (parent) add(parent)
       }
     }
     groups.set(district.arc.id, nodes)

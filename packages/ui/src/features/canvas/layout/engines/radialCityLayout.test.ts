@@ -90,10 +90,10 @@ describe('RadialCityLayoutEngine', () => {
       }
     })
 
-    it('should place depth-0 nodes closer to center than deeper nodes', () => {
+    it('should place files of the top folder closer to center than files in deeper folders', () => {
       const graph = makeGraph([
         makeFileNode('f1', 'src/index.ts', { depth: 0, path: 'src/index.ts' }),
-        makeFileNode('f2', 'src/deep.ts', { depth: 3, path: 'src/deep.ts' }),
+        makeFileNode('f2', 'src/deep.ts', { path: 'src/a/b/c/deep.ts' }),
       ])
 
       const result = engine.layout(graph)
@@ -110,7 +110,7 @@ describe('RadialCityLayoutEngine', () => {
     it('should position external nodes at outermost ring', () => {
       const graph = makeGraph([
         makeFileNode('f1', 'src/index.ts', { depth: 0, path: 'src/index.ts' }),
-        makeFileNode('f2', 'src/deep.ts', { depth: 2, path: 'src/deep.ts' }),
+        makeFileNode('f2', 'src/deep.ts', { path: 'src/a/b/deep.ts' }),
         makeFileNode('ext1', 'express', { isExternal: true }),
         makeFileNode('ext2', 'react', { isExternal: true }),
       ])
@@ -165,7 +165,7 @@ describe('RadialCityLayoutEngine', () => {
     it('should apply custom config values', () => {
       const graph = makeGraph([
         makeFileNode('f1', 'src/index.ts', { depth: 0, path: 'src/index.ts' }),
-        makeFileNode('f2', 'src/deep.ts', { depth: 1, path: 'src/deep.ts' }),
+        makeFileNode('f2', 'src/deep.ts', { path: 'src/a/deep.ts' }),
       ])
 
       const smallConfig: RadialCityLayoutConfig = {
@@ -542,18 +542,18 @@ describe('RadialCityLayoutEngine', () => {
       expect(block!.children.length).toBe(2) // c1 and m1
     })
 
-    it('should create compound blocks for districts with 1-3 files', () => {
+    it('should give each file of a small folder its own plot', () => {
       const graph = makeGraph([
         makeFileNode('f1', 'src/index.ts', { depth: 0, path: 'src/index.ts' }),
         makeFileNode('f2', 'src/a/app.ts', { depth: 1, path: 'src/a/app.ts' }),
+        makeFileNode('f3', 'src/a/util.ts', { path: 'src/a/util.ts' }),
       ])
 
       const result = engine.layout(graph) as HierarchicalLayoutResult
 
-      const compoundDistrict = result.districts.find((d) => d.isCompound)
-      expect(compoundDistrict).toBeDefined()
-      expect(compoundDistrict!.blocks.length).toBe(1)
-      expect(compoundDistrict!.blocks[0]!.isMerged).toBe(true)
+      const small = result.districts.find((d) => d.id === 'a')
+      expect(small?.blocks.map((b) => b.fileId)).toEqual(['f2', 'f3'])
+      expect(small?.blocks[0]?.position).not.toEqual(small?.blocks[1]?.position)
     })
 
     it('should handle orphan nodes without parentId', () => {

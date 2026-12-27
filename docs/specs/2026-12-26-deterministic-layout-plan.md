@@ -11,7 +11,7 @@
 **Spec:** `docs/specs/2026-07-07-one-world-two-skins-design.md`, "Deterministic semantic placement"
 **Stories:** 13-6, 13-7, 13-8 in `docs/epics/epic-13/stories/`, and a new 13-17 (Task 1)
 
-**Status:** the four decisions below were approved on 2026-12-26. Task 1 is done (`d86b37e`), and the plan was reviewed and extended by a second agent (finding 8).
+**Status:** the four decisions below were approved on 2026-12-26. Tasks 1 and 2 are done, and the plan was reviewed and extended by a second agent (finding 8).
 
 ## Decisions (approved 2026-12-26)
 
@@ -201,7 +201,7 @@ export function seededRandom(key: string): () => number
 
 Stories 13-9 to 13-11 grow trees, vines and fireflies from a seed. The seed must be `relativeId`, not the node id: a Git import has a new folder in its ids every time. Edge ids contain two node ids, so use source, type and target in relative form.
 
-- [ ] **Step 1: Write the failing tests**
+- [x] **Step 1: Write the failing tests**
 
 ```ts
 // layoutKeys.test.ts
@@ -224,11 +224,11 @@ it('keeps the inner ring when a file is added to the top folder') // same ringDe
 it('lays out a graph whose rootPath is null') // what the API sends for the seeded repositories
 ```
 
-- [ ] **Step 2: Run, expect FAIL** for the shuffled, other-folder and inner-ring tests, and for the new modules
-- [ ] **Step 3: Implement.** Sort the nodes once, at the start of `layout()`. Use the relative folder as district id and in `hashSeed`. Replace every `localeCompare` in the three modified files with `compareKeys`. Ring depth is `depthOf`: this replaces `properties.depth` (never stored by the API) and the count from the shallowest file, which changes when a top-level file is added. Empty rings are skipped. A repository with everything below `src/` therefore gets an empty center, where today `src/` itself is the center
-- [ ] **Step 4: Run the UI tests, expect PASS.** Tests that expect absolute district ids or `properties.depth` rings are changed to the new rule; list them in the story
-- [ ] **Step 5: E2E.** Follow `import-camera.spec.ts`: import a fixture twice, from two copies of the folder in `test.info().outputPath()`, in two workspaces. Compare `layoutPositions` by relative key: equal
-- [ ] **Step 6: Commit** `feat(ui): the same repository always gives the same city (13-6)`
+- [x] **Step 2: Run, expect FAIL** for the shuffled, other-folder and inner-ring tests, and for the new modules
+- [x] **Step 3: Implement.** Sort the nodes once, at the start of `layout()`. Use the relative folder as district id and in `hashSeed`. Replace every `localeCompare` in the three modified files with `compareKeys`. Ring depth is `depthOf`: this replaces `properties.depth` (never stored by the API) and the count from the shallowest file, which changes when a top-level file is added. Empty rings are skipped. A repository with everything below `src/` therefore gets an empty center, where today `src/` itself is the center
+- [x] **Step 4: Run the UI tests, expect PASS.** Tests that expect absolute district ids or `properties.depth` rings are changed to the new rule; list them in the story
+- [x] **Step 5: E2E.** Follow `import-camera.spec.ts`: import a fixture twice, from two copies of the folder in `test.info().outputPath()`, in two workspaces. Compare `layoutPositions` by relative key: equal
+- [x] **Step 6: Commit** `feat(ui): the same repository always gives the same city (13-6)`
 
 ---
 
@@ -282,6 +282,8 @@ it('orders 2,000 files in one folder in under a second')
 - Modify: `engines/radialCityLayout.ts`, `engines/entryPlots.ts`, `layout/types.ts`, `layout/index.ts`, `components/FilePlots.tsx`, `components/FileBlock.tsx` (only its own test draws it), `components/atmosphere/smogUtils.ts` (the branch for merged plots)
 - Delete: `engines/proximityRefinement.ts`; `positionBlocksInArc`, `createCompoundBlock`, `isMerged`, `isCompound`, with their tests; whatever in `radialLayoutUtils.ts` has no caller left (`positionNodesInArc` stays, for the external zones)
 - Test data that names the deleted fields: `hierarchicalUtils.test.ts`, `cityViewTestUtils.ts`, `useCityLayout.test.ts`, `FileBlock.test.tsx`, `smogDistricts.test.ts` (its compound district becomes two plots)
+
+**Already done in Task 2:** merged plots are gone (`createCompoundBlock`, `isMerged`, `isCompound`, the branch in `smogUtils.ts`, and their test data). Every file has its own plot.
 
 **Interfaces:**
 - Consumes: `orderByCoupling`, `Coupling`

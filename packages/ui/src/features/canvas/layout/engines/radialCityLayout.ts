@@ -18,10 +18,18 @@ import {
   calculateBlockFootprint,
   placeChildrenInGrid,
   buildFileBlockHierarchy,
-  createCompoundBlock,
   positionBlocksInArc,
 } from './blockLayoutUtils'
 import { layoutEntryPlots } from './entryPlots'
+import {
+  compareKeys,
+  depthOf,
+  folderOf,
+  nodePath,
+  relativeId,
+  sortNodesForLayout,
+  TOP_FOLDER,
+} from './layoutKeys'
 import { refineDistrictProximity, hashSeed } from './proximityRefinement'
 
 /**
@@ -29,7 +37,7 @@ import { refineDistrictProximity, hashSeed } from './proximityRefinement'
  * Consumed by DistrictGround component for rendering ground planes.
  */
 export interface DistrictArcMetadata {
-  /** District identifier (directory path) */
+  /** District identifier (folder path relative to the repository) */
   id: string
   /** Start angle of the arc in radians */
   arcStart: number
@@ -79,7 +87,7 @@ const MAX_PLOT_HALF_DIAGONAL = 10 * Math.SQRT2
 /** Free ground between the top-folder plots and the first ring */
 const ENTRY_RING_GAP = 2
 /** Id of the district holding the files of the top-most folder */
-export const ENTRY_DISTRICT_ID = '.'
+export const ENTRY_DISTRICT_ID = TOP_FOLDER
 
 /**
  * Configuration for the radial city layout engine.
@@ -110,6 +118,8 @@ export interface RadialCityLayoutConfig extends LayoutConfig {
  *          inside their parent file blocks via grid layout.
  *
  * External library nodes are positioned at the outermost ring.
+ * The same repository gives the same city, whatever the order of the nodes and wherever it was
+ * imported from (see layoutKeys.ts).
  * Output is a HierarchicalLayoutResult with districts and externalZones.
  */
 export class RadialCityLayoutEngine implements LayoutEngine {
@@ -132,38 +142,19 @@ export class RadialCityLayoutEngine implements LayoutEngine {
     const positions = new Map<string, Position3D>()
 
     // === Separate nodes by role ===
-    const internalNodes = graph.nodes.filter(
+    const { rootPath } = graph.metadata
+    const nodes = sortNodesForLayout(graph.nodes, rootPath)
+    const internalNodes = nodes.filter(
       (n) => !(n.metadata.properties?.isExternal as boolean | undefined)
     )
-    const externalNodes = graph.nodes.filter(
+    const externalNodes = nodes.filter(
       (n) => (n.metadata.properties?.isExternal as boolean | undefined) === true
     )
     const fileNodes = internalNodes.filter((n) => n.type === 'file')
     const nonFileNodes = internalNodes.filter((n) => n.type !== 'file')
 
-    // === Compute effective depth for file nodes ===
-    const hasAnyDepth = fileNodes.some((n) => {
-      const depth = n.metadata.properties?.depth as number | undefined
-      return depth !== undefined && depth > 0
-    })
-    const effectiveDepths = new Map<string, number>()
-
-    if (hasAnyDepth) {
-      for (const n of fileNodes) {
-        effectiveDepths.set(n.id, (n.metadata.properties?.depth as number | undefined) ?? 0)
-      }
-    } else {
-      const paths = fileNodes.map((n) => {
-        const p = n.metadata?.path ?? n.metadata.label ?? ''
-        return { id: n.id, segments: p.split('/').filter(Boolean) }
-      })
-      if (paths.length > 0) {
-        const minSegments = Math.min(...paths.map((p) => p.segments.length))
-        for (const p of paths) {
-          effectiveDepths.set(p.id, Math.max(0, p.segments.length - minSegments))
-        }
-      }
-    }
+    // The ring of a file is the number of folders it is in, so it does not depend on other files
+    const effectiveDepths = new Map(fileNodes.map((n) => [n.id, depthOf(nodePath(n, rootPath))]))
 
     // Find entry-point file nodes (depth 0) and deeper file nodes
     const entryFileNodes = fileNodes.filter((n) => (effectiveDepths.get(n.id) ?? 0) === 0)
@@ -188,7 +179,7 @@ export class RadialCityLayoutEngine implements LayoutEngine {
     }
 
     // Group deeper file nodes by directory (districts)
-    const dirGroups = groupByDirectory(deeperFileNodes)
+    const dirGroups = groupByDirectory(deeperFileNodes, rootPath)
 
     // Build nodeDepths map for distribution
     const nodeDepths = new Map<string, number>()
@@ -208,15 +199,11 @@ export class RadialCityLayoutEngine implements LayoutEngine {
     })
 
     // Push the rings outward when the top-folder plots need more room than the center has
-    const firstRingDepth = Math.min(...ringAssignments.map((a) => a.ringDepth))
     const ringCenterRadius =
       entryLayout.blocks.length > 0 && ringAssignments.length > 0
         ? Math.max(
             effectiveCenterRadius,
-            entryLayout.extent +
-              MAX_PLOT_HALF_DIAGONAL +
-              ENTRY_RING_GAP -
-              firstRingDepth * effectiveRingSpacing
+            entryLayout.extent + MAX_PLOT_HALF_DIAGONAL + ENTRY_RING_GAP - effectiveRingSpacing
           )
         : effectiveCenterRadius
 
@@ -233,12 +220,13 @@ export class RadialCityLayoutEngine implements LayoutEngine {
     const actualRadii = new Map<number, number>()
     let radiusOffset = 0
 
-    for (const depth of sortedDepths) {
+    // Depths without files get no ring
+    for (const [index, depth] of sortedDepths.entries()) {
       const assignments = assignmentsByDepth.get(depth) ?? []
       const totalNodesOnRing = assignments.reduce((sum, a) => sum + a.nodeIds.length, 0)
 
       const baseRadius =
-        calculateRingRadius(depth, {
+        calculateRingRadius(index + 1, {
           centerRadius: ringCenterRadius,
           ringSpacing: effectiveRingSpacing,
         }) + radiusOffset
@@ -259,10 +247,9 @@ export class RadialCityLayoutEngine implements LayoutEngine {
     const orphansByDirectory = new Map<string, IVMNode[]>()
     for (const orphan of orphans) {
       if (placedIds.has(orphan.id)) continue
-      const dir = extractDirectory(orphan.metadata?.path ?? orphan.metadata.label ?? '')
+      const dir = folderOf(nodePath(orphan, rootPath))
       orphansByDirectory.set(dir, [...(orphansByDirectory.get(dir) ?? []), orphan])
     }
-    const nodesById = new Map(graph.nodes.map((n) => [n.id, n]))
 
     // === Phase A: Position file blocks on rings ===
     const districtLayouts: DistrictLayout[] = []
@@ -283,73 +270,39 @@ export class RadialCityLayoutEngine implements LayoutEngine {
         const assignment = assignments[i]
         if (!arc || !assignment) continue
 
-        // Check if this district qualifies for compound merging (1-3 files)
-        const isCompound = assignment.nodeIds.length <= 3 && assignment.nodeIds.length >= 1
+        // Build individual blocks with footprint-aware placement
+        const blockDescriptors = assignment.nodeIds.map((id) => {
+          const children = fileBlocks.get(id) ?? []
+          const childTypes = children.map((c) => c.type)
+          const footprint = calculateBlockFootprint(children.length, childTypes)
+          return { id, footprint }
+        })
 
-        let blocks: BlockLayout[]
+        const positioned = positionBlocksInArc(blockDescriptors, arc.arcStart, arc.arcEnd, radius)
 
-        if (isCompound && assignment.nodeIds.length <= 3) {
-          // Create compound block for small districts
-          const districtFileNodes = assignment.nodeIds
-            .map((id) => nodesById.get(id))
-            .filter((n): n is IVMNode => n !== undefined)
+        let blocks: BlockLayout[] = positioned.map((p) => {
+          const children = fileBlocks.get(p.id) ?? []
+          const childTypes = children.map((c) => c.type)
+          const footprint = calculateBlockFootprint(children.length, childTypes)
+          const placedChildren = placeChildrenInGrid(children, footprint)
 
-          const compoundPos: Position3D = {
-            x: Math.cos((arc.arcStart + arc.arcEnd) / 2) * radius,
-            y: 0,
-            z: Math.sin((arc.arcStart + arc.arcEnd) / 2) * radius,
+          positions.set(p.id, p.position)
+
+          return {
+            fileId: p.id,
+            position: p.position,
+            footprint,
+            children: placedChildren,
           }
-
-          const compound = createCompoundBlock(districtFileNodes, fileBlocks, compoundPos)
-          blocks = [compound]
-
-          // Set file node positions to compound center
-          for (const fileId of assignment.nodeIds) {
-            positions.set(fileId, compoundPos)
-          }
-        } else {
-          // Build individual blocks with footprint-aware placement
-          const blockDescriptors = assignment.nodeIds.map((id) => {
-            const children = fileBlocks.get(id) ?? []
-            const childTypes = children.map((c) => c.type)
-            const footprint = calculateBlockFootprint(children.length, childTypes)
-            return { id, footprint }
-          })
-
-          const positioned = positionBlocksInArc(blockDescriptors, arc.arcStart, arc.arcEnd, radius)
-
-          blocks = positioned.map((p) => {
-            const children = fileBlocks.get(p.id) ?? []
-            const childTypes = children.map((c) => c.type)
-            const footprint = calculateBlockFootprint(children.length, childTypes)
-            const placedChildren = placeChildrenInGrid(children, footprint)
-
-            positions.set(p.id, p.position)
-
-            return {
-              fileId: p.id,
-              position: p.position,
-              footprint,
-              children: placedChildren,
-              isMerged: false,
-            }
-          })
-        }
+        })
 
         // Proximity refinement
-        const seed = hashSeed(assignment.nodeIds)
+        const seed = hashSeed(assignment.nodeIds.map((id) => relativeId(id, rootPath)))
         blocks = refineDistrictProximity(blocks, graph.edges, seed)
 
         // Update positions after refinement
         for (const block of blocks) {
-          if (!block.isMerged) {
-            positions.set(block.fileId, block.position)
-          } else {
-            // For merged blocks, update all constituent file positions
-            for (const fileId of assignment.nodeIds) {
-              positions.set(fileId, block.position)
-            }
-          }
+          positions.set(block.fileId, block.position)
         }
 
         // Phase B: Place children inside blocks and publish absolute positions
@@ -383,7 +336,6 @@ export class RadialCityLayoutEngine implements LayoutEngine {
             position: orphanPos,
             footprint: orphanFootprint,
             children: orphanChildren,
-            isMerged: false,
           }
 
           blocks.push(orphanBlock)
@@ -421,7 +373,6 @@ export class RadialCityLayoutEngine implements LayoutEngine {
             nodeCount: assignment.nodeIds.length,
           },
           blocks,
-          isCompound: isCompound && assignment.nodeIds.length <= 3,
         })
       }
     }
@@ -441,7 +392,6 @@ export class RadialCityLayoutEngine implements LayoutEngine {
         id: ENTRY_DISTRICT_ID,
         arc,
         blocks: entryLayout.blocks,
-        isCompound: false,
       })
     }
 
@@ -460,10 +410,8 @@ export class RadialCityLayoutEngine implements LayoutEngine {
     const infrastructureZones: InfrastructureZoneMetadata[] = []
 
     if (externalNodes.length > 0) {
-      const maxDepth = Math.max(0, ...fileNodes.map((n) => effectiveDepths.get(n.id) ?? 0))
-      const externalRingDepth = maxDepth + 1
       const baseExternalRadius =
-        calculateRingRadius(externalRingDepth, {
+        calculateRingRadius(sortedDepths.length + 1, {
           centerRadius: ringCenterRadius,
           ringSpacing: effectiveRingSpacing,
         }) + radiusOffset
@@ -488,7 +436,7 @@ export class RadialCityLayoutEngine implements LayoutEngine {
         }
       }
       for (const [zoneType, nodes] of [...zoneGroups.entries()].sort(([a], [b]) =>
-        a.localeCompare(b)
+        compareKeys(a, b)
       )) {
         if (!ZONE_ORDER.includes(zoneType as (typeof ZONE_ORDER)[number])) {
           orderedZones.push({ type: zoneType, nodes })
@@ -504,7 +452,7 @@ export class RadialCityLayoutEngine implements LayoutEngine {
       let currentAngle = 0
       for (const zone of orderedZones) {
         const sortedNodes = [...zone.nodes].sort((a, b) =>
-          (a.metadata.label ?? '').localeCompare(b.metadata.label ?? '')
+          compareKeys(a.metadata.label ?? '', b.metadata.label ?? '')
         )
 
         const proportion = sortedNodes.length / totalExternalNodes
@@ -576,27 +524,16 @@ export class RadialCityLayoutEngine implements LayoutEngine {
 }
 
 /**
- * Groups nodes by their containing directory.
- * Sorted alphabetically for deterministic output.
+ * Groups nodes by their folder, relative to the repository, in a fixed order.
  */
-function groupByDirectory(nodes: IVMNode[]): Map<string, IVMNode[]> {
+function groupByDirectory(nodes: IVMNode[], rootPath: string): Map<string, IVMNode[]> {
   const groups = new Map<string, IVMNode[]>()
 
   for (const node of nodes) {
-    const filePath = node.metadata?.path ?? node.metadata.label ?? ''
-    const dir = extractDirectory(filePath)
-
+    const dir = folderOf(nodePath(node, rootPath))
     if (!groups.has(dir)) groups.set(dir, [])
     groups.get(dir)?.push(node)
   }
 
-  return new Map([...groups.entries()].sort(([a], [b]) => a.localeCompare(b)))
-}
-
-/**
- * Extracts the directory portion from a file path.
- */
-function extractDirectory(filePath: string): string {
-  const lastSlash = filePath.lastIndexOf('/')
-  return lastSlash >= 0 ? filePath.substring(0, lastSlash) : 'root'
+  return new Map([...groups.entries()].sort(([a], [b]) => compareKeys(a, b)))
 }

@@ -32,7 +32,6 @@ function buildOutlines(plots: FilePlot[]): THREE.BufferGeometry {
   const positions: number[] = []
   const colors: number[] = []
   for (const { block, color } of plots) {
-    if (block.isMerged) continue
     const { x, y, z } = block.position
     const w = block.footprint.width / 2
     const d = block.footprint.depth / 2

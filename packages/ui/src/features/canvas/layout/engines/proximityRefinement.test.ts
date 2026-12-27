@@ -13,7 +13,6 @@ function makeBlock(fileId: string, x: number, z: number, width = 4): BlockLayout
     position: { x, y: 0, z },
     footprint: { width, depth: width },
     children: [],
-    isMerged: false,
   }
 }
 
