@@ -235,6 +235,24 @@ describe('externalDetector', () => {
       expect(node.metadata.isDevDependency).toBe(false)
     })
 
+    it.each(['constructor', 'toString', '__proto__', '@scope/valueOf'])(
+      'should have only texts for a package named like a part of every object: %s',
+      (importPath) => {
+        const imports = [{ sourceNodeId: 'file:src/app.ts', importPath }]
+        const { externalNodes } = detectExternalImports(imports, {
+          dependencies: {},
+          devDependencies: {},
+        })
+        expect(externalNodes[0]?.metadata).toEqual({
+          isExternal: true,
+          isBuiltin: false,
+          infrastructureType: 'general',
+          isDevDependency: false,
+          packageVersion: 'unknown',
+        })
+      }
+    )
+
     it('should return empty result for empty input', () => {
       const result = detectExternalImports([])
 

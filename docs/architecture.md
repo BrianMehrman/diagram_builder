@@ -1806,6 +1806,7 @@ diagram-builder/
 - The same repository gives the same city: the layout uses paths relative to the repository, never node ids or the order of the input
 - A folder is a district, a file is one plot, and files that use each other stand close together. Plots never overlap, at any density
 - A new import continues from the stored placement: files that are still there keep their place. With less than half of the files in common, the city is planned again
+- The numbers of a stored placement have limits (`PLACEMENT_LIMITS` in `@diagram-builder/core`), checked by the server and by the UI, because everyone in a workspace loads what one member stores. The server also refuses a `version` it does not know, so deploy the API before or together with a UI that raises `PLACEMENT_VERSION`
 - External libraries stand outside the last ring, are stored with the placement and keep their place when another one is added
 - Kinds with hundreds of nodes (functions, variables, enums, interfaces without methods) are drawn in batches, not one by one
 - An edge inside one district is not drawn, because standing close together already shows it. A selected node shows all of its edges

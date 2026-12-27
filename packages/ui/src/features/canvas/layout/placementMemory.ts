@@ -5,6 +5,7 @@
  * every file that is still there keeps its place.
  */
 
+import { PLACEMENT_LIMITS, PLACEMENT_VERSION } from '@diagram-builder/core'
 import { angleIn } from './engines/cityDensity'
 import type { Coupling } from './engines/couplingOrder'
 import {
@@ -24,8 +25,7 @@ import {
 import type { LibrarySpot } from './engines/externalZones'
 import { compareKeys, TOP_FOLDER } from './engines/layoutKeys'
 
-/** Raise it when the layout rules change so much that old cities should be planned again */
-export const PLACEMENT_VERSION = 2
+export { PLACEMENT_VERSION }
 
 export interface Placement {
   version: number
@@ -50,6 +50,10 @@ export interface CityPlacement {
 const MIN_COMMON_SHARE = 0.5
 /** Distance between the places that are tried for a new file */
 const STEP = 1
+/** On very large ground they are farther apart: about this many along and across, at most */
+const MAX_STEPS = 500
+const stepFor = (width: number, depth: number) =>
+  Math.max(STEP, Math.sqrt(width * depth) / MAX_STEPS)
 /** Stored positions are rounded, so neighbors can be this much closer than planned */
 const TOLERANCE = 0.05
 /** No two cells of the largest size reach farther than this */
@@ -73,15 +77,25 @@ export function toPlacement(
   }
 }
 
-/** True for a list of [name, number, ...] with this many finite numbers */
-const isRowList = (value: unknown, numbers: number): boolean =>
+type Range = readonly [min: number, max: number]
+const { distance, angle } = PLACEMENT_LIMITS
+const COORDINATE: Range = [-distance, distance]
+const LENGTH: Range = [0, distance]
+const SIZE: Range = [Number.MIN_VALUE, distance]
+const ARC: Range = [0, angle]
+
+/** True for a list of [name, number, ...] with a number in each of these ranges */
+const isRowList = (value: unknown, ranges: Range[]): boolean =>
   Array.isArray(value) &&
   value.every(
     (row: unknown) =>
       Array.isArray(row) &&
-      row.length === numbers + 1 &&
+      row.length === ranges.length + 1 &&
       typeof row[0] === 'string' &&
-      row.slice(1).every(Number.isFinite)
+      ranges.every(([min, max], i) => {
+        const number: unknown = row[i + 1]
+        return typeof number === 'number' && number >= min && number <= max
+      })
   )
 
 /** Null for anything that is not a valid placement of this version */
@@ -92,9 +106,9 @@ export function parsePlacement(value: unknown): Placement | null {
   >
   if (
     version !== PLACEMENT_VERSION ||
-    !isRowList(plots, 3) ||
-    !isRowList(districts, 4) ||
-    !isRowList(libraries, 2)
+    !isRowList(plots, [COORDINATE, COORDINATE, SIZE]) ||
+    !isRowList(districts, [ARC, ARC, LENGTH, LENGTH]) ||
+    !isRowList(libraries, [COORDINATE, COORDINATE])
   )
     return null
   const placement = value as Placement
@@ -180,10 +194,11 @@ class Ground {
     target: { x: number; z: number }
   ): PlacedPlot | null {
     const reach = Math.floor(this.area.outerRadius)
+    const step = stepFor(2 * reach, 2 * reach)
     let best: PlacedPlot | null = null
     let bestDistance = Infinity
-    for (let x = -reach; x <= reach; x += STEP) {
-      for (let z = -reach; z <= reach; z += STEP) {
+    for (let x = -reach; x <= reach; x += step) {
+      for (let z = -reach; z <= reach; z += step) {
         const distance = Math.hypot(x - target.x, z - target.z)
         if (distance >= bestDistance) continue
         const plot = plotAt(x, z)
@@ -215,8 +230,9 @@ class Ground {
     const goal = { x: Math.cos(goalAngle) * goalRadius, z: Math.sin(goalAngle) * goalRadius }
     const start = Math.min(Math.max(goalAngle, first), last)
 
+    const step = stepFor(outerRadius - innerRadius, (arcEnd - arcStart) * outerRadius)
     const radii: number[] = [Math.max(near, far)]
-    for (let radius = near; radius < far; radius += STEP) radii.push(radius)
+    for (let radius = near; radius < far; radius += step) radii.push(radius)
     radii.sort((a, b) => Math.abs(a - goalRadius) - Math.abs(b - goalRadius) || a - b)
 
     let best: PlacedPlot | null = null
@@ -227,9 +243,9 @@ class Ground {
       // Outwards from the start in both directions, up to and including both ends of the arc
       for (const direction of [1, -1]) {
         const end = direction > 0 ? last : first
-        const steps = Math.ceil((Math.abs(end - start) * radius) / STEP)
+        const steps = Math.ceil((Math.abs(end - start) * radius) / step)
         for (let i = 0; i <= steps; i++) {
-          const angle = i === steps ? end : start + (direction * i * STEP) / radius
+          const angle = i === steps ? end : start + (direction * i * step) / radius
           const plot = plotAt(Math.cos(angle) * radius, Math.sin(angle) * radius)
           const distance = Math.hypot(plot.x - goal.x, plot.z - goal.z)
           if (distance >= bestDistance) {

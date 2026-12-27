@@ -135,6 +135,10 @@ export function isNodeBuiltin(name: string): boolean {
   return NODE_BUILTINS.has(name.replace(/^node:/, ''))
 }
 
+/** The version a package.json lists. Not a plain lookup: a package can be named `constructor`. */
+const versionIn = (versions: Record<string, string> | undefined, name: string) =>
+  versions && Object.hasOwn(versions, name) ? versions[name] : undefined
+
 /**
  * Detects external imports from a list of import info and creates
  * stub DependencyNodes and import DependencyEdges for each unique
@@ -160,11 +164,9 @@ export function detectExternalImports(
     // Create or reuse external node
     if (!externalPackages.has(packageName)) {
       const builtin = isNodeBuiltin(packageName)
-      const isDevDep = packageJson?.devDependencies?.[packageName] !== undefined
-      const version =
-        packageJson?.dependencies?.[packageName] ??
-        packageJson?.devDependencies?.[packageName] ??
-        'unknown'
+      const devVersion = versionIn(packageJson?.devDependencies, packageName)
+      const isDevDep = devVersion !== undefined
+      const version = versionIn(packageJson?.dependencies, packageName) ?? devVersion ?? 'unknown'
 
       externalPackages.set(packageName, {
         id: `external:${packageName}`,

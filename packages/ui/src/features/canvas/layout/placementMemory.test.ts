@@ -1,4 +1,5 @@
-import { describe, expect, it } from 'vitest'
+import { PLACEMENT_LIMITS } from '@diagram-builder/core'
+import { describe, expect, it, vi } from 'vitest'
 import { withDensity } from './engines/cityDensity'
 import type { Coupling } from './engines/couplingOrder'
 import { planCity, type CityPlan, type PlotInput } from './engines/districtPlacement'
@@ -169,6 +170,47 @@ describe('planFromMemory', () => {
   })
 })
 
+describe('limits of a placement', () => {
+  it('leave room for a city of 20,000 files', () => {
+    const paths = pathsOf({ folders: 400, count: 50, rings: 6, top: 50 })
+    const large = toPlacement(planCity(toPlots(paths, 16), new Map()))
+    expect(large.plots.length).toBeGreaterThan(20_000)
+    expect(parsePlacement(large)).not.toBeNull()
+  })
+
+  it.each([
+    ['center', '.', 0],
+    ['ring', 'src', 1],
+  ])('keep the search for a free place short, on the largest %s', (_name, district, depth) => {
+    const far = PLACEMENT_LIMITS.distance
+    const file = (name: string, size: number): PlotInput => ({
+      key: `${district}/${name}`,
+      district,
+      depth,
+      size,
+    })
+    const grounds: Placement = {
+      version: PLACEMENT_VERSION,
+      plots: [[`${district}/old`, far / 2, 0, 8]],
+      districts: [
+        ['.', 0, 6.28, 0, far],
+        ['src', 0, 6.28, 1, far],
+      ],
+      libraries: [],
+    }
+    expect(parsePlacement(grounds)).not.toBeNull()
+    let tries = 0
+    const hypot = vi.spyOn(Math, 'hypot').mockImplementation((...values) => {
+      tries++
+      return Math.sqrt(values.reduce((sum, value) => sum + value * value, 0))
+    })
+    // Larger than its ground, so that no place is ever free
+    planFromMemory([file('old', 8), file('new', far * 3)], new Map(), grounds)
+    hypot.mockRestore()
+    expect(tries).toBeLessThan(2_000_000)
+  })
+})
+
 describe('parsePlacement', () => {
   it('gives back the same placement after JSON', () => {
     const text = JSON.stringify(memory)
@@ -188,6 +230,11 @@ describe('parsePlacement', () => {
     { ...memory, plots: null },
     { ...memory, districts: [['.', 0, 6, 0, '16']] },
     { ...memory, districts: [] },
+    { ...memory, plots: [['a', PLACEMENT_LIMITS.distance + 1, 0, 4]] },
+    { ...memory, plots: [['a', 0, 0, -4]] },
+    { ...memory, districts: [['.', 0, 6, 0, 1e9]] },
+    { ...memory, districts: [['.', 0, 7, 0, 16]] },
+    { ...memory, libraries: [['external:react', 0, -1e9]] },
   ])('rejects damaged data %#', (value) => {
     expect(parsePlacement(value)).toBeNull()
   })

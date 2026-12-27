@@ -111,6 +111,10 @@ const BUILTIN_TYPE_MAP: Record<string, InfrastructureType> = {
   stream: 'filesystem',
 }
 
+/** Only what the table lists itself: every object also has a `constructor` and a `toString` */
+const typeIn = (table: Record<string, InfrastructureType>, name: string) =>
+  Object.hasOwn(table, name) ? table[name] : undefined
+
 /**
  * Classify an external package name into an infrastructure type.
  *
@@ -128,7 +132,7 @@ export function classifyPackage(packageName: string): InfrastructureType {
   const cleaned = packageName.replace(/^node:/, '')
 
   // 1. Exact match (handles scoped packages like @prisma/client too)
-  const exact = PACKAGE_TYPE_MAP[cleaned]
+  const exact = typeIn(PACKAGE_TYPE_MAP, cleaned)
   if (exact) return exact
 
   // 2. For scoped packages, try the base name without scope
@@ -136,13 +140,13 @@ export function classifyPackage(packageName: string): InfrastructureType {
     const parts = cleaned.split('/')
     const baseName = parts[1]
     if (baseName) {
-      const scopedMatch = PACKAGE_TYPE_MAP[baseName]
+      const scopedMatch = typeIn(PACKAGE_TYPE_MAP, baseName)
       if (scopedMatch) return scopedMatch
     }
   }
 
   // 3. Node.js built-in match
-  const builtinMatch = BUILTIN_TYPE_MAP[cleaned]
+  const builtinMatch = typeIn(BUILTIN_TYPE_MAP, cleaned)
   if (builtinMatch) return builtinMatch
 
   // 4. Fallback

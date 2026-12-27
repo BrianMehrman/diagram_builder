@@ -12,6 +12,7 @@ vi.mock('../services/access-control', () => ({
 }))
 vi.mock('../services/placement-service')
 
+import { PLACEMENT_LIMITS, PLACEMENT_VERSION } from '@diagram-builder/core'
 import app from '../index'
 import { generateToken } from '../auth/jwt'
 import { getPlacement, savePlacement } from '../services/placement-service'
@@ -85,6 +86,15 @@ describe('placement routes', () => {
       'a number that is not finite',
       '{"version":1,"plots":[["a",1e999,0,4]],"districts":[],"libraries":[]}',
     ],
+    ['a version the server does not know', { ...placement, version: PLACEMENT_VERSION + 1 }],
+    ['a plot too far away', { ...placement, plots: [['a', PLACEMENT_LIMITS.distance + 1, 0, 4]] }],
+    ['a plot without a size', { ...placement, plots: [['a', 0, 0, 0]] }],
+    [
+      'a ground that is too large',
+      { ...placement, districts: [['.', 0, 6.28, 0, PLACEMENT_LIMITS.distance + 1]] },
+    ],
+    ['an arc of more than a circle', { ...placement, districts: [['.', 0, 7, 0, 16]] }],
+    ['a library too far away', { ...placement, libraries: [['external:react', 0, -1e9]] }],
     ['an unknown field', { ...placement, workspaceId: 'someone-elses' }],
     ['no libraries', { ...placement, libraries: undefined }],
     ['damaged JSON', '{"version":1,'],
