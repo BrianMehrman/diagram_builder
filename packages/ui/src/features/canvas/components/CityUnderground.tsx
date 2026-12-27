@@ -31,8 +31,8 @@ export function CityUnderground({ graph }: CityUndergroundProps) {
   const edgeTierVisibility = useCanvasStore((s) => s.citySettings.edgeTierVisibility)
   const selectedNodeId = useCanvasStore((s) => s.selectedNodeId)
 
-  const { positions } = useCityLayout()
-  const { visibleEdges } = useCityFiltering(graph, positions)
+  const { positions, districts } = useCityLayout()
+  const { visibleEdges } = useCityFiltering(graph, positions, districts)
 
   // Build a set of external node IDs for O(1) lookup
   const externalNodeIds = useMemo(() => {

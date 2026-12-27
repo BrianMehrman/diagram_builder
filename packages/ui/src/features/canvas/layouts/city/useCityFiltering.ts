@@ -1,8 +1,7 @@
 /**
  * useCityFiltering Hook
  *
- * Splits graph nodes into internal vs external, groups districts,
- * and filters visible edges.
+ * Splits graph nodes into internal vs external, and selects the edges to draw.
  *
  * Extracted from CityView to enable sharing across sub-orchestrators.
  */
@@ -10,23 +9,32 @@
 import { useMemo } from 'react'
 import { buildMethodChildMap } from '../../components/buildings/floorBandUtils'
 import { useCanvasStore } from '../../store'
-import { getModuleGroups } from './moduleGroups'
-import type { IVMGraph, IVMNode, Position3D } from '../../../../shared/types'
+import type { DistrictLayout } from '../../layout/types'
+import type { IVMEdge, IVMGraph, IVMNode, Position3D } from '../../../../shared/types'
+
+const DRAWN_EDGE_TYPES: ReadonlySet<IVMEdge['type']> = new Set([
+  'imports',
+  'depends_on',
+  'calls',
+  'extends',
+  'implements',
+] as const)
 
 export interface CityFilteringResult {
   /** Nodes that are not external libraries */
   internalNodes: IVMNode[]
   /** External library nodes */
   externalNodes: IVMNode[]
-  /** Directory path → list of node IDs */
-  districtGroups: Map<string, string[]>
   /** Parent ID → child nodes for x-ray mode */
   childrenByFile: Map<string, IVMNode[]>
   /** Class ID → method child nodes (always computed for floor bands) */
   methodsByClass: Map<string, IVMNode[]>
   /** Node ID → node lookup */
   nodeMap: Map<string, IVMNode>
-  /** Edges with both endpoints positioned and matching allowed types */
+  /**
+   * Edges to draw. Those inside one district are left out, because standing close together
+   * already shows them; a selected node keeps all of its own.
+   */
   visibleEdges: IVMGraph['edges']
 }
 
@@ -35,13 +43,15 @@ export interface CityFilteringResult {
  *
  * @param graph - The full graph
  * @param positions - Layout positions from useCityLayout
+ * @param districts - Districts from useCityLayout
  */
 export function useCityFiltering(
   graph: IVMGraph,
-  positions: Map<string, Position3D>
+  positions: Map<string, Position3D>,
+  districts: DistrictLayout[]
 ): CityFilteringResult {
   const isXRayMode = useCanvasStore((s) => s.isXRayMode)
-  const parseResult = useCanvasStore((s) => s.parseResult)
+  const selectedNodeId = useCanvasStore((s) => s.selectedNodeId)
 
   // Separate internal and external nodes
   const internalNodes = useMemo(
@@ -56,38 +66,6 @@ export function useCityFiltering(
       ),
     [graph.nodes]
   )
-
-  // Group nodes by GroupHierarchy Module-tier groups — used for cross-district edge
-  // detection and district-level data (CityAtmosphere).
-  const districtGroups = useMemo(() => {
-    if (!parseResult) return new Map<string, string[]>()
-    return new Map(getModuleGroups(parseResult).map((g) => [g.id, g.nodeIds]))
-  }, [parseResult])
-
-  // Reverse lookup: nodeId → district path (for cross-district edge detection)
-  const nodeDistrict = useMemo(() => {
-    const map = new Map<string, string>()
-    for (const [dir, nodeIds] of districtGroups) {
-      for (const id of nodeIds) {
-        map.set(id, dir)
-      }
-    }
-    // Groups list files. A function, method or class sits in the district of its file, which
-    // matters now that call edges start at functions and methods instead of at files.
-    const districtByPath = new Map<string, string>()
-    for (const node of graph.nodes) {
-      const district = map.get(node.id)
-      if (node.type === 'file' && district && node.metadata.path) {
-        districtByPath.set(node.metadata.path, district)
-      }
-    }
-    for (const node of graph.nodes) {
-      if (map.has(node.id) || !node.metadata.path) continue
-      const district = districtByPath.get(node.metadata.path)
-      if (district) map.set(node.id, district)
-    }
-    return map
-  }, [districtGroups, graph.nodes])
 
   // Build a map of class id -> method child nodes (always computed for floor bands)
   const methodsByClass = useMemo(() => buildMethodChildMap(graph.nodes), [graph.nodes])
@@ -118,34 +96,27 @@ export function useCityFiltering(
     return map
   }, [graph.nodes])
 
-  // Filter edges to only those with both endpoints having layout positions.
-  // Edges inside one district are left out: being close together already shows them.
   const visibleEdges = useMemo(() => {
-    return graph.edges.filter((e) => {
-      // Always exclude non-renderable edge types
-      if (
-        e.type !== 'imports' &&
-        e.type !== 'depends_on' &&
-        e.type !== 'calls' &&
-        e.type !== 'extends'
-      ) {
-        return false
+    const districtOf = new Map<string, string>()
+    for (const { id, blocks } of districts) {
+      for (const { fileId, children } of blocks) {
+        districtOf.set(fileId, id)
+        for (const { nodeId } of children) districtOf.set(nodeId, id)
       }
-
-      // Both endpoints must have positions
-      if (!positions.has(e.source) || !positions.has(e.target)) {
-        return false
-      }
-
-      const srcDistrict = nodeDistrict.get(e.source)
-      return srcDistrict === undefined || srcDistrict !== nodeDistrict.get(e.target)
+    }
+    return graph.edges.filter(({ type, source, target }) => {
+      if (!DRAWN_EDGE_TYPES.has(type) || source === target) return false
+      if (!positions.has(source) || !positions.has(target)) return false
+      if (source === selectedNodeId || target === selectedNodeId) return true
+      // External libraries stand in no district
+      const district = districtOf.get(source)
+      return district === undefined || district !== districtOf.get(target)
     })
-  }, [graph.edges, positions, nodeDistrict])
+  }, [graph.edges, positions, districts, selectedNodeId])
 
   return {
     internalNodes,
     externalNodes,
-    districtGroups,
     childrenByFile,
     methodsByClass,
     nodeMap,

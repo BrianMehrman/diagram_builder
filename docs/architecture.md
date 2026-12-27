@@ -1808,6 +1808,7 @@ diagram-builder/
 - A new import continues from the stored placement: files that are still there keep their place. With less than half of the files in common, the city is planned again
 - External libraries stand outside the last ring, are stored with the placement and keep their place when another one is added
 - Kinds with hundreds of nodes (functions, variables, enums, interfaces without methods) are drawn in batches, not one by one
+- An edge inside one district is not drawn, because standing close together already shows it. A selected node shows all of its edges
 - A skin changes how things look, never where they are
 - **Relationships**: `:CONTAINS`, `:DEPENDS_ON`, `:CALLS`, `:IMPORTS`, `:EXTENDS`
 - **Properties**: camelCase (`fileName`, `createdAt`, `lineCount`)

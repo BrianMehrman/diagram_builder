@@ -139,9 +139,15 @@ describe('CityView overhead wires', () => {
     store().setCameraPosition(FAR)
     store().selectNode('func-c')
     const { getAllByTestId } = render(<CityView />)
-    const wires = getAllByTestId('overhead-wire-calls')
-    expect(wires).toHaveLength(1)
-    expect(Number(wires[0]!.dataset.sourceX)).toBe(xOf('func-c'))
+    // One to another district, and one inside its own that shows only for a selected node
+    const ends = getAllByTestId('overhead-wire-calls').map((wire) => [
+      Number(wire.dataset.sourceX),
+      Number(wire.dataset.targetX),
+    ])
+    expect(ends).toEqual([
+      [xOf('func-c'), xOf('func-h')],
+      [xOf('class-b'), xOf('func-c')],
+    ])
   })
 
   it('draws no wire at LOD 1, even for a selected node', () => {

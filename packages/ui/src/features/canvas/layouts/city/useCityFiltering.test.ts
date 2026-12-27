@@ -4,15 +4,10 @@
 
 import { describe, it, expect, beforeEach } from 'vitest'
 import { renderHook } from '@testing-library/react'
-import { SemanticTier, createViewResolver } from '@diagram-builder/core'
-import type { ParseResult, GroupNode } from '@diagram-builder/core'
 import { useCityFiltering } from './useCityFiltering'
 import { useCanvasStore } from '../../store'
+import type { DistrictLayout } from '../../layout/types'
 import type { IVMGraph, IVMNode, IVMEdge, Position3D } from '../../../../shared/types'
-
-// ---------------------------------------------------------------------------
-// Mocks
-// ---------------------------------------------------------------------------
 
 // ---------------------------------------------------------------------------
 // Helpers
@@ -78,43 +73,27 @@ function buildPositions(nodes: IVMNode[]): Map<string, Position3D> {
   return positions
 }
 
-/**
- * Build a minimal ParseResult with one Module-tier group per unique groupId provided.
- * Each group entry maps groupId → nodeIds that belong to it.
- */
-function buildParseResult(
-  nodes: IVMNode[],
-  edges: IVMEdge[] = [],
-  groups: Array<{ id: string; label: string; nodeIds: string[] }> = []
-): ParseResult {
-  const graph = makeGraph(nodes, edges)
-  const root: GroupNode = {
-    id: 'group:root',
-    label: 'root',
-    tier: SemanticTier.Repository,
-    nodeIds: [],
-    children: groups.map((g) => ({
-      id: g.id,
-      label: g.label,
-      tier: SemanticTier.Module,
-      nodeIds: g.nodeIds,
-      children: [],
+/** One district per entry. Each file is a plot; the nodes after it stand on that plot. */
+function buildDistricts(folders: Record<string, string[][]>): DistrictLayout[] {
+  const origin = { x: 0, y: 0, z: 0 }
+  return Object.entries(folders).map(([id, files]) => ({
+    id,
+    arc: {
+      id,
+      arcStart: 0,
+      arcEnd: 1,
+      innerRadius: 1,
+      outerRadius: 2,
+      ringDepth: 1,
+      nodeCount: files.length,
+    },
+    blocks: files.map(([fileId = '', ...children]) => ({
+      fileId,
+      position: origin,
+      footprint: { width: 1, depth: 1 },
+      children: children.map((nodeId) => ({ nodeId, localPosition: origin })),
     })),
-  }
-  const hierarchy = {
-    root,
-    tierCount: {} as Record<SemanticTier, number>,
-    edgesByTier: {} as Record<SemanticTier, never[]>,
-  }
-  const tiers = {
-    [SemanticTier.Repository]: graph,
-    [SemanticTier.Package]: graph,
-    [SemanticTier.Module]: graph,
-    [SemanticTier.File]: graph,
-    [SemanticTier.Symbol]: graph,
-    [SemanticTier.Detail]: graph,
-  } as Record<SemanticTier, IVMGraph>
-  return { graph, hierarchy, tiers }
+  }))
 }
 
 // ---------------------------------------------------------------------------
@@ -124,8 +103,6 @@ function buildParseResult(
 describe('useCityFiltering', () => {
   beforeEach(() => {
     useCanvasStore.getState().reset()
-    // reset() does not clear parseResult — clear it explicitly so tests are isolated
-    useCanvasStore.setState({ parseResult: null, resolver: null })
   })
 
   describe('internal/external split', () => {
@@ -138,67 +115,11 @@ describe('useCityFiltering', () => {
       const graph = makeGraph(nodes)
       const positions = buildPositions(nodes)
 
-      const { result } = renderHook(() => useCityFiltering(graph, positions))
+      const { result } = renderHook(() => useCityFiltering(graph, positions, []))
 
       expect(result.current.internalNodes).toHaveLength(2)
       expect(result.current.externalNodes).toHaveLength(1)
       expect(result.current.externalNodes[0]!.id).toBe('ext')
-    })
-  })
-
-  describe('district grouping', () => {
-    it('groups nodes by GroupHierarchy Module groups', () => {
-      const nodes = [
-        createNode('a', 'file', 'src/features'),
-        createNode('b', 'file', 'src/features'),
-        createNode('c', 'file', 'src/utils'),
-      ]
-      const parseResult = buildParseResult(
-        nodes,
-        [],
-        [
-          { id: 'group:features', label: 'features', nodeIds: ['a', 'b'] },
-          { id: 'group:utils', label: 'utils', nodeIds: ['c'] },
-        ]
-      )
-      useCanvasStore.setState({ parseResult, resolver: createViewResolver(parseResult) })
-      const graph = makeGraph(nodes)
-      const positions = buildPositions(nodes)
-
-      const { result } = renderHook(() => useCityFiltering(graph, positions))
-
-      expect(result.current.districtGroups.get('group:features')).toHaveLength(2)
-      expect(result.current.districtGroups.get('group:utils')).toHaveLength(1)
-    })
-
-    it('returns empty districtGroups when no parseResult is set', () => {
-      const nodes = [createNode('a', 'file', '', { path: 'index.ts' })]
-      const graph = makeGraph(nodes)
-      const positions = buildPositions(nodes)
-
-      const { result } = renderHook(() => useCityFiltering(graph, positions))
-
-      expect(result.current.districtGroups.size).toBe(0)
-    })
-
-    it('district keys start with group: prefix', () => {
-      const nodes = [createNode('a', 'file', 'src/features'), createNode('b', 'file', 'src/utils')]
-      const parseResult = buildParseResult(
-        nodes,
-        [],
-        [
-          { id: 'group:features', label: 'features', nodeIds: ['a'] },
-          { id: 'group:utils', label: 'utils', nodeIds: ['b'] },
-        ]
-      )
-      useCanvasStore.setState({ parseResult, resolver: createViewResolver(parseResult) })
-      const graph = makeGraph(nodes)
-      const positions = buildPositions(nodes)
-
-      const { result } = renderHook(() => useCityFiltering(graph, positions))
-
-      const districtKeys = Array.from(result.current.districtGroups.keys())
-      expect(districtKeys.every((k) => k.startsWith('group:'))).toBe(true)
     })
   })
 
@@ -212,7 +133,7 @@ describe('useCityFiltering', () => {
       const graph = makeGraph(nodes)
       const positions = buildPositions(nodes)
 
-      const { result } = renderHook(() => useCityFiltering(graph, positions))
+      const { result } = renderHook(() => useCityFiltering(graph, positions, []))
 
       expect(result.current.childrenByFile.size).toBe(0)
     })
@@ -228,7 +149,7 @@ describe('useCityFiltering', () => {
       const graph = makeGraph(nodes)
       const positions = buildPositions(nodes)
 
-      const { result } = renderHook(() => useCityFiltering(graph, positions))
+      const { result } = renderHook(() => useCityFiltering(graph, positions, []))
 
       expect(result.current.childrenByFile.get('file-1')).toHaveLength(2)
     })
@@ -240,7 +161,7 @@ describe('useCityFiltering', () => {
       const graph = makeGraph(nodes)
       const positions = buildPositions(nodes)
 
-      const { result } = renderHook(() => useCityFiltering(graph, positions))
+      const { result } = renderHook(() => useCityFiltering(graph, positions, []))
 
       expect(result.current.nodeMap.size).toBe(2)
       expect(result.current.nodeMap.get('a')!.type).toBe('file')
@@ -253,7 +174,7 @@ describe('useCityFiltering', () => {
       const graph = makeGraph(nodes, [createEdge('a', 'b', 'imports')])
       const positions = buildPositions(nodes)
 
-      const { result } = renderHook(() => useCityFiltering(graph, positions))
+      const { result } = renderHook(() => useCityFiltering(graph, positions, []))
 
       expect(result.current.visibleEdges).toHaveLength(1)
     })
@@ -263,7 +184,7 @@ describe('useCityFiltering', () => {
       const graph = makeGraph(nodes, [createEdge('a', 'b', 'contains')])
       const positions = buildPositions(nodes)
 
-      const { result } = renderHook(() => useCityFiltering(graph, positions))
+      const { result } = renderHook(() => useCityFiltering(graph, positions, []))
 
       expect(result.current.visibleEdges).toHaveLength(0)
     })
@@ -275,7 +196,7 @@ describe('useCityFiltering', () => {
       const positions = new Map<string, Position3D>()
       positions.set('a', { x: 0, y: 0, z: 0 })
 
-      const { result } = renderHook(() => useCityFiltering(graph, positions))
+      const { result } = renderHook(() => useCityFiltering(graph, positions, []))
 
       expect(result.current.visibleEdges).toHaveLength(0)
     })
@@ -288,7 +209,7 @@ describe('useCityFiltering', () => {
       ])
       const positions = buildPositions(nodes)
 
-      const { result } = renderHook(() => useCityFiltering(graph, positions))
+      const { result } = renderHook(() => useCityFiltering(graph, positions, []))
 
       expect(result.current.visibleEdges).toHaveLength(2)
     })
@@ -298,7 +219,7 @@ describe('useCityFiltering', () => {
       const graph = makeGraph(nodes, [createEdge('a', 'b', 'extends')])
       const positions = buildPositions(nodes)
 
-      const { result } = renderHook(() => useCityFiltering(graph, positions))
+      const { result } = renderHook(() => useCityFiltering(graph, positions, []))
 
       expect(result.current.visibleEdges).toHaveLength(1)
     })
@@ -311,7 +232,7 @@ describe('useCityFiltering', () => {
       ])
       const positions = buildPositions(nodes)
 
-      const { result } = renderHook(() => useCityFiltering(graph, positions))
+      const { result } = renderHook(() => useCityFiltering(graph, positions, []))
 
       const edgeTypes = result.current.visibleEdges.map((e) => e.type)
       expect(edgeTypes).toContain('extends')
@@ -319,183 +240,55 @@ describe('useCityFiltering', () => {
     })
   })
 
-  describe('visibleEdges — cross-district filtering', () => {
-    function buildTwoFileParseResult(
-      nodeA: IVMNode,
-      nodeB: IVMNode,
-      sameGroup: boolean
-    ): ParseResult {
-      const nodes = [nodeA, nodeB]
-      if (sameGroup) {
-        return buildParseResult(
-          nodes,
-          [],
-          [{ id: 'group:features', label: 'features', nodeIds: [nodeA.id, nodeB.id] }]
-        )
-      }
-      return buildParseResult(
-        nodes,
-        [],
-        [
-          { id: 'group:features', label: 'features', nodeIds: [nodeA.id] },
-          { id: 'group:utils', label: 'utils', nodeIds: [nodeB.id] },
-        ]
-      )
+  describe('visibleEdges and folders', () => {
+    // src/a: one.ts and two.ts with a function each; src/b: three.ts with a function
+    const districts = buildDistricts({
+      'src/a': [
+        ['one', 'fnOne'],
+        ['two', 'fnTwo'],
+      ],
+      'src/b': [['three', 'fnThree']],
+    })
+    const nodes = [
+      ...['one', 'two', 'three'].map((id) => createNode(id)),
+      ...['fnOne', 'fnTwo', 'fnThree'].map((id) => createNode(id, 'function')),
+      createNode('lib', 'module', 'lib', { isExternal: true }),
+    ]
+    const drawn = (...edges: IVMEdge[]) => {
+      const graph = makeGraph(nodes, edges)
+      const { result } = renderHook(() => useCityFiltering(graph, buildPositions(nodes), districts))
+      return result.current.visibleEdges.map((e) => `${e.source} ${e.type} ${e.target}`)
     }
 
-    it('hides intra-district imports', () => {
-      // Both nodes in same Module group
-      const nodeA = createNode('a', 'file', 'src/features')
-      const nodeB = createNode('b', 'file', 'src/features')
-      const parseResult = buildTwoFileParseResult(nodeA, nodeB, true)
-      useCanvasStore.setState((s) => ({
-        ...s,
-        parseResult,
-        resolver: createViewResolver(parseResult),
-      }))
+    it.each(['imports', 'depends_on', 'calls', 'extends', 'implements'] as const)(
+      'draws %s between two folders, and not inside one',
+      (type) => {
+        expect(drawn(createEdge('one', 'two', type), createEdge('one', 'three', type))).toEqual([
+          `one ${type} three`,
+        ])
+      }
+    )
 
-      const graph = makeGraph([nodeA, nodeB], [createEdge('a', 'b', 'imports')])
-      const positions = buildPositions([nodeA, nodeB])
-
-      const { result } = renderHook(() => useCityFiltering(graph, positions))
-
-      expect(result.current.visibleEdges).toHaveLength(0)
+    it('knows the folder of the functions in a file', () => {
+      expect(
+        drawn(createEdge('fnOne', 'fnTwo', 'calls'), createEdge('fnOne', 'fnThree', 'calls'))
+      ).toEqual(['fnOne calls fnThree'])
     })
 
-    it('places a function or method in its file`s district when hiding intra-district calls', () => {
-      // Hierarchy groups list files; the functions inside take their file's district
-      const fileA = createNode('a', 'file', 'src/features')
-      const fileB = createNode('b', 'file', 'src/features')
-      const fileC = createNode('c', 'file', 'src/utils')
-      const fnA = createNode('fnA', 'function', 'src/features', { path: fileA.metadata.path })
-      const fnB = createNode('fnB', 'function', 'src/features', { path: fileB.metadata.path })
-      const fnC = createNode('fnC', 'function', 'src/utils', { path: fileC.metadata.path })
-      const parseResult = buildParseResult(
-        [fileA, fileB, fileC],
-        [],
-        [
-          { id: 'group:features', label: 'features', nodeIds: [fileA.id, fileB.id] },
-          { id: 'group:utils', label: 'utils', nodeIds: [fileC.id] },
-        ]
-      )
-      useCanvasStore.setState((s) => ({
-        ...s,
-        parseResult,
-        resolver: createViewResolver(parseResult),
-      }))
-
-      const nodes = [fileA, fileB, fileC, fnA, fnB, fnC]
-      const graph = makeGraph(nodes, [
-        createEdge('fnA', 'fnB', 'calls'),
-        createEdge('fnA', 'fnC', 'calls'),
-      ])
-      const positions = buildPositions(nodes)
-
-      const { result } = renderHook(() => useCityFiltering(graph, positions))
-
-      expect(result.current.visibleEdges.map((e) => e.target)).toEqual(['fnC'])
+    it('draws the edges of a selected node inside its folder, and no others there', () => {
+      useCanvasStore.getState().selectNode('one')
+      expect(
+        drawn(createEdge('one', 'two'), createEdge('two', 'one'), createEdge('fnOne', 'fnTwo'))
+      ).toEqual(['one imports two', 'two imports one'])
     })
 
-    it('shows cross-district imports', () => {
-      // Nodes in different Module groups
-      const nodeA = createNode('a', 'file', 'src/features')
-      const nodeB = createNode('b', 'file', 'src/utils')
-      const parseResult = buildTwoFileParseResult(nodeA, nodeB, false)
-      useCanvasStore.setState((s) => ({
-        ...s,
-        parseResult,
-        resolver: createViewResolver(parseResult),
-      }))
-
-      const graph = makeGraph([nodeA, nodeB], [createEdge('a', 'b', 'imports')])
-      const positions = buildPositions([nodeA, nodeB])
-
-      const { result } = renderHook(() => useCityFiltering(graph, positions))
-
-      expect(result.current.visibleEdges).toHaveLength(1)
+    it('draws edges to external libraries', () => {
+      expect(drawn(createEdge('one', 'lib'))).toEqual(['one imports lib'])
     })
 
-    it('still hides contains edges', () => {
-      const nodeA = createNode('a', 'file', 'src/features')
-      const nodeB = createNode('b', 'file', 'src/utils')
-      const parseResult = buildTwoFileParseResult(nodeA, nodeB, false)
-      useCanvasStore.setState((s) => ({
-        ...s,
-        parseResult,
-        resolver: createViewResolver(parseResult),
-      }))
-
-      const graph = makeGraph([nodeA, nodeB], [createEdge('a', 'b', 'contains')])
-      const positions = buildPositions([nodeA, nodeB])
-
-      const { result } = renderHook(() => useCityFiltering(graph, positions))
-
-      expect(result.current.visibleEdges).toHaveLength(0)
-    })
-
-    it('hides intra-district depends_on and calls', () => {
-      const nodeA = createNode('a', 'file', 'src/features')
-      const nodeB = createNode('b', 'file', 'src/features')
-      const nodeC = createNode('c', 'file', 'src/features')
-      const parseResult = buildParseResult(
-        [nodeA, nodeB, nodeC],
-        [],
-        [{ id: 'group:features', label: 'features', nodeIds: ['a', 'b', 'c'] }]
-      )
-      useCanvasStore.setState((s) => ({
-        ...s,
-        parseResult,
-        resolver: createViewResolver(parseResult),
-      }))
-
-      const graph = makeGraph(
-        [nodeA, nodeB, nodeC],
-        [createEdge('a', 'b', 'depends_on'), createEdge('b', 'c', 'calls')]
-      )
-      const positions = buildPositions([nodeA, nodeB, nodeC])
-
-      const { result } = renderHook(() => useCityFiltering(graph, positions))
-
-      expect(result.current.visibleEdges).toHaveLength(0)
-    })
-
-    it('keeps cross-district extends', () => {
-      const nodeA = createNode('a', 'file', 'src/models')
-      const nodeB = createNode('b', 'file', 'src/services')
-      const parseResult = buildTwoFileParseResult(nodeA, nodeB, false)
-      useCanvasStore.setState((s) => ({
-        ...s,
-        parseResult,
-        resolver: createViewResolver(parseResult),
-      }))
-
-      const graph = makeGraph([nodeA, nodeB], [createEdge('a', 'b', 'extends')])
-      const positions = buildPositions([nodeA, nodeB])
-
-      const { result } = renderHook(() => useCityFiltering(graph, positions))
-
-      expect(result.current.visibleEdges).toHaveLength(1)
-    })
-  })
-
-  describe('GroupHierarchy-based district grouping', () => {
-    it('sources district groups from GroupHierarchy at Module tier, not path strings', () => {
-      const nodeA = createNode('file:a', 'file', 'src/mod1')
-      const nodeB = createNode('file:b', 'file', 'src/mod1')
-      const parseResult = buildParseResult(
-        [nodeA, nodeB],
-        [],
-        [{ id: 'group:mod1', label: 'mod1', nodeIds: ['file:a', 'file:b'] }]
-      )
-      useCanvasStore.setState({ parseResult, resolver: createViewResolver(parseResult) })
-
-      const graph = makeGraph([nodeA, nodeB])
-      const positions = buildPositions([nodeA, nodeB])
-
-      const { result } = renderHook(() => useCityFiltering(graph, positions))
-
-      const districtKeys = Array.from(result.current.districtGroups.keys())
-      expect(districtKeys.every((k) => k.startsWith('group:'))).toBe(true)
+    it('does not draw a function that calls itself, even when it is selected', () => {
+      useCanvasStore.getState().selectNode('fnOne')
+      expect(drawn(createEdge('fnOne', 'fnOne', 'calls'))).toEqual([])
     })
   })
 })

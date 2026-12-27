@@ -42,8 +42,8 @@ interface CitySkyProps {
 }
 
 export function CitySky({ graph }: CitySkyProps) {
-  const { positions } = useCityLayout()
-  const { visibleEdges, nodeMap } = useCityFiltering(graph, positions)
+  const { positions, districts } = useCityLayout()
+  const { visibleEdges, nodeMap } = useCityFiltering(graph, positions, districts)
   const edgeTierVisibility = useCanvasStore((s) => s.citySettings.edgeTierVisibility)
   const selectedNodeId = useCanvasStore((s) => s.selectedNodeId)
   const lodLevel = useCanvasStore((s) => s.lodLevel)

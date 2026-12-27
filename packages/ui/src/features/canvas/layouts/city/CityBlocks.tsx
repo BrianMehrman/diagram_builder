@@ -36,7 +36,8 @@ export function CityBlocks({ graph }: CityBlocksProps) {
   const { positions, districtArcs, districts } = useCityLayout()
   const { externalNodes, childrenByFile, methodsByClass, nodeMap } = useCityFiltering(
     graph,
-    positions
+    positions,
+    districts
   )
   const { nestedTypeMap } = useDistrictMap(graph.nodes)
 

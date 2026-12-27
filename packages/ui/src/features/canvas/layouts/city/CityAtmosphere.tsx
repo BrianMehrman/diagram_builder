@@ -45,7 +45,7 @@ export function CityAtmosphere({ graph }: CityAtmosphereProps) {
   const heightEncoding = useCanvasStore((s) => s.citySettings.heightEncoding)
 
   const { positions, districts } = useCityLayout()
-  const { internalNodes, nodeMap } = useCityFiltering(graph, positions)
+  const { internalNodes, nodeMap } = useCityFiltering(graph, positions, districts)
 
   // Same inputs the buildings are drawn from (CityBlocks / CityDistricts)
   const incomingEdgeCounts = useMemo(() => buildIncomingEdgeCounts(graph.edges), [graph.edges])

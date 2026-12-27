@@ -181,7 +181,7 @@ describe.each(uniqueSkins)('skin conformance: $id', (skin) => {
   })
 
   describe('underground', () => {
-    it.each(['import', 'extends', 'external import'] as const)(
+    it.each(['import', 'extends', 'implements', 'external import'] as const)(
       'draws an edge: %s',
       async (kind) => {
         const all = await cornersOf(skin, 'Underground', conformanceGraph)
@@ -189,13 +189,14 @@ describe.each(uniqueSkins)('skin conformance: $id', (skin) => {
       }
     )
 
-    // Known bug: useCityFiltering drops these edges before any skin sees them. When it is
-    // fixed this test starts to fail: move `implements` to the list above.
-    it.fails('draws an edge: implements', async () => {
-      const all = await cornersOf(skin, 'Underground', conformanceGraph)
-      const without = withoutEdge(EDGES.implements.id)
-      expect(await cornersOf(skin, 'Underground', without)).toBeLessThan(all)
-    })
+    it.each(['extends', 'implements'] as const)(
+      'does not draw an edge when inheritance is off: %s',
+      async (kind) => {
+        store().toggleEdgeTierVisibility('inheritance')
+        const all = await cornersOf(skin, 'Underground', conformanceGraph)
+        expect(await cornersOf(skin, 'Underground', withoutEdge(EDGES[kind].id))).toBe(all)
+      }
+    )
 
     it('draws nothing when the underground layer is off', async () => {
       store().toggleUndergroundVisible()

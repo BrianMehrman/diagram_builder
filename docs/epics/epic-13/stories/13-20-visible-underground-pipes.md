@@ -57,7 +57,7 @@ Status: review
 **What changed**
 - The dark layer is gone. The grid fades instead.
 - Pipes are drawn before everything transparent on the ground, so the ground tints them. Buildings still hide them.
-- Imports are blue, inheritance is orange and wider, `implements` is violet (not drawn until 13-18). Widths are in screen pixels, so a pipe shows from any distance.
+- Imports are blue, inheritance is orange and wider, `implements` is violet (drawn since 13-18). Widths are in screen pixels, so a pipe shows from any distance.
 - All pipes of one type are one object. Only the corners of a pipe are rounded; the old curve made a loop beyond its ends.
 
 **Measured** with a real import of `packages/ui/src`, about 530 pipes, the whole city in view, software rendering:
@@ -74,7 +74,7 @@ Not measured with a graphics card.
 
 **Limits**
 - With all pipes of a large repository on, single connections are hard to follow. Selecting a file shows only its own.
-- Pipes inside one folder are still drawn in real imports (13-18).
+- Pipes inside one folder were still drawn in real imports; 13-18 fixed that.
 
 ### File List
 

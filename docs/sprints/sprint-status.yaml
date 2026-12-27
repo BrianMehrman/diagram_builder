@@ -270,9 +270,9 @@ development_status:
   13-19-all-node-kinds-in-imports: review  # Interfaces, enums, variables and external libraries in real imports - COMPLETE (2026-12-26)
   # Between 13-B and 13-C: edges that can be seen
   13-20-visible-underground-pipes: review  # Pipes that stand out from the ground, also from far away - COMPLETE (2026-12-26)
-  13-18-structural-edges-in-imports: ready-for-dev  # NEXT. Draw implements edges; leave out edges inside a folder
+  13-18-structural-edges-in-imports: review  # Draw implements edges; leave out edges inside a folder - COMPLETE (2026-12-26)
   # Epic 13-C: Gardener Skin
-  13-9-gardener-node-components: ready-for-dev  # After 13-18. Trees/saplings/groves for every node kind; instancing-friendly
+  13-9-gardener-node-components: ready-for-dev  # NEXT. Trees/saplings/groves for every node kind; instancing-friendly
   13-10-gardener-edge-components: not-started  # VineEdge (calls) + RootEdge (imports/inheritance); shared routing
   13-11-gardener-indicators: not-started  # New growth/bare/fireflies/blight/fruit — parity with city indicators
   13-12-skin-toggle-ui: not-started  # Toolbar toggle + S shortcut; camera/selection/URL preservation
