@@ -8,6 +8,7 @@ import {
   positionBlocksInArc,
 } from './blockLayoutUtils'
 import { BUILDING_Y_OFFSET } from '../../views/cityViewUtils'
+import { createRepoGraph } from '../testing/repoGraph'
 
 // ---------------------------------------------------------------------------
 // Helpers
@@ -182,6 +183,37 @@ describe('buildFileBlockHierarchy', () => {
     // m1 → c1 → f1, so m1 should be under f1
     const f1Children = result.fileBlocks.get('f1')!
     expect(f1Children.some((n) => n.id === 'm1')).toBe(true)
+  })
+
+  it('finds the file by path when there is no parentId', () => {
+    const graph = createRepoGraph({ files: { 'src/a.ts': 2, 'src/b.ts': 1 } })
+
+    const { fileBlocks, orphans } = buildFileBlockHierarchy(graph.nodes)
+
+    expect(fileBlocks.get('file:/repo/src/a.ts')?.map((n) => n.id)).toEqual([
+      'function:/repo/src/a.ts:fn0',
+      'function:/repo/src/a.ts:fn1',
+    ])
+    expect(fileBlocks.get('file:/repo/src/b.ts')).toHaveLength(1)
+    expect(orphans).toEqual([])
+  })
+
+  it('finds the file by path when the parent chain ends at a class', () => {
+    const graph = createRepoGraph({ files: { 'src/a.ts': 0 } })
+    const path = '/repo/src/a.ts'
+    const placed = (id: string, type: 'class' | 'method', parentId?: string): IVMNode => ({
+      ...makeNode(id, type, parentId ? { parentId } : {}),
+      metadata: { label: id, path },
+    })
+
+    const { fileBlocks, orphans } = buildFileBlockHierarchy([
+      ...graph.nodes,
+      placed('c1', 'class'),
+      placed('m1', 'method', 'c1'),
+    ])
+
+    expect(fileBlocks.get(`file:${path}`)?.map((n) => n.id)).toEqual(['c1', 'm1'])
+    expect(orphans).toEqual([])
   })
 
   it('collects orphans with missing parentId', () => {

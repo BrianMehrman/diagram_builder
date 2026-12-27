@@ -62,8 +62,10 @@ export function placeChildrenInGrid(
 /**
  * Build file-block hierarchy by separating file nodes from their child nodes.
  *
- * Walks parentId chains with a visited set to detect cycles.
- * Orphans are nodes whose parentId is missing or doesn't reference a file node.
+ * Walks parentId chains with a visited set to detect cycles. When the chain reaches no file,
+ * the node belongs to the file with the same path: imports made before story 13-17 have no
+ * parentId on classes and functions.
+ * Orphans are nodes that no file can be found for.
  */
 export function buildFileBlockHierarchy(nodes: IVMNode[]): {
   fileBlocks: Map<string, IVMNode[]>
@@ -82,9 +84,11 @@ export function buildFileBlockHierarchy(nodes: IVMNode[]): {
 
   // Identify file nodes
   const fileNodeIds = new Set<string>()
+  const fileIdByPath = new Map<string, string>()
   for (const node of nodes) {
     if (node.type === 'file') {
       fileNodeIds.add(node.id)
+      fileIdByPath.set(node.metadata.path, node.id)
       // Initialize empty children arrays for all file nodes
       if (!fileBlocks.has(node.id)) {
         fileBlocks.set(node.id, [])
@@ -95,11 +99,6 @@ export function buildFileBlockHierarchy(nodes: IVMNode[]): {
   // Assign non-file nodes to their parent file blocks
   for (const node of nodes) {
     if (node.type === 'file') continue
-
-    if (!node.parentId) {
-      orphans.push(node)
-      continue
-    }
 
     // Walk parentId chain to find the owning file node
     const visited = new Set<string>()
@@ -123,15 +122,9 @@ export function buildFileBlockHierarchy(nodes: IVMNode[]): {
       currentId = parent?.parentId
     }
 
-    if (foundFileId) {
-      const fileBlock = fileBlocks.get(foundFileId)
-      if (fileBlock) fileBlock.push(node)
-    } else if (!cycleBreaks.includes(node.id)) {
-      orphans.push(node)
-    } else {
-      // Cycle-broken nodes become orphans
-      orphans.push(node)
-    }
+    foundFileId ??= fileIdByPath.get(node.metadata.path)
+    const fileBlock = foundFileId === undefined ? undefined : fileBlocks.get(foundFileId)
+    ;(fileBlock ?? orphans).push(node)
   }
 
   return { fileBlocks, orphans, cycleBreaks }
