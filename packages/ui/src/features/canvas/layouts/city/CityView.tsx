@@ -6,6 +6,7 @@
  * and stay here.
  */
 
+import { useEffect } from 'react'
 import { LodController } from '../../components/LodController'
 import { useCanvasStore } from '../../store'
 import { useSkin } from '../../skins'
@@ -22,6 +23,15 @@ export function CityView() {
   const { groundWidth, groundDepth, graph, placement } = useCityLayout()
   useSavePlacement(graph, placement)
   const skin = useSkin()
+
+  // What was under the pointer goes away with the skin, without telling that the pointer left
+  useEffect(
+    () => () => {
+      useCanvasStore.getState().setHoveredNode(null)
+      document.body.style.cursor = 'auto'
+    },
+    [skin]
+  )
 
   // Tilt camera upward on node selection to reveal sky edges
   useCameraTiltAssist()

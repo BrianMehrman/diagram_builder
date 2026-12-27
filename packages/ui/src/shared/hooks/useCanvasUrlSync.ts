@@ -6,11 +6,13 @@
  * On mount: reads layout/camera params from URL and applies to store.
  * On change: debounced 500ms write back to URL via history.replaceState.
  *
- * Params managed: layout, cx/cy/cz (camera position), tx/ty/tz (camera target).
+ * Params managed: layout, skin, cx/cy/cz (camera position), tx/ty/tz (camera target).
+ * Without a skin in the URL, the one the person chose last is used.
  * LOD is omitted — it derives from camera distance automatically.
  */
 
 import { useEffect, useRef } from 'react'
+import { isSkinId, loadSkin } from '../../features/canvas/skins/skinPreference'
 import { useCanvasStore } from '../../features/canvas/store'
 
 const DEBOUNCE_MS = 500
@@ -23,11 +25,13 @@ function parseFloatOrNull(value: string | null): number | null {
 
 function buildUrlParams(
   layout: string,
+  skin: string,
   position: { x: number; y: number; z: number },
   target: { x: number; y: number; z: number }
 ): string {
   const params = new URLSearchParams()
   params.set('layout', layout)
+  params.set('skin', skin)
   params.set('cx', position.x.toFixed(2))
   params.set('cy', position.y.toFixed(2))
   params.set('cz', position.z.toFixed(2))
@@ -48,6 +52,10 @@ export function useCanvasUrlSync(): void {
     if (layout === 'city' || layout === 'basic3d') {
       useCanvasStore.getState().setActiveLayout(layout)
     }
+
+    const linkedSkin = params.get('skin')
+    const skin = isSkinId(linkedSkin) ? linkedSkin : loadSkin()
+    if (skin) useCanvasStore.getState().setActiveSkin(skin)
 
     const cx = parseFloatOrNull(params.get('cx'))
     const cy = parseFloatOrNull(params.get('cy'))
@@ -71,7 +79,12 @@ export function useCanvasUrlSync(): void {
         clearTimeout(timerRef.current)
       }
       timerRef.current = setTimeout(() => {
-        const url = buildUrlParams(state.activeLayout, state.camera.position, state.camera.target)
+        const url = buildUrlParams(
+          state.activeLayout,
+          state.activeSkin,
+          state.camera.position,
+          state.camera.target
+        )
         const currentUrl = `${window.location.pathname}${window.location.search}`
         if (url !== currentUrl) {
           history.replaceState(null, '', url)

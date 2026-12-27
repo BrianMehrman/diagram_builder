@@ -1,8 +1,10 @@
 import { describe, it, expect, beforeEach } from 'vitest'
-import { render, screen } from '@testing-library/react'
+import { act, fireEvent, render, screen } from '@testing-library/react'
 import { useCanvasStore } from '../store'
 import { AtmosphereTogglePanel } from './AtmosphereTogglePanel'
 import { HeightEncodingSelector } from './HeightEncodingSelector'
+import { LayerToggle } from './LayerToggle'
+import { SkinToggle } from './SkinToggle'
 import { UNAVAILABLE_REASON } from './atmosphere/indicatorAvailability'
 import type { ParseResult } from '@diagram-builder/core'
 
@@ -28,6 +30,7 @@ function load(properties: Record<string, unknown>, complexity?: number): void {
 }
 
 beforeEach(() => {
+  localStorage.clear()
   useCanvasStore.getState().reset()
   useCanvasStore.setState({ viewMode: 'city', parseResult: null })
 })
@@ -60,6 +63,50 @@ describe('AtmosphereTogglePanel availability', () => {
     useCanvasStore.getState().toggleAtmosphereOverlay('cranes')
     render(<AtmosphereTogglePanel />)
     expect(screen.getByTestId('atmosphere-toggle-cranes')).not.toBeChecked()
+  })
+})
+
+describe('texts of the active skin', () => {
+  it('follow the skin', () => {
+    render(
+      <>
+        <AtmosphereTogglePanel />
+        <HeightEncodingSelector />
+        <LayerToggle />
+      </>
+    )
+    for (const text of ['Cranes', 'Smog', 'Building Height', 'Overhead Wires'])
+      screen.getByText(text)
+    act(() => useCanvasStore.getState().setActiveSkin('gardener'))
+    for (const text of ['New growth', 'Withering', 'Plant Height', 'Vines']) screen.getByText(text)
+    expect(screen.queryByText('Cranes')).toBeNull()
+    screen.getByLabelText('Toggle fireflies indicator')
+  })
+})
+
+describe('SkinToggle', () => {
+  it('shows which skin is active, and changes and remembers it', () => {
+    load({})
+    render(<SkinToggle />)
+    expect(screen.getByTestId('active-skin')).toHaveAttribute('data-value', 'architect')
+    fireEvent.click(screen.getByRole('button', { name: /Gardener/ }))
+    expect(screen.getByTestId('active-skin')).toHaveAttribute('data-value', 'gardener')
+    expect(screen.getByRole('button', { name: /Gardener/ })).toHaveAttribute('aria-pressed', 'true')
+    expect(screen.getByRole('button', { name: /Architect/ })).toHaveAttribute(
+      'aria-pressed',
+      'false'
+    )
+    expect(localStorage.getItem('diagram-builder:skin')).toBe('gardener')
+  })
+
+  it('is not there without a codebase or in the debug layout', () => {
+    render(<SkinToggle />)
+    expect(screen.queryByTestId('active-skin')).toBeNull()
+    act(() => {
+      load({})
+      useCanvasStore.getState().setActiveLayout('basic3d')
+    })
+    expect(screen.queryByTestId('active-skin')).toBeNull()
   })
 })
 

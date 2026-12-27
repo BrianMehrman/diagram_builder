@@ -1,5 +1,6 @@
 import type React from 'react'
 import type { IVMGraph } from '../../../shared/types'
+import type { AtmosphereOverlayKey } from '../store'
 
 /** Registered visual languages. */
 export type SkinId = 'architect' | 'gardener'
@@ -16,6 +17,16 @@ export interface SkinGroundProps {
   opacity: number
 }
 
+/** What the panels say, where the same setting looks different in each skin */
+export interface SkinTexts {
+  /** What a class is: its height can be chosen */
+  structure: string
+  /** The switches of the indicators */
+  indicators: Record<AtmosphereOverlayKey, { label: string; description: string }>
+  /** The legend of the edges above the ground */
+  overhead: { title: string; calls: string; composes: string }
+}
+
 /**
  * A visual language for the one canonical layout.
  * A skin changes geometry, never node positions.
@@ -23,6 +34,9 @@ export interface SkinGroundProps {
 export interface SceneSkin {
   id: SkinId
   label: string
+  icon: string
+  description: string
+  texts: SkinTexts
   /** Structures: one per node (buildings / trees). */
   Structures: React.ComponentType<SkinLayerProps>
   /** Overhead: call edges (sky wires / vines). */

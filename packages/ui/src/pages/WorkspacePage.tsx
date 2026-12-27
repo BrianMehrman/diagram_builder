@@ -14,6 +14,7 @@ import {
   SuccessNotification,
   NodeDetails,
 } from '../features/canvas'
+import { SkinToggle } from '../features/canvas/components/SkinToggle'
 import { useCanvasStore } from '../features/canvas/store'
 import { loadPlacement } from '../features/canvas/layouts/city/placementSync'
 import { MiniMap } from '../features/minimap'
@@ -80,7 +81,7 @@ export function WorkspacePage() {
   // camera positions only mean something in the layout of the codebase they were taken in.
   useCollaboration(workspace?.id ?? null, selectedRepositoryId ?? undefined)
 
-  // Global keyboard shortcuts (ESC, Home, C, ?, Ctrl+Shift+S)
+  // Global keyboard shortcuts (ESC, Home, C, X, U, S, ?, Ctrl+Shift+S)
   useGlobalKeyboardShortcuts({
     nodes: parseResult?.graph.nodes ?? [],
     onFlyToNode: flyToNode,
@@ -338,6 +339,8 @@ export function WorkspacePage() {
         </div>
 
         <div className="flex items-center gap-2">
+          <SkinToggle />
+
           {/* Right Panel Toggle */}
           <button
             onClick={toggleRightPanel}

@@ -4,8 +4,6 @@
  * It runs the real react-three-fiber (only the graphics card is replaced) and counts the
  * corners of everything in the 3D scene. A node or edge counts as drawn when the scene gets
  * smaller without it. That works for any skin, however it groups its geometry.
- *
- * Behavior (selection, fly-to, level of detail) is added in story 13-12.
  */
 
 import { act, Component, type ReactNode } from 'react'
@@ -13,6 +11,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { createRoot, extend, type ReconcilerRoot, type RootStore } from '@react-three/fiber'
 import * as THREE from 'three'
 import { useCanvasStore } from '../store'
+import { CityView } from '../layouts/city/CityView'
 import { useCityLayout } from '../layouts/city/useCityLayout'
 import {
   conformanceGraph,
@@ -43,6 +42,15 @@ const renderer = {
   xr: { addEventListener: () => {}, removeEventListener: () => {} },
 } as unknown as THREE.WebGLRenderer
 
+type Handler = 'onClick' | 'onDoubleClick'
+/** The handlers react-three-fiber keeps with an object */
+const handlersOf = (object: THREE.Object3D) =>
+  (
+    object as unknown as {
+      __r3f?: { handlers: Partial<Record<Handler, (event: object) => void>> }
+    }
+  ).__r3f?.handlers
+
 type LayerName = 'Structures' | 'Overhead' | 'Underground' | 'Atmosphere'
 const LAYERS: LayerName[] = ['Structures', 'Overhead', 'Underground', 'Atmosphere']
 
@@ -63,6 +71,8 @@ class Catch extends Component<{ onError: (error: Error) => void; children: React
 }
 
 let root: ReconcilerRoot<HTMLCanvasElement>
+/** The camera the scene is seen with */
+let camera: THREE.Camera
 
 /** Draws the element and returns the scene. Fails the test if drawing it throws. */
 async function draw(element: ReactNode): Promise<THREE.Scene> {
@@ -74,6 +84,7 @@ async function draw(element: ReactNode): Promise<THREE.Scene> {
   // Labels and animations wait for the first frame
   await act(async () => r3f?.getState().advance(1))
   if (errors[0]) throw errors[0]
+  camera = r3f!.getState().camera
   return r3f!.getState().scene
 }
 
@@ -270,6 +281,103 @@ describe.each(Object.values(skins))('skin conformance: $id', (skin) => {
     it.each([0, 0.5, 1])('draws at opacity %f', async (opacity) => {
       const scene = await draw(<skin.Ground width={20} depth={20} opacity={opacity} />)
       expect(countCorners(scene)).toBeGreaterThan(0)
+    })
+  })
+
+  describe('behavior', () => {
+    const world = async () => {
+      store().setActiveSkin(skin.id)
+      await act(async () => store().setParseResult(toParseResult(conformanceGraph)))
+      return draw(<CityView />)
+    }
+
+    /**
+     * Uses what the pointer meets first when it comes from above, close to the place of a node.
+     * Where that is only the ground of the file, it tries a little farther.
+     */
+    function touch(scene: THREE.Scene, id: string, handler: Handler, result: () => string | null) {
+      const { x, z } = store().layoutPositions.get(id)!
+      scene.updateMatrixWorld(true)
+      const offsets = [0, -0.2, 0.2, -0.4, 0.4]
+      for (const [dx, dz] of offsets.flatMap((a) => offsets.map((b) => [a, b] as const))) {
+        const from = new THREE.Vector3(x + dx, 100, z + dz)
+        const ray = new THREE.Raycaster(from, new THREE.Vector3(0, -1, 0))
+        ray.camera = new THREE.PerspectiveCamera()
+        for (const hit of ray.intersectObject(scene, true)) {
+          if (hit.object instanceof THREE.Sprite) continue
+          let target: THREE.Object3D | null = hit.object
+          while (target && !handlersOf(target)?.[handler]) target = target.parent
+          if (!target) continue
+          act(() =>
+            handlersOf(target!)?.[handler]?.({ ...hit, stopPropagation: () => {}, delta: 0 })
+          )
+          break
+        }
+        if (!result()?.startsWith('file') && result() !== null) return
+      }
+    }
+
+    it.each(Object.entries(NODE_OF_KIND).filter(([kind]) => kind !== 'file'))(
+      'shows a node of kind %s at its place: a click there selects it',
+      async (_kind, id) => {
+        const scene = await world()
+        touch(scene, id, 'onClick', () => store().selectedNodeId)
+        expect(store().selectedNodeId).toBe(id)
+      }
+    )
+
+    it('flies to a node on a double click', async () => {
+      const scene = await world()
+      touch(scene, 'ClassB', 'onDoubleClick', () => store().pendingFlyToNodeId)
+      expect(store().pendingFlyToNodeId).toBe('ClassB')
+    })
+
+    it.each([
+      [250, 1],
+      [150, 2],
+      [90, 3],
+      [40, 4],
+      [10, 5],
+    ])('at a distance of %i has level of detail %i', async (distance, level) => {
+      await world()
+      const { x, y, z } = store().camera.target
+      camera.position.set(x, y + distance, z)
+      await draw(<CityView />)
+      expect(store().lodLevel).toBe(level)
+    })
+
+    it('is the same again after changing to the other skin and back', async () => {
+      // Selecting would turn the camera for a moment
+      store().toggleCameraTiltAssist()
+      await world()
+      act(() => {
+        store().selectNode('ClassB')
+        store().setHoveredNode('ClassB')
+      })
+      const look = async () => countCorners(await draw(<CityView />))
+      const state = () => {
+        const { camera, selectedNodeId, focusedGroupId, lodLevel, citySettings } = store()
+        const { visibleLayers, layoutPositions } = store()
+        return JSON.stringify([
+          [camera, selectedNodeId, focusedGroupId, lodLevel, citySettings, visibleLayers],
+          [...layoutPositions],
+        ])
+      }
+      // A moment after it appears, the city notes which folder is nearest to the camera
+      const settle = () => act(async () => new Promise((done) => setTimeout(done, 400)))
+      const corners = await look()
+      await settle()
+      const before = state()
+      const other = skin.id === 'architect' ? 'gardener' : 'architect'
+      await act(async () => store().setActiveSkin(other))
+      expect(await look()).not.toBe(corners)
+      await settle()
+      expect(state()).toBe(before)
+      expect(store().hoveredNodeId).toBeNull()
+      await act(async () => store().setActiveSkin(skin.id))
+      expect(await look()).toBe(corners)
+      await settle()
+      expect(state()).toBe(before)
     })
   })
 

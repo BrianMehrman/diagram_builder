@@ -78,3 +78,6 @@ export const getSoilColor = (districtId: string): string => pickColor(districtId
 
 /** Soil of a file: dug earth, so that the bed stands out from the folder around it */
 export const BED_COLOR = '#a07a4c'
+
+/** By edge type */
+export const VINE_COLORS = { calls: '#a3d65c', composes: '#d8a3e8' }

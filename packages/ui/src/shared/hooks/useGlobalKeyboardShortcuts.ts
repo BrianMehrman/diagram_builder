@@ -8,12 +8,16 @@
  * - ESC: Close modals, cancel flight, deselect nodes
  * - Home: Fly to root node (first entry point)
  * - C: Toggle Orbit/Fly control mode
+ * - X: Toggle x-ray mode
+ * - U: Toggle underground pipes
+ * - S: Switch between city and garden (not in fly mode, where S moves back)
  * - Ctrl+Shift+S: Copy viewpoint link to clipboard
  * - ? (Shift+/): Open keyboard shortcuts help modal
  */
 
 import { useEffect, useCallback } from 'react'
 import { useSearchStore } from '../../features/navigation/searchStore'
+import { chooseSkin } from '../../features/canvas/skins/skinPreference'
 import { useCanvasStore } from '../../features/canvas/store'
 import { useUIStore } from '../stores/uiStore'
 import { useToastStore } from '../../features/feedback/toastStore'
@@ -50,9 +54,10 @@ function isTypingInInput(event: KeyboardEvent): boolean {
  * Generate a shareable viewpoint link from current camera state
  */
 function generateViewpointLink(): string {
-  const { camera, selectedNodeId, lodLevel, activeLayout } = useCanvasStore.getState()
+  const { camera, selectedNodeId, lodLevel, activeLayout, activeSkin } = useCanvasStore.getState()
   const params = new URLSearchParams()
   params.set('layout', activeLayout)
+  params.set('skin', activeSkin)
 
   // Camera position
   params.set('cx', camera.position.x.toFixed(2))
@@ -223,6 +228,16 @@ export function useGlobalKeyboardShortcuts(options: UseGlobalKeyboardShortcutsOp
   }, [toggleUndergroundVisible, undergroundVisible, showSuccess])
 
   /**
+   * Handle S key - switch between city and garden, like the button in the top bar
+   */
+  const handleToggleSkin = useCallback(() => {
+    const { activeSkin } = useCanvasStore.getState()
+    chooseSkin(activeSkin === 'architect' ? 'gardener' : 'architect')
+    const name = activeSkin === 'architect' ? 'Gardener' : 'Architect'
+    showSuccess(`${name} skin`, 'Press S to switch')
+  }, [showSuccess])
+
+  /**
    * Handle Ctrl+Shift+S - copy viewpoint link
    */
   const handleShareViewpoint = useCallback(async () => {
@@ -294,6 +309,15 @@ export function useGlobalKeyboardShortcuts(options: UseGlobalKeyboardShortcutsOp
         return
       }
 
+      // S - Switch the skin (only lowercase s). In fly mode the controls use S to move back.
+      if (event.key === 's' && !event.ctrlKey && !event.metaKey && !event.altKey) {
+        const { controlMode: mode, activeLayout, viewMode } = useCanvasStore.getState()
+        if (mode === 'fly' || activeLayout !== 'city' || viewMode !== 'city') return
+        event.preventDefault()
+        handleToggleSkin()
+        return
+      }
+
       // Ctrl+Shift+S - Share viewpoint
       if (event.key === 'S' && event.shiftKey && (event.ctrlKey || event.metaKey)) {
         event.preventDefault()
@@ -325,6 +349,7 @@ export function useGlobalKeyboardShortcuts(options: UseGlobalKeyboardShortcutsOp
     handleToggleControlMode,
     handleToggleXRay,
     handleToggleUnderground,
+    handleToggleSkin,
     handleShareViewpoint,
     handleOpenHelp,
   ])

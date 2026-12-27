@@ -246,6 +246,10 @@ diagram-builder parse ./my-project -o out.txt --format plantuml
 - **PNG** needs `puppeteer`, which is not installed with the CLI: `npm install puppeteer`.
 - **Failures** print one `Error: ...` line, exit with code 1 and leave no output file (an existing file is not replaced). `--verbose` shows the parser's log lines and, for unexpected errors, the stack trace.
 
+## City or Garden
+
+The same codebase can be shown as a city (Architect) or as a garden (Gardener). Use the buttons in the top bar or press `S`. Everything stays in its place, so you keep your view and your selection. The choice is in the address and is remembered in the browser. In Fly mode `S` moves back instead.
+
 ## City Indicators
 
 The Atmosphere and Building Height controls need data from the import. A control is disabled, with the reason shown, when the loaded codebase has none:
@@ -256,6 +260,8 @@ The Atmosphere and Building Height controls need data from the import. A control
 | Lighting | An lcov report (`lcov.info`, for example `coverage/lcov.info`, also one per package in a monorepo) inside the imported folder or repository |
 | Deprecated | `@deprecated` tags in TypeScript or JavaScript doc comments (read on every import) |
 | Smog | Nothing extra (complexity) |
+
+In the garden the same controls are called New growth (Cranes), Fireflies (Lighting), Deprecated and Withering (Smog).
 
 A codebase imported before this data existed must be imported again.
 

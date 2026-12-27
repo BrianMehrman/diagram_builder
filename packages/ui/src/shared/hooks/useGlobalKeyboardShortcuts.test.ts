@@ -325,6 +325,30 @@ describe('useGlobalKeyboardShortcuts', () => {
     })
   })
 
+  describe('S key - skin', () => {
+    const skin = () => useCanvasStore.getState().activeSkin
+    beforeEach(() => useCanvasStore.getState().reset())
+
+    it('switches the skin and back, and remembers it', () => {
+      renderHook(() => useGlobalKeyboardShortcuts())
+      act(() => simulateKeyDown('s'))
+      expect(skin()).toBe('gardener')
+      expect(localStorage.getItem('diagram-builder:skin')).toBe('gardener')
+      act(() => simulateKeyDown('s'))
+      expect(skin()).toBe('architect')
+      expect(localStorage.getItem('diagram-builder:skin')).toBe('architect')
+    })
+
+    it('does nothing in fly mode, where it moves back, or with Ctrl', () => {
+      renderHook(() => useGlobalKeyboardShortcuts())
+      act(() => simulateKeyDown('s', { ctrlKey: true }))
+      expect(skin()).toBe('architect')
+      act(() => useCanvasStore.getState().toggleControlMode())
+      act(() => simulateKeyDown('s'))
+      expect(skin()).toBe('architect')
+    })
+  })
+
   describe('Ctrl+Shift+S - share viewpoint', () => {
     it('copies viewpoint link to clipboard', async () => {
       renderHook(() => useGlobalKeyboardShortcuts())
@@ -337,6 +361,7 @@ describe('useGlobalKeyboardShortcuts', () => {
 
       const link = mockClipboard.writeText.mock.calls[0]?.[0] as string
       expect(link).toContain('http://localhost:8742/workspace/123')
+      expect(link).toContain('skin=')
       expect(link).toContain('cx=')
       expect(link).toContain('cy=')
       expect(link).toContain('zoom=')

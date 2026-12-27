@@ -12,6 +12,7 @@ import { useCanvasStore } from '../../features/canvas/store'
 describe('useCanvasUrlSync', () => {
   beforeEach(() => {
     vi.useFakeTimers()
+    localStorage.clear()
     useCanvasStore.getState().reset()
     useCanvasStore.getState().setActiveLayout('city') // explicit reset — store reset includes activeLayout but be explicit for clarity
 
@@ -103,6 +104,35 @@ describe('useCanvasUrlSync', () => {
     expect(position.x).toBe(defaultPosition.x)
     expect(position.y).toBe(defaultPosition.y)
     expect(position.z).toBe(defaultPosition.z)
+  })
+
+  // -------------------------------------------------------------------------
+  // Skin: the URL wins, then the last choice
+  // -------------------------------------------------------------------------
+
+  it.each([
+    ['?skin=gardener', 'architect', 'gardener'],
+    ['?skin=architect', 'gardener', 'architect'],
+    ['', 'gardener', 'gardener'],
+    ['?skin=castle', 'gardener', 'gardener'],
+    ['', 'castle', 'architect'],
+  ])('with "%s" and "%s" remembered, shows %s', (search, remembered, expected) => {
+    localStorage.setItem('diagram-builder:skin', remembered)
+    setLocationSearch(search)
+
+    renderHook(() => useCanvasUrlSync())
+
+    expect(useCanvasStore.getState().activeSkin).toBe(expected)
+    expect(localStorage.getItem('diagram-builder:skin')).toBe(remembered)
+  })
+
+  it('writes the skin to the URL', () => {
+    setLocationSearch('')
+    renderHook(() => useCanvasUrlSync())
+    act(() => useCanvasStore.getState().setActiveSkin('gardener'))
+    act(() => void vi.advanceTimersByTime(500))
+    const url = vi.mocked(window.history.replaceState).mock.calls[0]?.[2]
+    expect(url).toContain('skin=gardener')
   })
 
   // -------------------------------------------------------------------------

@@ -1,6 +1,6 @@
 # Story 13.13: Derived viewMode — Retire the Scene Swap
 
-Status: not-started
+Status: ready-for-dev
 
 ## Story
 
@@ -52,6 +52,8 @@ Status: not-started
 
 - This story deletes user-visible code paths (standalone Building/Cell views). The interiors that replace them arrive in 13-14 — sequence within one sprint so users aren't left with hollow buildings for long. If a gap is unavoidable, X-ray mode covers interior visibility in the interim.
 - `focusedNodeId` semantics: keep the field (camera-flight targets still need it) but it no longer drives which scene exists.
+
+- From 13-12: `SkinToggle`, the `S` key and the panel controls (indicators, height, layers) only work while `viewMode` is 'city'. When it follows the camera, they would disappear inside a building. Drop that condition here.
 
 ## Dependencies
 - 13-12 (skins complete and toggleable in the one world)

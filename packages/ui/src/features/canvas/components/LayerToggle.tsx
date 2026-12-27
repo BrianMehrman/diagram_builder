@@ -9,7 +9,7 @@
  */
 
 import { useCanvasStore } from '../store'
-import { WIRE_COLORS } from '../views/wireUtils'
+import { useSkin } from '../skins'
 
 export function LayerToggle() {
   const visibleLayers = useCanvasStore((s) => s.visibleLayers)
@@ -19,6 +19,8 @@ export function LayerToggle() {
   const externalPipesVisible = useCanvasStore((s) => s.citySettings.externalPipesVisible)
   const toggleUndergroundVisible = useCanvasStore((s) => s.toggleUndergroundVisible)
   const toggleExternalPipes = useCanvasStore((s) => s.toggleExternalPipes)
+
+  const { overhead } = useSkin().texts
 
   // Only show in city view
   if (viewMode !== 'city') return null
@@ -68,18 +70,18 @@ export function LayerToggle() {
           ↳ External Deps
         </button>
       </div>
-      {/* Overhead wire legend (Story 11-13) */}
+      {/* Legend of the overhead edges (Story 11-13) */}
       <div className="mt-2 border-t border-gray-700 pt-2">
-        <p className="text-xs text-gray-500 mb-1">Overhead Wires</p>
+        <p className="text-xs text-gray-500 mb-1">{overhead.title}</p>
         <div className="flex flex-col gap-0.5">
           <div className="flex items-center gap-1.5 text-xs text-gray-400">
-            <span style={{ color: WIRE_COLORS['calls'] }} aria-hidden="true">
+            <span style={{ color: overhead.calls }} aria-hidden="true">
               —
             </span>
             <span>Calls</span>
           </div>
           <div className="flex items-center gap-1.5 text-xs text-gray-400">
-            <span style={{ color: WIRE_COLORS['composes'] }} aria-hidden="true">
+            <span style={{ color: overhead.composes }} aria-hidden="true">
               - -
             </span>
             <span>Composes</span>

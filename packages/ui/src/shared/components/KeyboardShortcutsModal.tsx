@@ -56,6 +56,14 @@ const shortcutCategories: ShortcutCategory[] = [
     ],
   },
   {
+    name: 'View',
+    shortcuts: [
+      { keys: ['S'], description: 'Switch between city and garden (not in Fly mode)' },
+      { keys: ['X'], description: 'Toggle X-ray mode' },
+      { keys: ['U'], description: 'Toggle underground pipes' },
+    ],
+  },
+  {
     name: 'Sharing',
     shortcuts: [{ keys: ['⌘', '⇧', 'S'], description: 'Copy viewpoint link' }],
   },

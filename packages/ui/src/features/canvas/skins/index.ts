@@ -9,6 +9,8 @@ import { GardenerOverhead } from './gardener/GardenerOverhead'
 import { GardenerUnderground } from './gardener/GardenerUnderground'
 import { Meadow } from './gardener/Meadow'
 import { GardenerStructures } from './gardener/GardenerStructures'
+import { VINE_COLORS } from './gardener/plantKinds'
+import { WIRE_COLORS } from '../views/wireUtils'
 import type { SceneSkin, SkinId } from './types'
 
 export type { SceneSkin, SkinId } from './types'
@@ -16,6 +18,22 @@ export type { SceneSkin, SkinId } from './types'
 export const architectSkin: SceneSkin = {
   id: 'architect',
   label: 'Architect',
+  icon: '🏙',
+  description: 'Show the code as a city',
+  texts: {
+    structure: 'Building',
+    indicators: {
+      cranes: { label: 'Cranes', description: 'Construction cranes on high-churn buildings' },
+      lighting: { label: 'Lighting', description: 'Test coverage lighting (bright = tested)' },
+      smog: { label: 'Smog', description: 'Complexity smog over high-complexity districts' },
+      deprecated: { label: 'Deprecated', description: 'Striped overlay on deprecated code' },
+    },
+    overhead: {
+      title: 'Overhead Wires',
+      calls: WIRE_COLORS.calls ?? '',
+      composes: WIRE_COLORS.composes ?? '',
+    },
+  },
   Structures: CityBlocks,
   Overhead: CitySky,
   Underground: CityUnderground,
@@ -26,6 +44,18 @@ export const architectSkin: SceneSkin = {
 export const gardenerSkin: SceneSkin = {
   id: 'gardener',
   label: 'Gardener',
+  icon: '🌳',
+  description: 'Show the code as a garden',
+  texts: {
+    structure: 'Plant',
+    indicators: {
+      cranes: { label: 'New growth', description: 'Yellow leaves on code that changes a lot' },
+      lighting: { label: 'Fireflies', description: 'Test coverage (more fireflies = tested)' },
+      smog: { label: 'Withering', description: 'Brown leaves in high-complexity folders' },
+      deprecated: { label: 'Deprecated', description: 'Bare branches on deprecated code' },
+    },
+    overhead: { title: 'Vines', calls: VINE_COLORS.calls, composes: VINE_COLORS.composes },
+  },
   Structures: GardenerStructures,
   Overhead: GardenerOverhead,
   Underground: GardenerUnderground,

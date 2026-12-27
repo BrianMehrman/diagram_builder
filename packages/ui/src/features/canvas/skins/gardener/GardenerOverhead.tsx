@@ -17,9 +17,9 @@ import { getWireMaterialType, isWireVisible } from '../../views/wireUtils'
 import type { IVMEdge, IVMNode, Position3D } from '../../../../shared/types'
 import type { SkinLayerProps } from '../types'
 import { edgeRandom, growVine, type Vine, type VinePart } from './edgeCurves'
-import { STANDING_STONE } from './plantKinds'
+import { STANDING_STONE, VINE_COLORS } from './plantKinds'
 
-const VINE_COLORS: Partial<Record<string, string>> = { calls: '#a3d65c', composes: '#d8a3e8' }
+const COLORS: Partial<Record<string, string>> = VINE_COLORS
 const DEFAULT_COLOR = '#d9d08a'
 /** In pixels of the screen */
 const VINE_WIDTH = 1.8
@@ -82,7 +82,7 @@ export function GardenerOverhead({ graph }: SkinLayerProps) {
   return (
     <group name="vines">
       {vinesByType.map(([type, vines]) => (
-        <VinesOfType key={type} vines={vines} color={VINE_COLORS[type] ?? DEFAULT_COLOR} />
+        <VinesOfType key={type} vines={vines} color={COLORS[type] ?? DEFAULT_COLOR} />
       ))}
       <Paths placed={placed} />
       {placed.map(({ edge, from, to }) =>
