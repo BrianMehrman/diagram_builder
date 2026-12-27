@@ -81,6 +81,7 @@ async function createConstraints(): Promise<void> {
   const constraints = [
     'CREATE CONSTRAINT IF NOT EXISTS FOR (w:Workspace) REQUIRE w.id IS UNIQUE',
     'CREATE CONSTRAINT IF NOT EXISTS FOR (r:Repository) REQUIRE r.id IS UNIQUE',
+    'CREATE CONSTRAINT IF NOT EXISTS FOR (p:Placement) REQUIRE p.repositoryId IS UNIQUE',
   ]
 
   // Code element ids come from file paths, so they are unique per repository only
@@ -123,6 +124,7 @@ async function dropLegacyConstraints(): Promise<void> {
  */
 async function createIndexes(): Promise<void> {
   const indexes = [
+    'CREATE INDEX IF NOT EXISTS FOR (p:Placement) ON (p.workspaceId)',
     'CREATE INDEX IF NOT EXISTS FOR (f:File) ON (f.fileName)',
     'CREATE INDEX IF NOT EXISTS FOR (c:Class) ON (c.name)',
     'CREATE INDEX IF NOT EXISTS FOR (fn:Function) ON (fn.name)',

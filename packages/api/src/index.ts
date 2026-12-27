@@ -28,7 +28,9 @@ app.set('trust proxy', parseTrustProxy(config.TRUST_PROXY))
 app.use(loggerMiddleware) // 1. Morgan logging first
 app.use(requestLogger) // 2. Structured Winston request logger
 app.use(corsMiddleware) // 3. CORS
-app.use(express.json()) // 3. Body parsing
+// A city of thousands of files is larger than the default limit of 100 KB
+app.use('/api/graph/:repoId/placement', express.json({ limit: '1mb' }))
+app.use(express.json()) // 4. Body parsing
 
 // Rate limits: stricter on login, then every /api route
 app.use('/api/auth/login', createLoginRateLimiter(rateLimits))

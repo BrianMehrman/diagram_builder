@@ -18,6 +18,7 @@ import { ForbiddenError } from '../errors'
 import * as access from '../services/access-control'
 import * as codebaseService from '../services/codebase-service'
 import * as graphService from '../services/graph-service'
+import * as placementService from '../services/placement-service'
 import * as exportService from '../services/export-service'
 import * as viewpointService from '../services/viewpoint-service'
 
@@ -27,6 +28,7 @@ vi.mock('../services/access-control', () => ({
 }))
 vi.mock('../services/codebase-service')
 vi.mock('../services/graph-service')
+vi.mock('../services/placement-service')
 vi.mock('../services/export-service')
 vi.mock('../services/viewpoint-service')
 vi.mock('../services/workspace-service')
@@ -115,6 +117,14 @@ describe('membership checks', () => {
       expect(graphService.getNodeDetails).not.toHaveBeenCalled()
       expect(graphService.getNodeDependencies).not.toHaveBeenCalled()
       expect(graphService.getParseResult).not.toHaveBeenCalled()
+      expect(access.assertRepositoryAccess).toHaveBeenCalledWith('repo-1', 'outsider')
+    })
+
+    it.each(['get', 'put'] as const)('%s placement', async (method) => {
+      const url = '/api/graph/repo-1/placement'
+      expectProblem(await request(app)[method](url).set('Authorization', auth))
+      expect(placementService.getPlacement).not.toHaveBeenCalled()
+      expect(placementService.savePlacement).not.toHaveBeenCalled()
       expect(access.assertRepositoryAccess).toHaveBeenCalledWith('repo-1', 'outsider')
     })
   })

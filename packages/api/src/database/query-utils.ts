@@ -41,6 +41,31 @@ export async function runQuery<T = unknown>(
 }
 
 /**
+ * Run a query that writes, again when it collides with another one (the driver retries a
+ * deadlock). The query must be safe to run twice. Its parameters are not logged: they can be large.
+ */
+export async function runWriteQuery<T = unknown>(
+  cypher: string,
+  params: Record<string, unknown> = {}
+): Promise<T[]> {
+  const session: Session = getDriver().session()
+  try {
+    return await session.executeWrite(async (tx: ManagedTransaction) => {
+      const result = await tx.run(cypher, params)
+      return result.records.map((record) => record.toObject()) as T[]
+    })
+  } catch (error) {
+    log.error('Neo4j query error', {
+      error: error instanceof Error ? error.message : String(error),
+      query: cypher,
+    })
+    throw error
+  } finally {
+    await session.close()
+  }
+}
+
+/**
  * Query result with single value
  */
 interface SingleResult {

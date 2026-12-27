@@ -19,12 +19,23 @@ export interface ProblemDetails {
 }
 
 /**
+ * Status of an error. Express reports an unreadable or too large body with an error of its own
+ * that has a 4xx status and is marked safe to show.
+ */
+function statusOf(err: Error): number {
+  if (err instanceof HttpError) return err.status
+  const { status, expose } = err as Error & { status?: unknown; expose?: unknown }
+  const isClientError = typeof status === 'number' && status >= 400 && status < 500
+  return expose === true && isClientError ? status : 500
+}
+
+/**
  * Global error handling middleware
  * Catches all errors and formats them as RFC 7807 Problem Details
  */
 export function errorHandler(err: Error, req: Request, res: Response, _next: NextFunction): void {
   // Determine status code
-  const status = err instanceof HttpError ? err.status : 500
+  const status = statusOf(err)
 
   // Determine error type URL
   const type =

@@ -5,6 +5,7 @@
  * - GET /api/graph/:repoId - Get full graph
  * - GET /api/graph/:repoId/node/:nodeId - Get node details
  * - GET /api/graph/:repoId/dependencies/:nodeId - Get dependencies
+ * - GET, PUT /api/graph/:repoId/placement - Where the files stand in the city
  */
 
 import { Router, Request, Response } from 'express'
@@ -16,6 +17,8 @@ import {
   getNodeDependencies,
   getParseResult,
 } from '../services/graph-service'
+import { getPlacement, savePlacement } from '../services/placement-service'
+import { placementSchema } from '../validation/placement-schema'
 import { ValidationError, NotFoundError } from '../errors'
 import { assertRepositoryAccess } from '../services/access-control'
 import { asyncHandler } from '../utils/async-handler'
@@ -187,6 +190,50 @@ graphRouter.get(
     const tierGraph = resolver.getTier(tierNum as SemanticTier)
 
     res.json(tierGraph)
+  })
+)
+
+/**
+ * GET /api/graph/:repoId/placement
+ * The stored city of this repository, and that of the import before it
+ */
+graphRouter.get(
+  '/:repoId/placement',
+  authenticate,
+  asyncHandler(async (req: Request, res: Response) => {
+    const { repoId } = req.params
+    if (!repoId) throw new ValidationError('Invalid request', 'Repository ID is required')
+
+    await assertRepositoryAccess(repoId, req.user?.userId)
+
+    res.json(await getPlacement(repoId))
+  })
+)
+
+/**
+ * PUT /api/graph/:repoId/placement
+ * Store the city of this repository. The first one saved is kept: the answer has the stored one,
+ * which may be someone else's.
+ */
+graphRouter.put(
+  '/:repoId/placement',
+  authenticate,
+  asyncHandler(async (req: Request, res: Response) => {
+    const { repoId } = req.params
+    if (!repoId) throw new ValidationError('Invalid request', 'Repository ID is required')
+
+    await assertRepositoryAccess(repoId, req.user?.userId)
+
+    const validation = placementSchema.safeParse(req.body)
+    if (!validation.success) {
+      const [issue] = validation.error.issues
+      throw new ValidationError(
+        'Invalid placement',
+        issue ? `${issue.path.join('.')}: ${issue.message}` : undefined
+      )
+    }
+
+    res.json({ own: await savePlacement(repoId, validation.data) })
   })
 )
 

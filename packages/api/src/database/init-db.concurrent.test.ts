@@ -37,14 +37,14 @@ describe('initializeDatabase while another process sets up the same database', (
   it('retries a constraint that hit a deadlock', async () => {
     failStatement('CREATE CONSTRAINT', DEADLOCK, 2)
     await expect(initializeDatabase()).resolves.toBeUndefined()
-    expect(callsStartingWith('CREATE CONSTRAINT')).toBe(7 + 2)
-    expect(callsStartingWith('CREATE INDEX')).toBe(3)
+    expect(callsStartingWith('CREATE CONSTRAINT')).toBe(8 + 2)
+    expect(callsStartingWith('CREATE INDEX')).toBe(4)
   })
 
   it('retries an index that another process created at the same moment', async () => {
     failStatement('CREATE INDEX', ALREADY_EXISTS, 1)
     await expect(initializeDatabase()).resolves.toBeUndefined()
-    expect(callsStartingWith('CREATE INDEX')).toBe(3 + 1)
+    expect(callsStartingWith('CREATE INDEX')).toBe(4 + 1)
   })
 
   it('does not retry other errors', async () => {
