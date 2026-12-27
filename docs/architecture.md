@@ -1811,6 +1811,8 @@ diagram-builder/
 - Kinds with hundreds of nodes (functions, variables, enums, interfaces without methods) are drawn in batches, not one by one
 - An edge inside one district is not drawn, because standing close together already shows it. A selected node shows all of its edges
 - A skin changes how things look, never where they are
+- The city is laid out from the Symbol tier, which has no methods (they are in the Detail tier, with the id of their class as `parentId`). Interiors take the methods from the full graph (`methodsByParent`), so the places of the buildings do not depend on them
+- A skin draws what is inside a structure in its `Interior` slot, and nothing else draws methods. `InteriorHost` (in `layouts/city`) chooses the structures that show it: those within the reach of their membrane (`membraneCrossFade`, a pure function of the distance to the structure's box), nearest first, never more than 12. X-Ray mode shows the same interiors from outside, from further away, with the same maximum
 - **Relationships**: `:CONTAINS`, `:DEPENDS_ON`, `:CALLS`, `:IMPORTS`, `:EXTENDS`
 - **Properties**: camelCase (`fileName`, `createdAt`, `lineCount`)
 - **Access Pattern**: Repository layer only, services never query directly

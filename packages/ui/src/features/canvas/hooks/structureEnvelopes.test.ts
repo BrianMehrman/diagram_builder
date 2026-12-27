@@ -1,5 +1,11 @@
 import { describe, it, expect } from 'vitest'
-import { buildEnvelopeIndex, envelopesNear, envelopesOf } from './structureEnvelopes'
+import {
+  buildEnvelopeIndex,
+  distanceToEnvelope,
+  envelopesNear,
+  envelopesOf,
+  envelopesWithin,
+} from './structureEnvelopes'
 import {
   CLASS_DEPTH,
   CLASS_WIDTH,
@@ -89,5 +95,46 @@ describe('envelopesNear', () => {
     // Ten thousand lookups meet a handful of envelopes each, never the whole list
     expect(performance.now() - start).toBeLessThan(200)
     expect(envelopesNear(index, { x: 1, y: 1, z: 1 }).length).toBeLessThan(10)
+  })
+})
+
+describe('distanceToEnvelope', () => {
+  const box = { id: 'a', min: { x: 0, y: 0, z: 0 }, max: { x: 2, y: 4, z: 2 } }
+
+  it('is 0 inside and on the surface', () => {
+    expect(distanceToEnvelope({ x: 1, y: 2, z: 1 }, box)).toBe(0)
+    expect(distanceToEnvelope({ x: 2, y: 2, z: 1 }, box)).toBe(0)
+  })
+
+  it('measures to the box itself, not to its middle', () => {
+    expect(distanceToEnvelope({ x: 5, y: 2, z: 1 }, box)).toBe(3)
+    expect(distanceToEnvelope({ x: 1, y: 7, z: 1 }, box)).toBe(3)
+    expect(distanceToEnvelope({ x: 5, y: 8, z: 1 }, box)).toBe(5)
+  })
+})
+
+describe('envelopesWithin', () => {
+  const at = (id: string, x: number, z: number) => ({
+    id,
+    min: { x: x - 1, y: 0, z: z - 1 },
+    max: { x: x + 1, y: 3, z: z + 1 },
+  })
+
+  it('meets the neighboring cells too, which envelopesNear does not', () => {
+    // 3 cells (24 units) apart horizontally
+    const index = buildEnvelopeIndex([at('here', 0, 0), at('neighbor', 20, 0), at('far', 90, 0)])
+    const here = { x: 0, y: 1, z: 0 }
+    expect(envelopesNear(index, here).map((e) => e.id)).toEqual(['here'])
+    expect(
+      envelopesWithin(index, here, 24)
+        .map((e) => e.id)
+        .sort()
+    ).toEqual(['here', 'neighbor'])
+  })
+
+  it('lists an envelope once, however many cells it fills', () => {
+    const wide = { id: 'wide', min: { x: 0, y: 0, z: 0 }, max: { x: 40, y: 3, z: 40 } }
+    const found = envelopesWithin(buildEnvelopeIndex([wide]), { x: 20, y: 1, z: 20 }, 30)
+    expect(found).toHaveLength(1)
   })
 })

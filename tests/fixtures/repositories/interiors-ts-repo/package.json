@@ -1,0 +1,6 @@
+{
+  "name": "interiors-fixture",
+  "version": "1.0.0",
+  "description": "Test fixture for the interiors of classes: one class with one method, one with eight",
+  "main": "src/billing/Invoice.ts"
+}

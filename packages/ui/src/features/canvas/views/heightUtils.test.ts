@@ -3,10 +3,8 @@ import {
   getBuildingHeight,
   getMethodBasedHeight,
   getContainmentHeight,
-  getLodTransition,
   getFootprintScale,
   FLOOR_HEIGHT,
-  ROOM_LOD_THRESHOLD,
 } from './heightUtils'
 
 describe('getBuildingHeight', () => {
@@ -36,22 +34,6 @@ describe('getContainmentHeight', () => {
   })
   it('scales with method count', () => {
     expect(getContainmentHeight(5)).toBeGreaterThan(getContainmentHeight(1))
-  })
-})
-
-describe('getLodTransition', () => {
-  it('showRooms=false below threshold', () => {
-    const { showRooms } = getLodTransition(ROOM_LOD_THRESHOLD - 1)
-    expect(showRooms).toBe(false)
-  })
-  it('showRooms=true at threshold', () => {
-    const { showRooms } = getLodTransition(ROOM_LOD_THRESHOLD)
-    expect(showRooms).toBe(true)
-  })
-  it('bandOpacity transitions from 1 to 0', () => {
-    const low = getLodTransition(ROOM_LOD_THRESHOLD - 1)
-    const high = getLodTransition(ROOM_LOD_THRESHOLD)
-    expect(low.bandOpacity).toBeGreaterThan(high.bandOpacity)
   })
 })
 

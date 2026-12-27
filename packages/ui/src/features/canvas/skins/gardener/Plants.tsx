@@ -3,6 +3,10 @@
  *
  * Draws all plants of the garden with a few draw calls: two for each opacity in use, one for
  * the wood and one for leaves, soil and stones.
+ *
+ * A plant near the camera is taken out of these batches (its instances shrink to nothing, the
+ * others are not touched) and drawn by itself, so that its leaves can fade to show the clusters
+ * of its interior. It looks the same as before until the fade begins.
  */
 
 import { useMemo, useState } from 'react'
@@ -11,6 +15,8 @@ import { InstancedBatch, type BatchInstance } from '../../components/InstancedBa
 import { groupFunctionShops } from '../../components/buildings/functionShopGroups'
 import { useFocusedConnections } from '../../hooks/useFocusedConnections'
 import { useTransitMapStyle } from '../../hooks/useTransitMapStyle'
+import { isWallClickThrough } from '../../interior/membraneCrossFade'
+import { useMembrane } from '../../interior/membraneStore'
 import { useCanvasStore } from '../../store'
 import { computeXRayWallOpacity } from '../../xrayUtils'
 import type { IVMGraph } from '../../../../shared/types'
@@ -55,10 +61,33 @@ export function Plants({ plants, graph }: PlantsProps) {
     )
   }, [plants, selectedNodeId, directNodeIds, secondHopNodeIds, opacity])
 
+  // The few near the camera. Their fade moves in steps, and only they draw again for it.
+  const near = useMembrane((state) => state.shown)
+  const fades = useMembrane((state) => state.fades)
+  const nearPlants = useMemo(() => plants.filter(({ id }) => near.has(id)), [plants, near])
+  const nearGroups = useMemo(
+    () =>
+      nearPlants.flatMap((plant) =>
+        groupFunctionShops([plant], selectedNodeId, directNodeIds, secondHopNodeIds, opacity).map(
+          (group) => ({
+            key: plant.id,
+            items: group.shops,
+            opacity: plant.opacity * group.opacity,
+            isSelected: group.isSelected,
+            wall: fades.get(plant.id)?.wall ?? 1,
+          })
+        )
+      ),
+    [nearPlants, selectedNodeId, directNodeIds, secondHopNodeIds, opacity, fades]
+  )
+
   return (
     <group name="plants">
       {groups.map(({ key, ...group }) => (
-        <PlantGroup key={key} {...group} />
+        <PlantGroup key={key} {...group} hidden={near} />
+      ))}
+      {nearGroups.map(({ key, ...group }) => (
+        <PlantGroup key={`near-${key}`} {...group} />
       ))}
     </group>
   )
@@ -68,16 +97,20 @@ interface PlantGroupProps {
   items: PlantItem[]
   opacity: number
   isSelected: boolean
+  /** Ids of plants that are drawn on their own now */
+  hidden?: ReadonlySet<string>
+  /** How much of its leaves a plant on its own has left, 0 to 1 */
+  wall?: number
 }
 
-function PlantGroup({ items, opacity, isSelected }: PlantGroupProps) {
+function PlantGroup({ items, opacity, isSelected, hidden, wall }: PlantGroupProps) {
   const [hoveredId, setHoveredId] = useState<string | null>(null)
   const selectNode = useCanvasStore((s) => s.selectNode)
   const setHoveredNode = useCanvasStore((s) => s.setHoveredNode)
   const requestFlyToNode = useCanvasStore((s) => s.requestFlyToNode)
-  // X-ray looks through the leaves at the branches
-  const leafOpacity =
-    opacity * useCanvasStore((s) => computeXRayWallOpacity(s.isXRayMode, s.xrayOpacity))
+  // X-ray looks through the leaves at the branches. A plant on its own is told how much is left.
+  const xrayFactor = useCanvasStore((s) => computeXRayWallOpacity(s.isXRayMode, s.xrayOpacity))
+  const leafOpacity = opacity * (wall ?? xrayFactor)
 
   const limbs = useMemo(() => items.flatMap((plant) => plant.limbs), [items])
   const clumps = useMemo(() => items.flatMap((plant) => plant.clumps), [items])
@@ -89,10 +122,17 @@ function PlantGroup({ items, opacity, isSelected }: PlantGroupProps) {
   )
   const drawnClumps = useMemo(() => highlight(clumps, hoveredId), [clumps, hoveredId])
 
-  const batch = (geometry: THREE.BufferGeometry, instances: BatchInstance[], alpha: number) => (
+  const batch = (
+    geometry: THREE.BufferGeometry,
+    instances: BatchInstance[],
+    alpha: number,
+    isFaded = false
+  ) => (
     <InstancedBatch
       geometry={geometry}
       instances={instances}
+      {...(hidden && { hidden })}
+      {...(wall !== undefined && { inert: isWallClickThrough(wall) })}
       onSelect={selectNode}
       onOpen={requestFlyToNode}
       onHover={(id) => {
@@ -107,6 +147,8 @@ function PlantGroup({ items, opacity, isSelected }: PlantGroupProps) {
         emissiveIntensity={isSelected ? 0.2 : 0}
         opacity={alpha}
         transparent={alpha < 1}
+        // A faded plant must not hide the clusters inside it
+        depthWrite={!isFaded}
       />
     </InstancedBatch>
   )
@@ -114,7 +156,7 @@ function PlantGroup({ items, opacity, isSelected }: PlantGroupProps) {
   return (
     <>
       {batch(LIMB, drawnLimbs, opacity)}
-      {batch(CLUMP, drawnClumps, leafOpacity)}
+      {batch(CLUMP, drawnClumps, leafOpacity, wall !== undefined && wall < 1)}
     </>
   )
 }

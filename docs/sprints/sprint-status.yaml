@@ -278,8 +278,8 @@ development_status:
   13-12-skin-toggle-ui: review  # Buttons in the top bar + S key; nothing else changes; in the URL and remembered - COMPLETE (2026-12-27)
   # Epic 13-D: Continuous World
   13-13-derived-viewmode: review  # viewMode derived from the camera; scene swap deleted; search fly-in and Home move the camera - COMPLETE (2026-12-27)
-  13-14-membrane-interiors: ready-for-dev  # NEXT. SceneSkin.Interior slot; membrane crossfade; x-ray reuses interiors
-  13-15-interior-camera-scaling: not-started  # Near-plane + move-speed ramp for walkable interiors
+  13-14-membrane-interiors: review  # Interiors per skin, membrane crossfade, shared InteriorHost, x-ray reuses interiors - COMPLETE (2026-12-27)
+  13-15-interior-camera-scaling: ready-for-dev  # NEXT. Near-plane + move-speed ramp. Know: the flight ends 0.1 from the front wall and ~1.3 from the rooms (near plane 0.1); buildings are ~2.5 wide; flight camera y is not clamped to the core; view mode inside is `building`
 
   # Epic 14: Semantic Code Intelligence — signatures, call paths, visibility encoding (follows Epic 13)
   epic-14: planned

@@ -361,7 +361,9 @@ describe('useCameraFlight', () => {
     }
 
     beforeEach(() => {
-      useCanvasStore.setState({ parseResult: { graph: { nodes, edges: [] } } as never })
+      useCanvasStore.setState({
+        parseResult: { graph: { nodes, edges: [], metadata: { rootPath: '/' } } } as never,
+      })
       useCanvasStore
         .getState()
         .setEnvelopes(
@@ -384,7 +386,8 @@ describe('useCameraFlight', () => {
       expect(camera.position.y).toBeGreaterThan(0)
       expect(camera.position.y).toBeLessThan(6)
       expect(camera.target.x).toBeCloseTo(10)
-      expect(viewMode).toBe('cell')
+      // At the front of the class, where a room or a cluster of leaves is in view: inside, not deep
+      expect(viewMode).toBe('building')
       expect(selectedNodeId).toBe('grow')
     })
 

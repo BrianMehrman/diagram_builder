@@ -6,7 +6,7 @@
 
 import { describe, it, expect, beforeEach } from 'vitest'
 import { useCanvasStore } from './store'
-import { computeXRayWallOpacity, shouldShowXRayDetail } from './xrayUtils'
+import { computeXRayWallOpacity } from './xrayUtils'
 
 describe('X-Ray store state', () => {
   beforeEach(() => {
@@ -50,23 +50,5 @@ describe('computeXRayWallOpacity', () => {
 
   it('should use custom opacity value', () => {
     expect(computeXRayWallOpacity(true, 0.1)).toBe(0.1)
-  })
-})
-
-describe('shouldShowXRayDetail', () => {
-  it('should return false when x-ray is off', () => {
-    expect(shouldShowXRayDetail(false, 10, 30)).toBe(false)
-  })
-
-  it('should return true when within detail distance', () => {
-    expect(shouldShowXRayDetail(true, 10, 30)).toBe(true)
-  })
-
-  it('should return false when beyond detail distance', () => {
-    expect(shouldShowXRayDetail(true, 50, 30)).toBe(false)
-  })
-
-  it('should return true at exact boundary', () => {
-    expect(shouldShowXRayDetail(true, 30, 30)).toBe(true)
   })
 })

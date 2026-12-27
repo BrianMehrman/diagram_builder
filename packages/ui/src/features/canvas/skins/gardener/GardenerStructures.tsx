@@ -7,13 +7,13 @@
 
 import { useMemo } from 'react'
 import { getBuildingConfig } from '../../components/buildingGeometry'
-import { getMethodCount } from '../../components/buildings/floorBandUtils'
 import { collectNestingTiers } from '../../components/buildings/nestedTypeUtils'
 import { getSignType, getSignVisibility } from '../../components/signs'
 import { FilePlots } from '../../components/FilePlots'
 import { useDistrictMap } from '../../hooks/useDistrictMap'
 import { relativeId } from '../../layout/engines/layoutKeys'
 import { seededRandom } from '../../layout/seededRandom'
+import { methodsByParent } from '../../interior/methodIndex'
 import { CityLabels, type LabelStyle, type NamedNode } from '../../layouts/city/CityLabels'
 import { DistrictGrounds } from '../../layouts/city/DistrictGrounds'
 import { placeNodes } from '../../layouts/city/placedNodes'
@@ -32,6 +32,7 @@ import {
   STANDING_STONE,
 } from './plantKinds'
 import { HEALTHY, toPlantItem } from './plantItems'
+import { plantMethodCount } from './plantGrowth'
 import { Plants } from './Plants'
 import { growBlossoms, growFruits, growPlant } from './treeGeometry'
 
@@ -41,7 +42,9 @@ const LABEL: LabelStyle = { color: '#e7f5df', fontSize: 0.3, gap: 0.3 }
 export function GardenerStructures({ graph }: SkinLayerProps) {
   const encoding = useCanvasStore((s) => s.citySettings.heightEncoding)
   const { positions, districtArcs, districts } = useCityLayout()
-  const { externalNodes, methodsByClass, nodeMap } = useCityFiltering(graph, positions, districts)
+  const { externalNodes, nodeMap } = useCityFiltering(graph, positions, districts)
+  // The layout has no methods; the leaves of a tree are counted from the full graph
+  const fullGraph = useCanvasStore((s) => s.parseResult?.graph ?? graph)
   const { nestedTypeMap } = useDistrictMap(graph.nodes)
   const { rootPath } = graph.metadata
   const { churned, deprecated, complex } = useIndicators(graph)
@@ -76,7 +79,7 @@ export function GardenerStructures({ graph }: SkinLayerProps) {
       const plant = growPlant(
         kind,
         size,
-        methodsByClass.get(node.id)?.length ?? getMethodCount(node),
+        plantMethodCount(node, methodsByParent(fullGraph).get(node.id)),
         seededRandom(key)
       )
       const nesting = nestedTypeMap.has(node.id)
@@ -92,16 +95,7 @@ export function GardenerStructures({ graph }: SkinLayerProps) {
         fruits: isLeafy(kind) ? growFruits(plant, seededRandom(`fruit ${key}`)) : [],
       }
     })
-  }, [
-    graph.edges,
-    externalNodes,
-    positions,
-    placed,
-    encoding,
-    methodsByClass,
-    nestedTypeMap,
-    rootPath,
-  ])
+  }, [graph.edges, externalNodes, positions, placed, encoding, fullGraph, nestedTypeMap, rootPath])
 
   const plants = useMemo(() => {
     const idsOf = (marked: MarkedNode[]) => new Set(marked.map(({ node }) => node.id))

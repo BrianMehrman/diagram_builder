@@ -10,19 +10,16 @@ import * as THREE from 'three'
 import { Edges } from '@react-three/drei'
 import { BuildingLabel } from './BuildingLabel'
 import { useCanvasStore } from '../../store'
+import { useWall } from '../../interior/useWall'
 import { getBuildingConfig } from '../buildingGeometry'
 import {
   getDirectoryFromLabel,
   getDirectoryColor,
   BASE_CLASS_EMISSIVE,
 } from '../../views/colorUtils'
-import { getLodTransition } from '../../views/heightUtils'
 import { getNodeFocusOpacity } from '../../views/focusUtils'
 import { sortMethodsByVisibility } from '../../views/methodUtils'
 import { getFloorCount, applyFloorBandColors, getMethodCount } from './floorBandUtils'
-import { FloorLabels } from './FloorLabels'
-import { MethodRoom } from './MethodRoom'
-import { calculateRoomLayout } from './roomLayout'
 import { useTransitMapStyle } from '../../hooks/useTransitMapStyle'
 import { useFocusedConnections } from '../../hooks/useFocusedConnections'
 import type { ClassBuildingProps } from './types'
@@ -32,7 +29,6 @@ export function InterfaceBuilding({
   node,
   position,
   methods,
-  lodLevel,
   encodingOptions,
   isBaseClass,
   graph,
@@ -80,21 +76,14 @@ export function InterfaceBuilding({
   }, [width, height, floorCount, methodCount, sortedMethods])
 
   const hasFloorBands = methodCount > 0
-  const currentLod = lodLevel ?? 2
-  const { bandOpacity, roomOpacity, showRooms: lodShowRooms } = getLodTransition(currentLod)
-  const showRooms = lodShowRooms && sortedMethods != null && sortedMethods.length > 0
-
-  const roomPlacements = useMemo(() => {
-    if (!sortedMethods || sortedMethods.length === 0) return []
-    // Cylinder interior uses width for both dimensions
-    return calculateRoomLayout(sortedMethods.length, width, height, width)
-  }, [sortedMethods, width, height])
+  const wall = useWall(node.id)
 
   return (
     <group position={[position.x, position.y, position.z]}>
       <mesh
         position={[0, height / 2, 0]}
         geometry={geometry}
+        raycast={wall.raycast}
         onClick={(e) => {
           e.stopPropagation()
           selectNode(node.id)
@@ -118,19 +107,16 @@ export function InterfaceBuilding({
           color={hasFloorBands ? '#ffffff' : color}
           vertexColors={hasFloorBands}
           opacity={
-            isFocusMode
+            (isFocusMode
               ? focusOpacity
-              : showRooms
-                ? bandOpacity *
-                    (transitStyle.transparent ? transitStyle.opacity : config.material.opacity) +
-                  (1 - bandOpacity) * 0.3
-                : transitStyle.transparent
-                  ? transitStyle.opacity
-                  : config.material.opacity
+              : transitStyle.transparent
+                ? transitStyle.opacity
+                : config.material.opacity) * wall.opacity
           }
           transparent={
-            isFocusMode || showRooms || transitStyle.transparent || config.material.transparent
+            isFocusMode || transitStyle.transparent || config.material.transparent || wall.isFading
           }
+          depthWrite={!wall.isFading}
           emissive={
             hovered ? '#f59e0b' : isSelected ? color : isBaseClass ? BASE_CLASS_EMISSIVE : '#000000'
           }
@@ -168,32 +154,6 @@ export function InterfaceBuilding({
       >
         {fileName}
       </BuildingLabel>
-      {/* Method rooms — visible at LOD 3+ */}
-      {showRooms && (
-        <group position={[0, 0, 0]}>
-          {roomPlacements.map((placement) => {
-            const method = sortedMethods[placement.methodIndex]
-            if (!method) return null
-            return (
-              <MethodRoom
-                key={method.id}
-                method={method}
-                position={placement.position}
-                size={placement.size}
-                opacity={roomOpacity}
-              />
-            )
-          })}
-        </group>
-      )}
-      {sortedMethods && sortedMethods.length > 0 && (
-        <FloorLabels
-          methods={sortedMethods}
-          totalHeight={height}
-          buildingWidth={width}
-          lodLevel={currentLod}
-        />
-      )}
     </group>
   )
 }

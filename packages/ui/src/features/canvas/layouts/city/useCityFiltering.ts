@@ -25,8 +25,6 @@ export interface CityFilteringResult {
   internalNodes: IVMNode[]
   /** External library nodes */
   externalNodes: IVMNode[]
-  /** Parent ID → child nodes for x-ray mode */
-  childrenByFile: Map<string, IVMNode[]>
   /** Class ID → method child nodes (always computed for floor bands) */
   methodsByClass: Map<string, IVMNode[]>
   /** Node ID → node lookup */
@@ -50,7 +48,6 @@ export function useCityFiltering(
   positions: Map<string, Position3D>,
   districts: DistrictLayout[]
 ): CityFilteringResult {
-  const isXRayMode = useCanvasStore((s) => s.isXRayMode)
   const selectedNodeId = useCanvasStore((s) => s.selectedNodeId)
 
   // Separate internal and external nodes
@@ -69,23 +66,6 @@ export function useCityFiltering(
 
   // Build a map of class id -> method child nodes (always computed for floor bands)
   const methodsByClass = useMemo(() => buildMethodChildMap(graph.nodes), [graph.nodes])
-
-  // Build a map of file id -> child nodes for x-ray mode
-  const childrenByFile = useMemo(() => {
-    if (!isXRayMode) return new Map<string, IVMNode[]>()
-    const map = new Map<string, IVMNode[]>()
-    for (const node of graph.nodes) {
-      if (node.type === 'class' || node.type === 'method' || node.type === 'function') {
-        const parentId = node.parentId
-        if (parentId) {
-          const existing = map.get(parentId) ?? []
-          existing.push(node)
-          map.set(parentId, existing)
-        }
-      }
-    }
-    return map
-  }, [graph.nodes, isXRayMode])
 
   // Build node lookup for edge rendering
   const nodeMap = useMemo(() => {
@@ -117,7 +97,6 @@ export function useCityFiltering(
   return {
     internalNodes,
     externalNodes,
-    childrenByFile,
     methodsByClass,
     nodeMap,
     visibleEdges,

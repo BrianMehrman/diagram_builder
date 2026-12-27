@@ -7,7 +7,6 @@
  */
 
 import { useMemo } from 'react'
-import { XRayBuilding } from '../../views/XRayBuilding'
 import { FilePlots } from '../../components/FilePlots'
 import { FunctionShops } from '../../components/buildings/FunctionShops'
 import { SmallBuildings } from '../../components/buildings/SmallBuildings'
@@ -20,21 +19,16 @@ import { getBuildingConfig } from '../../components/buildingGeometry'
 import { getDistrictColor } from '../../components/districtGroundUtils'
 import { createBuildingElement } from '../../views/BuildingFactory'
 import { useCanvasStore } from '../../store'
-import { computeXRayWallOpacity, shouldShowXRayDetail } from '../../xrayUtils'
 import type { DistrictLayout } from '../../layout/types'
 import type { EncodedHeightOptions } from '../../views/heightUtils'
 import type { IVMGraph, IVMNode } from '../../../../shared/types'
 import { CityLabels, type NamedNode } from './CityLabels'
 import { placeNodes, type PlacedNode } from './placedNodes'
 
-/** Distance threshold for showing x-ray internal detail */
-const XRAY_DETAIL_DISTANCE = 30
-
 interface CityDistrictsProps {
   districts: DistrictLayout[]
   graph: IVMGraph
   nodeMap: Map<string, IVMNode>
-  childrenByFile: Map<string, IVMNode[]>
   methodsByClass: Map<string, IVMNode[]>
   nestedTypeMap: Map<string, IVMNode[]>
   incomingEdgeCounts: Map<string, number>
@@ -53,16 +47,11 @@ export function CityDistricts({
   districts,
   graph,
   nodeMap,
-  childrenByFile,
   methodsByClass,
   nestedTypeMap,
   incomingEdgeCounts,
   baseClassIds,
 }: CityDistrictsProps) {
-  // Follow the camera only in x-ray mode; otherwise every movement re-renders the whole city
-  const xrayCamera = useCanvasStore((s) => (s.isXRayMode ? s.camera.position : null))
-  const xrayOpacity = useCanvasStore((s) => s.xrayOpacity)
-  const lodLevel = useCanvasStore((s) => s.lodLevel)
   const encoding = useCanvasStore((s) => s.citySettings.heightEncoding)
 
   const { plots, functions, others } = useMemo(() => {
@@ -131,48 +120,25 @@ export function CityDistricts({
       <FilePlots plots={plots} />
       <CityLabels plots={plots} nodes={named} />
 
-      {xrayCamera ? (
-        [...functions, ...others].map(({ node, position }) => {
-          const distance = Math.hypot(
-            xrayCamera.x - position.x,
-            xrayCamera.y - position.y,
-            xrayCamera.z - position.z
-          )
-          return (
-            <XRayBuilding
-              key={node.id}
-              node={node}
-              position={position}
-              children={childrenByFile.get(node.id) ?? []}
-              xrayOpacity={computeXRayWallOpacity(true, xrayOpacity)}
-              showDetail={shouldShowXRayDetail(true, distance, XRAY_DETAIL_DISTANCE)}
-            />
-          )
-        })
-      ) : (
-        <>
-          <FunctionShops shops={shops} graph={graph} />
-          {(['variable', 'enum', 'interface'] as const).map((kind) => (
-            <SmallBuildings key={kind} kind={kind} items={small[kind]} graph={graph} />
-          ))}
-          {single.map(({ node, position }) => {
-            const heightOptions: EncodedHeightOptions = {
-              encoding,
-              incomingEdgeCount: incomingEdgeCounts.get(node.id) ?? 0,
-            }
-            return createBuildingElement(
-              node,
-              position,
-              nestedTypeMap,
-              methodsByClass,
-              lodLevel,
-              graph,
-              heightOptions,
-              baseClassIds
-            )
-          })}
-        </>
-      )}
+      <FunctionShops shops={shops} graph={graph} />
+      {(['variable', 'enum', 'interface'] as const).map((kind) => (
+        <SmallBuildings key={kind} kind={kind} items={small[kind]} graph={graph} />
+      ))}
+      {single.map(({ node, position }) => {
+        const heightOptions: EncodedHeightOptions = {
+          encoding,
+          incomingEdgeCount: incomingEdgeCounts.get(node.id) ?? 0,
+        }
+        return createBuildingElement(
+          node,
+          position,
+          nestedTypeMap,
+          methodsByClass,
+          graph,
+          heightOptions,
+          baseClassIds
+        )
+      })}
     </>
   )
 }

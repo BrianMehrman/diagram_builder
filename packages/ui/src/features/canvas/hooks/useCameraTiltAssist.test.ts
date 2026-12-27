@@ -182,7 +182,9 @@ describe('useCameraTiltAssist', () => {
       { id: 'c', type: 'class', metadata: { label: 'c', path: 'c.ts' }, lod: 1 },
       { id: 'm', type: 'method', parentId: 'c', metadata: { label: 'm', path: 'c.ts' }, lod: 1 },
     ]
-    useCanvasStore.setState({ parseResult: { graph: { nodes, edges: [] } } as never })
+    useCanvasStore.setState({
+      parseResult: { graph: { nodes, edges: [], metadata: { rootPath: '/' } } } as never,
+    })
     store.setEnvelopes(
       buildEnvelopeIndex([{ id: 'c', min: { x: -5, y: 0, z: -5 }, max: { x: 5, y: 10, z: 5 } }])
     )
@@ -192,7 +194,7 @@ describe('useCameraTiltAssist', () => {
     act(() => flight.result.current.flyToNode('m', { x: 100, y: 0, z: 100 }))
 
     const { camera, viewMode } = useCanvasStore.getState()
-    expect(viewMode).toBe('cell')
+    expect(viewMode).toBe('building')
     expect(rafCallbacks.length).toBe(0)
     // The target was not lifted by the tilt either: it looks at the middle of the class
     expect(camera.target.y).toBeCloseTo(5)

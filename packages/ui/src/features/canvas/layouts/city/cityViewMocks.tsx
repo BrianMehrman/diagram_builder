@@ -89,10 +89,6 @@ export const buildingLabelModule = {
   ),
 }
 
-export const xrayBuildingModule = {
-  XRayBuilding: ({ node }: { node: IVMNode }) => <div data-testid={`xray-building-${node.id}`} />,
-}
-
 export const buildingFactoryModule = {
   createBuildingElement: (node: IVMNode) => {
     const abstract = node.metadata.properties?.isAbstract === true

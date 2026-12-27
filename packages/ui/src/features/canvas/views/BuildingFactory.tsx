@@ -35,7 +35,6 @@ const CONTAINER_TYPES = new Set(['class', 'file'])
 export function createBuildingElementAtOrigin(
   node: IVMNode,
   methodsByClass: Map<string, IVMNode[]>,
-  lodLevel: number,
   graph: IVMGraph,
   encodingOptions?: EncodedHeightOptions,
   baseClassIds?: Set<string>
@@ -46,8 +45,8 @@ export function createBuildingElementAtOrigin(
   const classExtras = encodingOptions ? { encodingOptions } : {}
   const nodeIsBase = baseClassIds?.has(node.id) ?? false
   const methodProps = classMethods
-    ? { methods: classMethods, lodLevel, isBaseClass: nodeIsBase, ...classExtras }
-    : { lodLevel, isBaseClass: nodeIsBase, ...classExtras }
+    ? { methods: classMethods, isBaseClass: nodeIsBase, ...classExtras }
+    : { isBaseClass: nodeIsBase, ...classExtras }
   const isAbstract = node.metadata.properties?.isAbstract === true
   switch (node.type) {
     case 'class':
@@ -86,7 +85,6 @@ export function createBuildingElement(
   position: { x: number; y: number; z: number },
   nestedMap: Map<string, IVMNode[]>,
   methodsByClass: Map<string, IVMNode[]>,
-  lodLevel: number,
   graph: IVMGraph,
   encodingOptions?: EncodedHeightOptions,
   baseClassIds?: Set<string>
@@ -97,8 +95,8 @@ export function createBuildingElement(
   const classExtras = encodingOptions ? { encodingOptions } : {}
   const nodeIsBase = baseClassIds?.has(node.id) ?? false
   const methodProps = classMethods
-    ? { methods: classMethods, lodLevel, isBaseClass: nodeIsBase, ...classExtras }
-    : { lodLevel, isBaseClass: nodeIsBase, ...classExtras }
+    ? { methods: classMethods, isBaseClass: nodeIsBase, ...classExtras }
+    : { isBaseClass: nodeIsBase, ...classExtras }
 
   const isAbstractNode = node.metadata.properties?.isAbstract === true
   let building: React.JSX.Element
@@ -145,14 +143,7 @@ export function createBuildingElement(
   return (
     <group key={node.id} position={[position.x, position.y, position.z]}>
       {/* Re-render building at origin since group handles position */}
-      {createBuildingElementAtOrigin(
-        node,
-        methodsByClass,
-        lodLevel,
-        graph,
-        encodingOptions,
-        baseClassIds
-      )}
+      {createBuildingElementAtOrigin(node, methodsByClass, graph, encodingOptions, baseClassIds)}
       <RooftopGarden
         parentNode={node}
         parentWidth={config.geometry.width}

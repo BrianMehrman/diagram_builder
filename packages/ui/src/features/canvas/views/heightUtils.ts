@@ -16,7 +16,6 @@ export const KIOSK_AWNING_THICKNESS = 0.12
 export const CRATE_SIZE = 1.0
 export const GLASS_OPACITY = 0.3
 export const ABSTRACT_OPACITY = 0.5
-export const ROOM_LOD_THRESHOLD = 2
 export const UNDERGROUND_GROUND_OPACITY = 0.35
 export const SURFACE_GROUND_OPACITY = 1.0
 
@@ -130,16 +129,6 @@ export function getEncodedHeight(
     default:
       return getMethodBasedHeight(mc, node.metadata.properties?.depth as number | undefined)
   }
-}
-
-export function getLodTransition(lodLevel: number): {
-  bandOpacity: number
-  roomOpacity: number
-  showRooms: boolean
-} {
-  const transitionStart = ROOM_LOD_THRESHOLD - 0.5
-  const factor = Math.max(0, Math.min(1, (lodLevel - transitionStart) / 0.5))
-  return { bandOpacity: 1 - factor, roomOpacity: factor, showRooms: factor > 0 }
 }
 
 export function computeUndergroundGroundOpacity(undergroundVisible: boolean): number {

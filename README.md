@@ -250,6 +250,10 @@ diagram-builder parse ./my-project -o out.txt --format plantuml
 
 The same codebase can be shown as a city (Architect) or as a garden (Gardener). Use the buttons in the top bar or press `S`. Everything stays in its place, so you keep your view and your selection. The choice is in the address and is remembered in the browser. In Fly mode `S` moves back instead.
 
+### Inside a class
+
+Fly close to a class (or search for one of its methods) and its walls fade out while its methods come into view: in the city, a room for each method with the method's name on it; in the garden, a cluster of leaves for each method, with its name. Only the structures near the camera show this, so a large codebase costs no more. Click a room or a cluster to select the method. `X` (X-Ray) shows the same interiors from outside, for the structures near the camera.
+
 ## City Indicators
 
 The Atmosphere and Building Height controls need data from the import. A control is disabled, with the reason shown, when the loaded codebase has none:

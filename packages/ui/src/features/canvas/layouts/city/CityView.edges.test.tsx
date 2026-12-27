@@ -44,10 +44,6 @@ vi.mock(
   async () => (await import('./cityViewMocks')).buildingLabelModule
 )
 vi.mock(
-  '../../views/XRayBuilding',
-  async () => (await import('./cityViewMocks')).xrayBuildingModule
-)
-vi.mock(
   '../../views/BuildingFactory',
   async () => (await import('./cityViewMocks')).buildingFactoryModule
 )

@@ -26,11 +26,7 @@ interface CityBlocksProps {
 
 export function CityBlocks({ graph }: CityBlocksProps) {
   const { positions, districtArcs, districts } = useCityLayout()
-  const { externalNodes, childrenByFile, methodsByClass, nodeMap } = useCityFiltering(
-    graph,
-    positions,
-    districts
-  )
+  const { externalNodes, methodsByClass, nodeMap } = useCityFiltering(graph, positions, districts)
   const { nestedTypeMap } = useDistrictMap(graph.nodes)
 
   const incomingEdgeCounts = useMemo(() => buildIncomingEdgeCounts(graph.edges), [graph.edges])
@@ -49,7 +45,6 @@ export function CityBlocks({ graph }: CityBlocksProps) {
         districts={districts}
         graph={graph}
         nodeMap={nodeMap}
-        childrenByFile={childrenByFile}
         methodsByClass={methodsByClass}
         nestedTypeMap={nestedTypeMap}
         incomingEdgeCounts={incomingEdgeCounts}

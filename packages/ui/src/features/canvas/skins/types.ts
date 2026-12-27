@@ -1,5 +1,6 @@
 import type React from 'react'
-import type { IVMGraph } from '../../../shared/types'
+import type { IVMGraph, IVMNode } from '../../../shared/types'
+import type { Envelope } from '../hooks/structureEnvelopes'
 import type { AtmosphereOverlayKey } from '../store'
 
 /** Registered visual languages. */
@@ -15,6 +16,22 @@ export interface SkinGroundProps {
   width: number
   depth: number
   opacity: number
+}
+
+/** Props for what a skin draws inside a structure */
+export interface SkinInteriorProps {
+  /** The structure: a class or an interface */
+  node: IVMNode
+  /** The full graph, with the methods that the layout of the city does not have */
+  graph: IVMGraph
+  /** How much of the interior shows: 0 is nothing, 1 is all */
+  crossFade: number
+  /** The box of the structure in the world: the interior fills it */
+  envelope: Envelope
+  /** The methods of the structure in the order of the floors, public first; may be empty */
+  methods: readonly IVMNode[]
+  /** How much of the outer wall is left, as the host decides it (it is also faint in x-ray) */
+  wallOpacity: number
 }
 
 /** What the panels say, where the same setting looks different in each skin */
@@ -45,6 +62,11 @@ export interface SceneSkin {
   Underground: React.ComponentType<SkinLayerProps>
   /** Atmosphere: metadata indicators (cranes, smog, and so on). */
   Atmosphere: React.ComponentType<SkinLayerProps>
+  /**
+   * Interior: what is inside a structure, drawn while the camera is near it (or in x-ray mode).
+   * The one place where methods are drawn.
+   */
+  Interior: React.ComponentType<SkinInteriorProps>
   /** Ground treatment (plaza / meadow). */
   Ground: React.ComponentType<SkinGroundProps>
 }

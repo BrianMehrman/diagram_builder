@@ -197,12 +197,13 @@ export function useCameraFlight(): UseCameraFlightReturn {
 
   const flyToNode = useCallback(
     (nodeId: string, nodePosition?: Position3D) => {
-      const { parseResult, envelopes, layoutPositions } = useCanvasStore.getState()
+      const { parseResult, envelopes, activeSkin } = useCanvasStore.getState()
       const view = planFlight({
         node: parseResult?.graph.nodes.find((node) => node.id === nodeId),
         position: nodePosition,
         envelopes,
-        layoutPositions,
+        graph: parseResult?.graph,
+        skin: activeSkin,
       })
       if (!view) return
       flyTo(view, nodeId, () => handleArrival(nodeId, view.position))

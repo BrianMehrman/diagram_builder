@@ -12,16 +12,3 @@
 export function computeXRayWallOpacity(isXRayMode: boolean, xrayOpacity: number): number {
   return isXRayMode ? xrayOpacity : 1
 }
-
-/**
- * Whether to show internal detail for a building in X-ray mode.
- * Only shows detail for nearby buildings to maintain performance.
- */
-export function shouldShowXRayDetail(
-  isXRayMode: boolean,
-  distanceToCamera: number,
-  detailDistance: number
-): boolean {
-  if (!isXRayMode) return false
-  return distanceToCamera <= detailDistance
-}

@@ -80,3 +80,32 @@ export function envelopesOf(
     }
   })
 }
+
+/** Distance from a point to the box itself; 0 on the surface and inside */
+export function distanceToEnvelope(point: Position3D, { min, max }: Envelope): number {
+  const beyond = (value: number, low: number, high: number) =>
+    Math.max(low - value, 0, value - high)
+  return Math.hypot(
+    beyond(point.x, min.x, max.x),
+    beyond(point.y, min.y, max.y),
+    beyond(point.z, min.z, max.z)
+  )
+}
+
+/**
+ * The envelopes that touch the grid cells within `range` of the point on the ground, each
+ * once. A superset of those within `range`: the caller measures the exact distance.
+ */
+export function envelopesWithin(
+  index: EnvelopeIndex,
+  point: Position3D,
+  range: number
+): Envelope[] {
+  const found = new Set<Envelope>()
+  for (let cx = cellOf(point.x - range); cx <= cellOf(point.x + range); cx++) {
+    for (let cz = cellOf(point.z - range); cz <= cellOf(point.z + range); cz++) {
+      for (const envelope of index.cells.get(keyOf(cx, cz)) ?? []) found.add(envelope)
+    }
+  }
+  return [...found]
+}

@@ -34,16 +34,16 @@ Status: ready-for-dev
 ## Tasks/Subtasks
 
 ### Task 1: Interior slot + crossfade math (AC: 1, 3)
-- [ ] Extend `SceneSkin`; pure `membraneCrossFade(distanceToEnvelope): { wallOpacity, interiorFade }` with tests
+- [x] Extend `SceneSkin`; pure `membraneCrossFade(distanceToEnvelope): { wallOpacity, interiorFade }` with tests
 
 ### Task 2: Architect interior (AC: 2, 4)
-- [ ] Adapt MethodRoom rendering into `ArchitectInterior`; wire x-ray to the slot
+- [x] Adapt MethodRoom rendering into `ArchitectInterior`; wire x-ray to the slot
 
 ### Task 3: Gardener interior (AC: 2)
-- [ ] `GardenerInterior` — per-method foliage detail using treeGeometry clusters
+- [x] `GardenerInterior` — per-method foliage detail using treeGeometry clusters
 
 ### Task 4: Gating + perf + harness (AC: 5, 6, 7)
-- [ ] Proximity gating; FPS check on medium fixture; harness cases; all four CI checks
+- [x] Proximity gating; FPS check on medium fixture; harness cases; all four CI checks
 
 ---
 
@@ -56,3 +56,20 @@ Status: ready-for-dev
 
 ## Dependencies
 - 13-13 (derived viewMode, scene swap gone)
+
+## Dev Agent Record
+
+### Completion Notes (2026-12-27)
+
+- **Methods were really missing.** The parser puts methods in the Detail tier (`lod` 5, `parentId` = class id) and the city is laid out from the Symbol tier, so `methodsByClass` was empty in real imports and a flight into a class showed an empty box. Proof: `tests/e2e/interiors.spec.ts` imports a real repository and expects 10 methods in the full graph and 0 in the Symbol tier. Interiors now take methods from the full graph (`interior/methodIndex.ts`).
+- **Crossfade**: `interior/membraneCrossFade.ts` (reach 6, wall rests at 0.12). `SceneSkin.Interior` receives `{ node, graph, crossFade }` plus the extra props `envelope`, `methods`, `wallOpacity`.
+- **One host for both skins**: `layouts/city/InteriorHost.tsx` picks the structures within range, nearest first, at most 12 (x-ray: range 60, same maximum), every 0.1 s, and keeps fades in a separate store (`interior/membraneStore.ts`), so only the few near structures re-render. `store.ts` is unchanged.
+- **Architect**: one room per floor, name on each room, quiet inner walls (BackSide). **Gardener**: tree clump i is method i; near plants leave the shared batches (`InstancedBatch` `hidden`) and are drawn alone with fading leaves; marker clusters carry the names. Faded walls and leaves let clicks through (`inert`, `useWall`).
+- **Flight** (`planFlight`) is skin-aware and ends at the front of the envelope, looking at the room or clump. View mode there is `building` (the earlier tests expected `cell`; updated).
+- **Deleted**: `MembraneTransition.tsx`, `useViewTransition.ts`, `viewTransitionUtils.ts` (+test), `XRayBuilding.tsx`, `FloorLabels.tsx`, `getLodTransition`, `ROOM_LOD_THRESHOLD`, `shouldShowXRayDetail`.
+- **X-ray** differs from before: it no longer swaps buildings for wireframes; the nearest classes (range 60, max 12) show their interior at full fade from outside, with faint walls.
+- **Perf** (real import of packages/ui/src, software GL, 120 fps cap in both): draw calls unchanged in overview and near the ground; inside a class +19 (architect) / +10 (gardener); x-ray architect 844 → 393, gardener 124 → 192.
+- Departures: none from the decisions; `Interior` props extended as allowed. Not done: 13-15 (near plane / speed).
+
+### File List
+See the commit `feat(ui): show what is inside a structure (13-14)`.

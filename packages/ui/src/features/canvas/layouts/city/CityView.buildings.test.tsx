@@ -44,10 +44,6 @@ vi.mock(
   async () => (await import('./cityViewMocks')).buildingLabelModule
 )
 vi.mock(
-  '../../views/XRayBuilding',
-  async () => (await import('./cityViewMocks')).xrayBuildingModule
-)
-vi.mock(
   '../../views/BuildingFactory',
   async () => (await import('./cityViewMocks')).buildingFactoryModule
 )
@@ -154,31 +150,20 @@ describe('CityView buildings', () => {
   })
 
   describe('x-ray', () => {
-    it('draws x-ray buildings for classes and functions, and the plots stay', () => {
-      store().toggleXRay()
-      const { getByTestId, queryAllByTestId } = render(<CityView />)
-      for (const id of ['class-b', 'abs-f', 'func-c', 'iface-e', 'class-g', 'func-h']) {
-        expect(getByTestId(`xray-building-${id}`)).not.toBeNull()
-      }
-      expect(queryAllByTestId(/^building-/)).toHaveLength(0)
-      expect(queryAllByTestId('function-shops')).toHaveLength(0)
-      expect(getByTestId('file-plot-file-a')).not.toBeNull()
-    })
-
-    it('draws the normal buildings and no x-ray buildings when x-ray is off', () => {
+    it('draws the same buildings as without x-ray, at their real size: the interiors show through', () => {
       const { queryAllByTestId } = render(<CityView />)
-      expect(queryAllByTestId(/^xray-building-/)).toHaveLength(0)
-      expect(queryAllByTestId(/^building-/).length).toBeGreaterThan(0)
-    })
-
-    it('goes back to the normal buildings when x-ray is turned off', () => {
-      store().toggleXRay()
-      const { queryAllByTestId } = render(<CityView />)
-      expect(queryAllByTestId(/^xray-building-/).length).toBeGreaterThan(0)
-
+      const normal = queryAllByTestId(/^building-/).map((el) => el.dataset.testid)
       act(() => store().toggleXRay())
+      const xray = queryAllByTestId(/^building-/).map((el) => el.dataset.testid)
+      expect(xray.length).toBeGreaterThan(0)
+      expect(xray).toEqual(normal)
       expect(queryAllByTestId(/^xray-building-/)).toHaveLength(0)
-      expect(queryAllByTestId(/^building-/).length).toBeGreaterThan(0)
+    })
+
+    it('keeps the plots in x-ray mode', () => {
+      store().toggleXRay()
+      const { getByTestId } = render(<CityView />)
+      expect(getByTestId('file-plot-file-a')).not.toBeNull()
     })
   })
 

@@ -1,4 +1,5 @@
 import { useCanvasStore } from '../store'
+import { ArchitectInterior } from '../components/buildings/ArchitectInterior'
 import { CityBlocks } from '../layouts/city/CityBlocks'
 import { CitySky } from '../layouts/city/CitySky'
 import { CityAtmosphere } from '../layouts/city/CityAtmosphere'
@@ -9,6 +10,7 @@ import { GardenerOverhead } from './gardener/GardenerOverhead'
 import { GardenerUnderground } from './gardener/GardenerUnderground'
 import { Meadow } from './gardener/Meadow'
 import { GardenerStructures } from './gardener/GardenerStructures'
+import { GardenerInterior } from './gardener/GardenerInterior'
 import { VINE_COLORS } from './gardener/plantKinds'
 import { WIRE_COLORS } from '../views/wireUtils'
 import type { SceneSkin, SkinId } from './types'
@@ -38,6 +40,7 @@ export const architectSkin: SceneSkin = {
   Overhead: CitySky,
   Underground: CityUnderground,
   Atmosphere: CityAtmosphere,
+  Interior: ArchitectInterior,
   Ground: GroundPlane,
 }
 
@@ -60,6 +63,7 @@ export const gardenerSkin: SceneSkin = {
   Overhead: GardenerOverhead,
   Underground: GardenerUnderground,
   Atmosphere: GardenerAtmosphere,
+  Interior: GardenerInterior,
   Ground: Meadow,
 }
 

@@ -10,6 +10,7 @@ import { useEffect } from 'react'
 import { LodController } from '../../components/LodController'
 import { useCanvasStore } from '../../store'
 import { useSkin } from '../../skins'
+import { InteriorHost } from './InteriorHost'
 import { useCityLayout } from './useCityLayout'
 import { useSavePlacement } from './placementSync'
 import { useCameraTiltAssist } from '../../hooks/useCameraTiltAssist'
@@ -69,6 +70,9 @@ export function CityView() {
 
       {/* Underground: shown by citySettings.undergroundVisible or a selection */}
       <skin.Underground graph={graph} />
+
+      {/* What is inside the structures near the camera (or all in x-ray mode) */}
+      <InteriorHost graph={graph} />
     </group>
   )
 }

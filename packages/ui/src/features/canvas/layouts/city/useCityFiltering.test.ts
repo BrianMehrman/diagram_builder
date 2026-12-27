@@ -123,38 +123,6 @@ describe('useCityFiltering', () => {
     })
   })
 
-  describe('childrenByFile (x-ray)', () => {
-    it('returns empty map when x-ray is off', () => {
-      // x-ray is off by default
-      const nodes = [
-        createNode('file-1', 'file'),
-        createNode('class-1', 'class', 'src/features', { parentId: 'file-1' }),
-      ]
-      const graph = makeGraph(nodes)
-      const positions = buildPositions(nodes)
-
-      const { result } = renderHook(() => useCityFiltering(graph, positions, []))
-
-      expect(result.current.childrenByFile.size).toBe(0)
-    })
-
-    it('builds parent→children map when x-ray is on', () => {
-      useCanvasStore.getState().toggleXRay()
-
-      const nodes = [
-        createNode('file-1', 'file'),
-        createNode('class-1', 'class', 'src/features', { parentId: 'file-1' }),
-        createNode('func-1', 'function', 'src/features', { parentId: 'file-1' }),
-      ]
-      const graph = makeGraph(nodes)
-      const positions = buildPositions(nodes)
-
-      const { result } = renderHook(() => useCityFiltering(graph, positions, []))
-
-      expect(result.current.childrenByFile.get('file-1')).toHaveLength(2)
-    })
-  })
-
   describe('nodeMap', () => {
     it('maps every node by id', () => {
       const nodes = [createNode('a', 'file'), createNode('b', 'class')]

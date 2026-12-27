@@ -6,9 +6,9 @@
  * smaller without it. That works for any skin, however it groups its geometry.
  */
 
-import { act, Component, type ReactNode } from 'react'
+import { act, type ReactNode } from 'react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { createRoot, extend, type ReconcilerRoot, type RootStore } from '@react-three/fiber'
+import { createRoot, extend, type ReconcilerRoot } from '@react-three/fiber'
 import * as THREE from 'three'
 import { useCanvasStore } from '../store'
 import { CityView } from '../layouts/city/CityView'
@@ -21,6 +21,7 @@ import {
   NODE_OF_KIND,
   toParseResult,
 } from './conformanceFixtures'
+import { countCorners, drawIn, handlersOf, renderer, type Handler } from './conformanceHarness'
 import { skins } from './index'
 import type { SceneSkin } from './types'
 import type { IVMGraph } from '../../../shared/types'
@@ -34,41 +35,10 @@ vi.mock('@react-three/drei', async (importActual) => ({
   Html: () => <group name="html" />,
 }))
 
-const renderer = {
-  render: () => {},
-  setSize: () => {},
-  setPixelRatio: () => {},
-  shadowMap: {},
-  xr: { addEventListener: () => {}, removeEventListener: () => {} },
-} as unknown as THREE.WebGLRenderer
-
-type Handler = 'onClick' | 'onDoubleClick'
-/** The handlers react-three-fiber keeps with an object */
-const handlersOf = (object: THREE.Object3D) =>
-  (
-    object as unknown as {
-      __r3f?: { handlers: Partial<Record<Handler, (event: object) => void>> }
-    }
-  ).__r3f?.handlers
-
 type LayerName = 'Structures' | 'Overhead' | 'Underground' | 'Atmosphere'
 const LAYERS: LayerName[] = ['Structures', 'Overhead', 'Underground', 'Atmosphere']
 
 const store = () => useCanvasStore.getState()
-
-/** Keeps the first error a skin throws while drawing */
-class Catch extends Component<{ onError: (error: Error) => void; children: ReactNode }> {
-  state = { failed: false }
-  static getDerivedStateFromError() {
-    return { failed: true }
-  }
-  componentDidCatch(error: Error) {
-    this.props.onError(error)
-  }
-  render() {
-    return this.state.failed ? null : this.props.children
-  }
-}
 
 let root: ReconcilerRoot<HTMLCanvasElement>
 /** The camera the scene is seen with */
@@ -76,45 +46,9 @@ let camera: THREE.Camera
 
 /** Draws the element and returns the scene. Fails the test if drawing it throws. */
 async function draw(element: ReactNode): Promise<THREE.Scene> {
-  const errors: Error[] = []
-  let r3f: RootStore | undefined
-  await act(async () => {
-    r3f = root.render(<Catch onError={(error) => errors.push(error)}>{element}</Catch>)
-  })
-  // Labels and animations wait for the first frame
-  await act(async () => r3f?.getState().advance(1))
-  if (errors[0]) throw errors[0]
-  camera = r3f!.getState().camera
-  return r3f!.getState().scene
-}
-
-/** Wide lines leave `instanceCount` at Infinity: then the graphics card draws what there is */
-function countInstances(geometry: THREE.InstancedBufferGeometry): number {
-  const available = Object.values(geometry.attributes).flatMap((attribute) => {
-    if (attribute instanceof THREE.InstancedBufferAttribute) return [attribute.count]
-    const isInstanced =
-      attribute instanceof THREE.InterleavedBufferAttribute &&
-      attribute.data instanceof THREE.InstancedInterleavedBuffer
-    return isInstanced ? [attribute.count] : []
-  })
-  return Math.min(geometry.instanceCount, ...available)
-}
-
-/** Corners of all visible geometry. Text is not counted. */
-function countCorners(scene: THREE.Scene): number {
-  let corners = 0
-  scene.traverseVisible((object) => {
-    const { geometry } = object as Partial<THREE.Mesh>
-    if (!geometry) return
-    const copies =
-      object instanceof THREE.InstancedMesh
-        ? object.count
-        : geometry instanceof THREE.InstancedBufferGeometry
-          ? countInstances(geometry)
-          : 1
-    corners += (geometry.getAttribute('position')?.count ?? 0) * copies
-  })
-  return corners
+  const drawn = await drawIn(root, element)
+  camera = drawn.camera
+  return drawn.scene
 }
 
 /** The layer as CityView draws it: with the graph the layout was made from */
