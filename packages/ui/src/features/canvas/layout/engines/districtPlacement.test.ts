@@ -27,9 +27,11 @@ describe('planCity', () => {
     })
 
     it('gives every folder its own part of the circle', () => {
-      const rings = Map.groupBy(ringFolders(plan), ([, area]) => area.innerRadius)
-      for (const folders of rings.values()) {
-        const arcs = folders.map(([, area]) => area).sort((a, b) => a.arcStart - b.arcStart)
+      const areas = ringFolders(plan).map(([, area]) => area)
+      for (const ring of new Set(areas.map((area) => area.innerRadius))) {
+        const arcs = areas
+          .filter((area) => area.innerRadius === ring)
+          .sort((a, b) => a.arcStart - b.arcStart)
         arcs.forEach(({ arcStart, arcEnd }, i) => {
           expect(arcEnd).toBeGreaterThan(arcStart)
           expect(arcEnd).toBeLessThan(arcs[i + 1]?.arcStart ?? 2 * Math.PI)
