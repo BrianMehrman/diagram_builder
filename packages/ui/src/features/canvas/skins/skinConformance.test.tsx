@@ -130,10 +130,7 @@ const withoutEdge = (id: string) =>
     edges.filter((edge) => edge.id !== id)
   )
 
-// By object, not by id: while `gardener` points to the architect skin, it runs once
-const uniqueSkins = [...new Set(Object.values(skins))]
-
-describe.each(uniqueSkins)('skin conformance: $id', (skin) => {
+describe.each(Object.values(skins))('skin conformance: $id', (skin) => {
   beforeEach(async () => {
     vi.stubGlobal('IS_REACT_ACT_ENVIRONMENT', true)
     // Close by, with every layer and indicator on, so nothing is left out for being far or off

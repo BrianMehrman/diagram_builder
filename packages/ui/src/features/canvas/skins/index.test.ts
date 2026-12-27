@@ -1,6 +1,6 @@
 import { describe, it, expect, beforeEach } from 'vitest'
 import { act, renderHook } from '@testing-library/react'
-import { skins, architectSkin, useSkin } from './index'
+import { skins, architectSkin, gardenerSkin, useSkin } from './index'
 import { useCanvasStore } from '../store'
 
 describe('skin registry', () => {
@@ -17,7 +17,7 @@ describe('skin registry', () => {
 
   it('every SkinId resolves to a registered skin', () => {
     expect(skins.architect).toBe(architectSkin)
-    expect(skins.gardener).toBeDefined()
+    expect(skins.gardener).toBe(gardenerSkin)
   })
 
   it('useSkin returns the architect skin by default', () => {
@@ -26,16 +26,8 @@ describe('skin registry', () => {
   })
 
   it('useSkin follows activeSkin', () => {
-    // Both ids share one skin until 13-9, so give gardener its own object here
-    const registered = skins.gardener
-    skins.gardener = { ...architectSkin, id: 'gardener' }
-    try {
-      const { result } = renderHook(() => useSkin())
-      act(() => useCanvasStore.getState().setActiveSkin('gardener'))
-      expect(result.current).toBe(skins.gardener)
-      expect(result.current).not.toBe(architectSkin)
-    } finally {
-      skins.gardener = registered
-    }
+    const { result } = renderHook(() => useSkin())
+    act(() => useCanvasStore.getState().setActiveSkin('gardener'))
+    expect(result.current).toBe(gardenerSkin)
   })
 })

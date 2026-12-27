@@ -8,9 +8,7 @@
 
 import { useMemo } from 'react'
 import { XRayBuilding } from '../../views/XRayBuilding'
-import { FilePlots, type FilePlot } from '../../components/FilePlots'
-import { NearbyLabels, type LabelItem } from '../../components/NearbyLabels'
-import { BuildingLabel } from '../../components/buildings/BuildingLabel'
+import { FilePlots } from '../../components/FilePlots'
 import { FunctionShops } from '../../components/buildings/FunctionShops'
 import { SmallBuildings } from '../../components/buildings/SmallBuildings'
 import {
@@ -20,14 +18,14 @@ import {
 } from '../../components/buildings/smallBuildingUtils'
 import { getBuildingConfig } from '../../components/buildingGeometry'
 import { getDistrictColor } from '../../components/districtGroundUtils'
-import { getSignType, getSignVisibility, renderSign } from '../../components/signs'
 import { createBuildingElement } from '../../views/BuildingFactory'
 import { useCanvasStore } from '../../store'
 import { computeXRayWallOpacity, shouldShowXRayDetail } from '../../xrayUtils'
 import type { DistrictLayout } from '../../layout/types'
 import type { EncodedHeightOptions } from '../../views/heightUtils'
-import type { IVMGraph, IVMNode, Position3D } from '../../../../shared/types'
-import { LabelText } from '../../components/labels/LabelText'
+import type { IVMGraph, IVMNode } from '../../../../shared/types'
+import { CityLabels, type NamedNode } from './CityLabels'
+import { placeNodes, type PlacedNode } from './placedNodes'
 
 /** Distance threshold for showing x-ray internal detail */
 const XRAY_DETAIL_DISTANCE = 30
@@ -43,11 +41,6 @@ interface CityDistrictsProps {
   baseClassIds: Set<string>
 }
 
-interface PlacedNode {
-  node: IVMNode
-  position: Position3D
-}
-
 /** Labels of the buildings that are drawn in batches. All others bring their own. */
 const BATCH_LABELS = {
   function: { color: '#ffffff', fontSize: 0.25, gap: 0.4 },
@@ -55,8 +48,6 @@ const BATCH_LABELS = {
   enum: { color: '#c4b5fd', fontSize: 0.25, gap: 0.3 },
   interface: { color: '#94a3b8', fontSize: 0.35, gap: 0.5 },
 }
-
-const shortName = (text: string) => text.split('/').pop() ?? text
 
 export function CityDistricts({
   districts,
@@ -70,32 +61,18 @@ export function CityDistricts({
 }: CityDistrictsProps) {
   // Follow the camera only in x-ray mode; otherwise every movement re-renders the whole city
   const xrayCamera = useCanvasStore((s) => (s.isXRayMode ? s.camera.position : null))
-  const isXRayMode = xrayCamera !== null
   const xrayOpacity = useCanvasStore((s) => s.xrayOpacity)
   const lodLevel = useCanvasStore((s) => s.lodLevel)
   const encoding = useCanvasStore((s) => s.citySettings.heightEncoding)
 
   const { plots, functions, others } = useMemo(() => {
-    const plots: FilePlot[] = []
-    const functions: PlacedNode[] = []
-    const others: PlacedNode[] = []
-    districts.forEach((district) => {
-      const color = getDistrictColor(district.id)
-      for (const block of district.blocks) {
-        plots.push({ block, color })
-        for (const { nodeId, localPosition } of block.children) {
-          const node = nodeMap.get(nodeId)
-          if (!node) continue
-          const position = {
-            x: block.position.x + localPosition.x,
-            y: block.position.y + localPosition.y,
-            z: block.position.z + localPosition.z,
-          }
-          ;(node.type === 'function' ? functions : others).push({ node, position })
-        }
-      }
-    })
-    return { plots, functions, others }
+    const { plots, placed } = placeNodes(districts, nodeMap, getDistrictColor)
+    const isFunction = ({ node }: PlacedNode) => node.type === 'function'
+    return {
+      plots,
+      functions: placed.filter(isFunction),
+      others: placed.filter((item) => !isFunction(item)),
+    }
   }, [districts, nodeMap])
 
   const shops = useMemo(
@@ -128,79 +105,31 @@ export function CityDistricts({
     return { small, single }
   }, [others, nestedTypeMap, incomingEdgeCounts, encoding])
 
-  const labels = useMemo(() => {
-    if (lodLevel < 2) return []
-    const items: LabelItem[] = plots.map(({ block }) => ({
-      id: `plot-${block.fileId}`,
-      position: block.position,
-      render: () => (
-        <LabelText
-          position={[
-            block.position.x,
-            block.position.y + 0.05,
-            block.position.z + block.footprint.depth / 2 + 0.3,
-          ]}
-          fontSize={0.4}
-          color="#ffffff"
-          anchorX="center"
-          anchorY="top"
-          outlineWidth={0.02}
-          outlineColor="#000000"
-        >
-          {shortName(block.fileId)}
-        </LabelText>
-      ),
-    }))
-    if (isXRayMode) return items
-
-    for (const { node, position } of [...functions, ...others]) {
-      const signType = getSignType(node)
-      const kind = nestedTypeMap.has(node.id) ? null : smallBuildingKind(node)
-      const hasSign = getSignVisibility(signType, lodLevel)
-      // There are many small buildings, so their name is drawn once: on the sign if there is one
-      const smallLabel = kind && !hasSign ? BATCH_LABELS[kind] : null
-      const label = node.type === 'function' ? BATCH_LABELS.function : smallLabel
-      const { height } = getBuildingConfig(node, {
-        encoding,
-        incomingEdgeCount: incomingEdgeCounts.get(node.id) ?? 0,
-      }).geometry
-      const name = shortName(node.metadata.label ?? node.id)
-      items.push({
-        id: `building-${node.id}`,
-        position,
-        render: () => (
-          <>
-            {label && (
-              <BuildingLabel
-                position={[position.x, position.y + height + label.gap, position.z]}
-                fontSize={label.fontSize}
-                color={label.color}
-                anchorX="center"
-                anchorY="bottom"
-                outlineWidth={0.02}
-                outlineColor="#000000"
-              >
-                {name}
-              </BuildingLabel>
-            )}
-            {renderSign({
-              key: `sign-${node.id}`,
-              signType,
-              text: name,
-              position: { x: position.x, y: position.y + height + 1.5, z: position.z },
-              visible: hasSign,
-            })}
-          </>
-        ),
-      })
-    }
-    return items
-  }, [plots, functions, others, lodLevel, isXRayMode, encoding, incomingEdgeCounts, nestedTypeMap])
+  const named = useMemo(
+    () =>
+      [...functions, ...others].map(({ node, position }): NamedNode => {
+        const kind = nestedTypeMap.has(node.id) ? null : smallBuildingKind(node)
+        return {
+          node,
+          position,
+          height: getBuildingConfig(node, {
+            encoding,
+            incomingEdgeCount: incomingEdgeCounts.get(node.id) ?? 0,
+          }).geometry.height,
+          labelStyle: (hasSign) => {
+            if (node.type === 'function') return BATCH_LABELS.function
+            // There are many small buildings, so their name is drawn once: on the sign if any
+            return kind && !hasSign ? BATCH_LABELS[kind] : null
+          },
+        }
+      }),
+    [functions, others, encoding, incomingEdgeCounts, nestedTypeMap]
+  )
 
   return (
     <>
       <FilePlots plots={plots} />
-      {labels.length > 0 && <NearbyLabels items={labels} />}
+      <CityLabels plots={plots} nodes={named} />
 
       {xrayCamera ? (
         [...functions, ...others].map(({ node, position }) => {

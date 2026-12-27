@@ -63,6 +63,16 @@ describe('InstancedBatch', () => {
     vi.unstubAllGlobals()
   })
 
+  it('turns an instance that has a rotation', async () => {
+    const quarter = Math.SQRT1_2 // a quarter turn around z lays an upright shape on its side
+    await render([{ ...instances[0]!, scale: [1, 4, 1], rotation: [0, 0, quarter, quarter] }])
+    const matrix = new THREE.Matrix4()
+    getMesh().getMatrixAt(0, matrix)
+    const top = new THREE.Vector3(0, 1, 0).applyMatrix4(matrix)
+    expect(top.x).toBeCloseTo(-4)
+    expect(top.y).toBeCloseTo(0)
+  })
+
   it('frees its graphics memory when removed, but keeps the shared geometry', async () => {
     await render(instances)
     const mesh = getMesh()

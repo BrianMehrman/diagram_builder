@@ -44,6 +44,10 @@ function hashString(str: string): number {
  * @returns A hex color string from the palette
  */
 export function getDistrictColor(districtName: string): string {
-  const hash = hashString(districtName)
-  return districtColorPalette[hash % districtColorPalette.length] ?? '#2d4a3e'
+  return pickColor(districtName, districtColorPalette)
+}
+
+/** Always the same color of the palette for the same name */
+export function pickColor(name: string, palette: readonly string[]): string {
+  return palette[hashString(name) % palette.length] ?? '#2d4a3e'
 }

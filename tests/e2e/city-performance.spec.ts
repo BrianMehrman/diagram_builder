@@ -54,53 +54,56 @@ const lookAt = (page: Page, nodeId: string, height: number) =>
 const drawCalls = async (page: Page) =>
   Number(await page.getByTestId('draw-calls-value').textContent())
 
-test.describe('City performance @P1', () => {
-  // Drawing this many nodes without a graphics card is slow while other tests run
-  test.slow()
+for (const skin of ['architect', 'gardener'] as const) {
+  test.describe(`City performance, ${skin} @P1`, () => {
+    // Drawing this many nodes without a graphics card is slow while other tests run
+    test.slow()
 
-  test.beforeEach(async ({ page, testWorkspace, mockGraph }) => {
-    await page.route(`**/api/workspaces/${testWorkspace.id}/codebases`, (route) =>
-      route.fulfill({
-        json: {
-          count: 1,
-          codebases: [
-            {
-              codebaseId: 'large-codebase',
-              workspaceId: testWorkspace.id,
-              source: '/repos/large',
-              type: 'local',
-              status: 'completed',
-              repositoryId: 'large-repo',
-              importedAt: '2026-01-01T00:00:00.000Z',
-            },
-          ],
-        },
-      })
-    )
-    await mockGraph({ nodes: [...topFiles, ...files, ...functions, ...smallNodes] })
-    await page.goto(`/workspace/${testWorkspace.id}`)
-    await expect.poll(() => drawCalls(page), { timeout: 60_000 }).toBeGreaterThan(0)
+    test.beforeEach(async ({ page, testWorkspace, mockGraph }) => {
+      await page.route(`**/api/workspaces/${testWorkspace.id}/codebases`, (route) =>
+        route.fulfill({
+          json: {
+            count: 1,
+            codebases: [
+              {
+                codebaseId: 'large-codebase',
+                workspaceId: testWorkspace.id,
+                source: '/repos/large',
+                type: 'local',
+                status: 'completed',
+                repositoryId: 'large-repo',
+                importedAt: '2026-01-01T00:00:00.000Z',
+              },
+            ],
+          },
+        })
+      )
+      await mockGraph({ nodes: [...topFiles, ...files, ...functions, ...smallNodes] })
+      await page.goto(`/workspace/${testWorkspace.id}`)
+      await expect.poll(() => drawCalls(page), { timeout: 60_000 }).toBeGreaterThan(0)
+      await page.evaluate((id) => window.__canvasStore!().setActiveSkin(id), skin)
+    })
+
+    test('[P1] should draw 2,403 nodes with few draw calls', async ({ page }) => {
+      await expect.poll(() => drawCalls(page)).toBeGreaterThan(20)
+      expect(await drawCalls(page)).toBeLessThan(200)
+
+      await lookAt(page, 'function-150-0', 40)
+      await page.waitForTimeout(3000) // labels load, then the counter updates once a second
+
+      expect(await drawCalls(page)).toBeLessThan(600)
+    })
+
+    test('[P1] should select a function building by clicking it', async ({ page }) => {
+      await lookAt(page, 'function-150-2', 15)
+      await page.waitForTimeout(500)
+      const box = (await page.locator('canvas').first().boundingBox())!
+
+      await page.mouse.click(box.x + box.width / 2, box.y + box.height / 2)
+
+      await expect
+        .poll(() => page.evaluate(() => window.__canvasStore!().selectedNodeId))
+        .toBe('function-150-2')
+    })
   })
-
-  test('[P1] should draw 2,403 nodes with few draw calls', async ({ page }) => {
-    await expect.poll(() => drawCalls(page)).toBeGreaterThan(20)
-    expect(await drawCalls(page)).toBeLessThan(200)
-
-    await lookAt(page, 'function-150-0', 40)
-    await page.waitForTimeout(3000) // labels load, then the counter updates once a second
-
-    expect(await drawCalls(page)).toBeLessThan(600)
-  })
-
-  test('[P1] should select a function building by clicking it', async ({ page }) => {
-    await lookAt(page, 'function-150-2', 15)
-    await page.waitForTimeout(500)
-    const box = (await page.locator('canvas').first().boundingBox())!
-
-    await page.mouse.click(box.x + box.width / 2, box.y + box.height / 2)
-
-    await expect
-      .poll(() => page.evaluate(() => window.__canvasStore!().selectedNodeId))
-      .toBe('function-150-2')
-  })
-})
+}

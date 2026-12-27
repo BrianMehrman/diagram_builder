@@ -15,6 +15,8 @@ export interface BatchInstance {
   position: [number, number, number]
   scale: [number, number, number]
   color: string
+  /** A turn as a quaternion; none when left out */
+  rotation?: [number, number, number, number]
 }
 
 interface InstancedBatchProps {
@@ -41,8 +43,12 @@ function Batch({ geometry, instances, children, onSelect, onOpen, onHover }: Ins
     if (!mesh) return
     const matrix = new THREE.Matrix4()
     const color = new THREE.Color()
-    instances.forEach(({ position, scale, color: value }, index) => {
-      matrix.makeScale(...scale).setPosition(...position)
+    const turn = new THREE.Quaternion()
+    const place = new THREE.Vector3()
+    const size = new THREE.Vector3()
+    instances.forEach(({ position, scale, color: value, rotation }, index) => {
+      turn.set(...(rotation ?? [0, 0, 0, 1]))
+      matrix.compose(place.set(...position), turn, size.set(...scale))
       mesh.setMatrixAt(index, matrix)
       mesh.setColorAt(index, color.set(value))
     })
