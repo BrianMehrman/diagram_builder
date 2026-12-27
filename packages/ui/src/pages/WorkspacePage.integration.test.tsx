@@ -1,10 +1,11 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest'
-import { render, waitFor, act, renderHook } from '@testing-library/react'
-import { MemoryRouter, Route, Routes } from 'react-router'
+import { render, waitFor, act, renderHook, fireEvent } from '@testing-library/react'
+import { MemoryRouter, Route, Routes, Link } from 'react-router'
 import { WorkspacePage } from './WorkspacePage'
 import { useCanvasStore } from '../features/canvas/store'
 import { useLayout } from '../features/canvas/layouts'
 import * as endpoints from '../shared/api/endpoints'
+import { useCollaboration } from '../features/collaboration'
 import { SemanticTier } from '@diagram-builder/core'
 
 // ---------------------------------------------------------------------------
@@ -25,6 +26,8 @@ vi.mock('../features/canvas', () => ({
   SuccessNotification: () => <div>Success</div>,
   NodeDetails: () => <div data-testid="node-details">NodeDetails</div>,
 }))
+
+vi.mock('../features/collaboration', () => ({ useCollaboration: vi.fn() }))
 
 vi.mock('../features/minimap', () => ({
   MiniMap: () => <div data-testid="minimap">MiniMap</div>,
@@ -173,6 +176,20 @@ describe('WorkspacePage integration', () => {
     })
   })
 
+  it('scopes collaboration to the codebase on screen', async () => {
+    render(
+      <MemoryRouter initialEntries={['/workspace/ws-1']}>
+        <Routes>
+          <Route path="/workspace/:id" element={<WorkspacePage />} />
+        </Routes>
+      </MemoryRouter>
+    )
+
+    // Camera positions only mean something in the layout of one codebase: the session is per
+    // codebase, so people looking at another codebase of the workspace are not shown here
+    await waitFor(() => expect(useCollaboration).toHaveBeenLastCalledWith('ws-1', 'repo-1'))
+  })
+
   it('resolver can produce a tier graph after fetch', async () => {
     render(
       <MemoryRouter initialEntries={['/workspace/ws-1']}>
@@ -231,5 +248,89 @@ describe('layout switcher', () => {
     const { result } = renderHook(() => useLayout())
     expect(result.current.engine.id).toBe('city')
     expect(result.current.engine.component).toBeDefined()
+  })
+})
+
+// ---------------------------------------------------------------------------
+// Switching workspace
+// ---------------------------------------------------------------------------
+
+describe('switching workspace', () => {
+  function renderApp(initial = '/workspace/ws-1') {
+    return render(
+      <MemoryRouter initialEntries={[initial]}>
+        <Link to="/workspace/ws-2">go-ws-2</Link>
+        <Routes>
+          <Route path="/workspace/:id" element={<WorkspacePage />} />
+        </Routes>
+      </MemoryRouter>
+    )
+  }
+
+  beforeEach(() => {
+    useCanvasStore.setState({ parseResult: null, resolver: null, holdCameraForSharedLink: false })
+    vi.mocked(endpoints.workspaces.get).mockImplementation(
+      async (wsId: string) => ({ id: wsId, name: wsId }) as never
+    )
+    vi.mocked(endpoints.codebases.list).mockImplementation(
+      async (wsId: string) =>
+        (wsId === 'ws-1'
+          ? { codebases: [{ codebaseId: 'cb-1', repositoryId: 'repo-1', status: 'completed' }] }
+          : { codebases: [] }) as never
+    )
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
+    vi.mocked(endpoints.graph.getParseResult).mockResolvedValue(mockParseResult as any)
+  })
+
+  it('clears the graph, layout, selection and flights of the old workspace', async () => {
+    const { getByText } = renderApp()
+    await waitFor(() => expect(useCanvasStore.getState().parseResult).not.toBeNull())
+    act(() => {
+      const s = useCanvasStore.getState()
+      s.setLayoutPositions(new Map([['file:a', { x: 1, y: 0, z: 1 }]]))
+      s.selectNode('file:a')
+      s.requestFlyToNode('file:a')
+      s.setFlightState(true, 'file:a')
+    })
+
+    fireEvent.click(getByText('go-ws-2'))
+
+    await waitFor(() => {
+      const s = useCanvasStore.getState()
+      expect(s.parseResult).toBeNull()
+      expect(s.resolver).toBeNull()
+      expect(s.layoutPositions.size).toBe(0)
+      expect(s.selectedNodeId).toBeNull()
+      expect(s.pendingFlyToNodeId).toBeNull()
+      expect(s.isFlying).toBe(false)
+    })
+  })
+
+  it('drops a slow answer for the old workspace', async () => {
+    let release: (v: unknown) => void = () => {}
+    vi.mocked(endpoints.graph.getParseResult).mockImplementation(
+      () => new Promise((resolve) => (release = resolve)) as never
+    )
+    const { getByText } = renderApp()
+    await waitFor(() => expect(endpoints.graph.getParseResult).toHaveBeenCalled())
+
+    fireEvent.click(getByText('go-ws-2'))
+    await waitFor(() => expect(endpoints.workspaces.get).toHaveBeenCalledWith('ws-2'))
+    await act(async () => {
+      release(mockParseResult)
+      await Promise.resolve()
+    })
+
+    expect(useCanvasStore.getState().parseResult).toBeNull()
+  })
+
+  it('keeps the camera hold set by a shared link, and ends it on a switch', async () => {
+    useCanvasStore.setState({ holdCameraForSharedLink: true })
+    const { getByText } = renderApp()
+    await waitFor(() => expect(useCanvasStore.getState().parseResult).not.toBeNull())
+    expect(useCanvasStore.getState().holdCameraForSharedLink).toBe(true)
+
+    fireEvent.click(getByText('go-ws-2'))
+    await waitFor(() => expect(useCanvasStore.getState().holdCameraForSharedLink).toBe(false))
   })
 })

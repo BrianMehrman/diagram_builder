@@ -5,9 +5,9 @@
  */
 
 import { useState } from 'react'
-import { Text } from '@react-three/drei'
 import { useCanvasStore } from '../../store'
 import type { InfrastructureProps } from './types'
+import { LabelText } from '../labels/LabelText'
 
 const DOCK_COLOR = '#64748b'
 const POST_COLOR = '#78716c'
@@ -85,7 +85,7 @@ export function Harbor({ node, position }: InfrastructureProps) {
           <meshStandardMaterial color={POST_COLOR} roughness={0.9} metalness={0.1} />
         </mesh>
       ))}
-      <Text
+      <LabelText
         position={[0, dockY + DOCK_H + 1, 0]}
         fontSize={0.3}
         color="#3b82f6"
@@ -95,7 +95,7 @@ export function Harbor({ node, position }: InfrastructureProps) {
         outlineColor="#000000"
       >
         {label}
-      </Text>
+      </LabelText>
     </group>
   )
 }

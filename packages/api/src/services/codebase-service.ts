@@ -10,21 +10,21 @@
  */
 
 import { v4 as uuidv4 } from 'uuid'
-import type { IVMGraph } from '@diagram-builder/core'
 import { runQuery } from '../database/query-utils'
-import { deleteRepositoryGraph, storeGraph } from './graph-storage'
+import { deleteRepositoryGraph } from './graph-storage'
 import { NotFoundError, ValidationError } from '../errors'
-import { runParserPipeline, type RepositoryConfig } from '@diagram-builder/parser'
+import { getApiConfig } from '../config'
+import { buildImportSourcePolicy, validateImportSource } from './import-source'
+import { importScheduler, safeErrorMessage, triggerParserImport } from './codebase-import'
+import { instanceId } from './import-scratch'
+import { leaseExpiry } from './import-recovery'
 import * as cache from '../cache/cache-utils'
 import { buildCacheKey } from '../cache/cache-keys'
 import { logger } from '../logger'
-import type {
-  Codebase,
-  CreateCodebaseInput,
-  UpdateCodebaseStatusInput,
-  UpdateCodebaseProgressInput,
-  ImportProgress,
-} from '../types/codebase'
+import type { Codebase, CreateCodebaseInput, ImportProgress } from '../types/codebase'
+
+// Callers outside this file know these by their old home
+export { updateCodebaseProgress, updateCodebaseStatus } from './codebase-status'
 
 /**
  * Import a codebase into a workspace
@@ -34,7 +34,17 @@ export async function importCodebase(
   userId: string,
   input: CreateCodebaseInput
 ): Promise<Codebase> {
-  logger.info('Importing codebase', { workspaceId, userId, source: input.source, type: input.type })
+  // Refuse sources the server does not allow before anything is stored or logged
+  const config = getApiConfig()
+  const checked = await validateImportSource(input, buildImportSourcePolicy(config))
+  const allowed: CreateCodebaseInput = { ...input, source: checked.source }
+
+  logger.info('Importing codebase', {
+    workspaceId,
+    userId,
+    source: allowed.source,
+    type: input.type,
+  })
 
   const codebaseId = uuidv4()
   const now = new Date().toISOString()
@@ -51,6 +61,8 @@ export async function importCodebase(
       status: 'pending',
       error: null,
       repositoryId: null,
+      ownerInstanceId: $ownerInstanceId,
+      leaseExpiresAt: $leaseExpiresAt,
       importedAt: $importedAt,
       updatedAt: $updatedAt
     })
@@ -62,9 +74,11 @@ export async function importCodebase(
     {
       id: codebaseId,
       workspaceId,
-      source: input.source,
+      source: allowed.source,
       type: input.type,
       branch: input.branch || null,
+      ownerInstanceId: instanceId,
+      leaseExpiresAt: leaseExpiry(),
       importedAt: now,
       updatedAt: now,
     }
@@ -74,19 +88,14 @@ export async function importCodebase(
   const workspaceCodebasesKey = buildCacheKey('workspace', `${workspaceId}:codebases`)
   await cache.invalidate(workspaceCodebasesKey)
 
-  // Trigger async parser import (fire and forget - updates status when complete)
-  void triggerParserImport(codebaseId, input).catch((error: unknown) => {
-    // Log error but don't fail the request
-    logger.error('parser import failed', {
-      codebaseId,
-      error: error instanceof Error ? error.message : String(error),
-    })
-  })
+  // Queue the import: it starts when fewer than IMPORT_CONCURRENCY imports run, and shows as
+  // pending until then. Its outcome is written to the codebase, so the request does not wait.
+  scheduleImport(codebaseId, allowed, checked.location)
 
   const codebase: Codebase = {
     id: codebaseId,
     workspaceId,
-    source: input.source,
+    source: allowed.source,
     type: input.type,
     status: 'pending',
     importedAt: now,
@@ -98,180 +107,15 @@ export async function importCodebase(
   return codebase
 }
 
-/** Files the parser kept in the graph without their contents */
-function countUnparsedFiles(ivm: IVMGraph): number {
-  return ivm.nodes.filter((node) => node.metadata.properties?.['parseError'] !== undefined).length
-}
-
-/**
- * Trigger async parser import (internal)
- * This runs in the background and updates codebase status
- */
-async function triggerParserImport(codebaseId: string, input: CreateCodebaseInput): Promise<void> {
-  const startTime = Date.now()
-  logger.info('Starting parser import', { codebaseId, source: input.source, type: input.type })
-
-  try {
-    // Update status to processing
-    await updateCodebaseStatus(codebaseId, { status: 'processing' })
-
-    // Stage 1: Cloning/Loading (0-30%)
-    await updateCodebaseProgress(codebaseId, {
-      percentage: 0,
-      stage: 'cloning',
-      message: input.type === 'git' ? 'Cloning repository...' : 'Scanning directory...',
-    })
-
-    // Build parser config
-    const repoConfig: RepositoryConfig = {
-      ...(input.type === 'local' ? { path: input.source } : { url: input.source }),
-      ...(input.branch && { branch: input.branch }),
-      ...(input.credentials && {
-        auth: {
-          ...(input.credentials.token && { token: input.credentials.token }),
-          ...(input.credentials.sshKeyPath && { sshKeyPath: input.credentials.sshKeyPath }),
-        },
-      }),
+function scheduleImport(codebaseId: string, input: CreateCodebaseInput, location: string): void {
+  importScheduler.schedule(codebaseId, async (signal) => {
+    try {
+      await triggerParserImport(codebaseId, input, location, signal)
+    } catch (error) {
+      // Already stored on the codebase; this only keeps the log complete
+      logger.error('parser import failed', { codebaseId, error: safeErrorMessage(error, input) })
     }
-
-    // Run parser pipeline: scan → parse → graph (instrumented with OTEL spans + metrics)
-    await updateCodebaseProgress(codebaseId, {
-      percentage: 30,
-      stage: 'parsing',
-      message: 'Parsing repository...',
-      totalFiles: 0,
-      filesProcessed: 0,
-    })
-
-    const ivm = await runParserPipeline(repoConfig, {
-      name: input.source.split('/').pop() || 'repository',
-    })
-
-    logger.info('Parser pipeline complete', {
-      codebaseId,
-      ivmNodes: ivm.nodes.length,
-      ivmEdges: ivm.edges.length,
-    })
-
-    await updateCodebaseProgress(codebaseId, {
-      percentage: 80,
-      stage: 'graph-building',
-      message: `Created ${ivm.nodes.length} visualization nodes`,
-      totalFiles: ivm.nodes.length,
-      filesProcessed: ivm.nodes.length,
-    })
-
-    // Stage 4: Storing in Neo4j (80-100%)
-    const totalFiles = ivm.nodes.length
-    await updateCodebaseProgress(codebaseId, {
-      percentage: 80,
-      stage: 'storing',
-      message: 'Creating repository...',
-      totalFiles,
-      filesProcessed: 0,
-    })
-
-    // Create Repository node in Neo4j (use MERGE for idempotency)
-    const repositoryId = uuidv4()
-    await runQuery(
-      `
-      MERGE (r:Repository {id: $id})
-      SET r.name = $name,
-          r.rootPath = $rootPath,
-          r.repositoryUrl = $repositoryUrl,
-          r.branch = $branch,
-          r.parsedAt = datetime(),
-          r.type = $type,
-          r.fileCount = $fileCount
-      RETURN r
-      `,
-      {
-        id: repositoryId,
-        name: ivm.metadata.name,
-        rootPath: ivm.metadata.rootPath,
-        repositoryUrl: repoConfig.url ?? null,
-        branch: repoConfig.branch ?? null,
-        type: repoConfig.url ? 'git' : 'local',
-        fileCount: ivm.nodes.length,
-      }
-    )
-
-    // Store the graph (85-98%)
-    await storeGraph(repositoryId, ivm, ({ percentage, message }) =>
-      updateCodebaseProgress(codebaseId, {
-        percentage,
-        stage: 'storing',
-        message,
-        totalFiles,
-        filesProcessed: totalFiles,
-      })
-    )
-
-    await updateCodebaseProgress(codebaseId, {
-      percentage: 98,
-      stage: 'storing',
-      message: 'Linking codebase to repository...',
-      totalFiles,
-      filesProcessed: totalFiles,
-    })
-
-    // Link Codebase to Repository (use MERGE for idempotency)
-    await runQuery(
-      `
-      MATCH (c:Codebase {id: $codebaseId})
-      MATCH (r:Repository {id: $repositoryId})
-      MERGE (c)-[:PARSED_INTO]->(r)
-      RETURN c, r
-      `,
-      {
-        codebaseId,
-        repositoryId,
-      }
-    )
-    logger.info('Graph stored in Neo4j', { codebaseId, repositoryId })
-
-    await updateCodebaseProgress(codebaseId, {
-      percentage: 100,
-      stage: 'storing',
-      message: 'Import complete!',
-      totalFiles,
-      filesProcessed: totalFiles,
-    })
-
-    // Update codebase status to completed
-    const unparsedFileCount = countUnparsedFiles(ivm)
-    if (unparsedFileCount > 0) {
-      logger.warn('Some files could not be parsed', { codebaseId, unparsedFileCount })
-    }
-    await updateCodebaseStatus(codebaseId, {
-      status: 'completed',
-      repositoryId,
-      unparsedFileCount,
-    })
-
-    const duration = Date.now() - startTime
-    logger.info('Parser import completed', {
-      codebaseId,
-      repositoryId,
-      duration: `${duration}ms`,
-      nodeCount: ivm.nodes.length,
-      edgeCount: ivm.edges.length,
-    })
-  } catch (error) {
-    // Update status to failed with error message
-    const errorMessage = error instanceof Error ? error.message : 'Unknown error'
-    logger.error('Parser import failed', {
-      codebaseId,
-      error: errorMessage,
-      stack: error instanceof Error ? error.stack : undefined,
-    })
-
-    await updateCodebaseStatus(codebaseId, {
-      status: 'failed',
-      error: errorMessage,
-    })
-    throw error
-  }
+  })
 }
 
 /**
@@ -368,8 +212,15 @@ export async function getCodebaseById(workspaceId: string, codebaseId: string): 
   // Check cache first
   const cacheKey = buildCacheKey('codebase', codebaseId)
   const cached = await cache.get<Codebase>(cacheKey)
-  if (cached) {
+  // The key has no workspace in it, so a hit must still belong to the asked workspace
+  if (cached && cached.workspaceId === workspaceId) {
     return cached
+  }
+  if (cached) {
+    throw new NotFoundError(
+      'Codebase not found',
+      `Codebase ${codebaseId} not found in workspace ${workspaceId}`
+    )
   }
 
   const rows = await runQuery(
@@ -466,6 +317,10 @@ export async function deleteCodebase(workspaceId: string, codebaseId: string): P
   // First verify codebase exists and belongs to workspace
   const codebase = await getCodebaseById(workspaceId, codebaseId)
 
+  // Stop an import still waiting or running here, and wait until it has removed its clone
+  // folder and whatever it wrote, so nothing is left behind once the codebase is gone
+  await importScheduler.cancel(codebaseId, 'deleted')
+
   // If codebase has a repository, delete the repository and all its graph data
   if (codebase.repositoryId) {
     logger.info('Deleting repository and graph data', {
@@ -519,6 +374,16 @@ export async function retryCodebaseImport(
     )
   }
 
+  // The server's allowed sources may have changed since the first import
+  const checked = await validateImportSource(
+    {
+      source: codebase.source,
+      type: codebase.type,
+      ...(codebase.branch && { branch: codebase.branch }),
+    },
+    buildImportSourcePolicy(getApiConfig())
+  )
+
   logger.info('Retrying codebase import', {
     codebaseId,
     workspaceId,
@@ -542,11 +407,15 @@ export async function retryCodebaseImport(
     SET c.status = 'pending',
         c.error = null,
         c.repositoryId = null,
+        c.ownerInstanceId = $ownerInstanceId,
+        c.leaseExpiresAt = $leaseExpiresAt,
         c.updatedAt = $updatedAt
     RETURN c
     `,
     {
       codebaseId,
+      ownerInstanceId: instanceId,
+      leaseExpiresAt: leaseExpiry(),
       updatedAt: new Date().toISOString(),
     }
   )
@@ -558,96 +427,12 @@ export async function retryCodebaseImport(
 
   // Re-trigger parser import
   const input: CreateCodebaseInput = {
-    source: codebase.source,
+    source: checked.source,
     type: codebase.type,
     ...(codebase.branch && { branch: codebase.branch }),
   }
 
-  triggerParserImport(codebaseId, input).catch((error) => {
-    logger.error('Parser import retry failed', {
-      codebaseId,
-      error: error instanceof Error ? error.message : 'Unknown error',
-    })
-  })
+  scheduleImport(codebaseId, input, checked.location)
 
   return { success: true, status: 'pending' }
-}
-
-/**
- * Update codebase status (internal use for parser callbacks)
- */
-export async function updateCodebaseStatus(
-  codebaseId: string,
-  statusUpdate: UpdateCodebaseStatusInput
-): Promise<void> {
-  const rows = await runQuery(
-    `
-    MATCH (c:Codebase {id: $codebaseId})
-    SET c.status = $status,
-        c.error = $error,
-        c.unparsedFileCount = $unparsedFileCount,
-        c.repositoryId = $repositoryId,
-        c.updatedAt = $updatedAt,
-        c.progressPercentage = null,
-        c.progressStage = null,
-        c.progressMessage = null,
-        c.progressFilesProcessed = null,
-        c.progressTotalFiles = null
-    RETURN c.workspaceId as workspaceId
-    `,
-    {
-      codebaseId,
-      status: statusUpdate.status,
-      error: statusUpdate.error || null,
-      unparsedFileCount: statusUpdate.unparsedFileCount ?? null,
-      repositoryId: statusUpdate.repositoryId || null,
-      updatedAt: new Date().toISOString(),
-    }
-  )
-
-  // Invalidate caches
-  if (rows.length > 0) {
-    const row = rows[0] as { workspaceId: string }
-    const codebaseCacheKey = buildCacheKey('codebase', codebaseId)
-    const workspaceCodebasesKey = buildCacheKey('workspace', `${row.workspaceId}:codebases`)
-    await Promise.all([cache.invalidate(codebaseCacheKey), cache.invalidate(workspaceCodebasesKey)])
-  }
-}
-
-/**
- * Update codebase import progress (internal use during import)
- */
-export async function updateCodebaseProgress(
-  codebaseId: string,
-  progressUpdate: UpdateCodebaseProgressInput
-): Promise<void> {
-  const rows = await runQuery(
-    `
-    MATCH (c:Codebase {id: $codebaseId})
-    SET c.progressPercentage = $percentage,
-        c.progressStage = $stage,
-        c.progressMessage = $message,
-        c.progressFilesProcessed = $filesProcessed,
-        c.progressTotalFiles = $totalFiles,
-        c.updatedAt = $updatedAt
-    RETURN c.workspaceId as workspaceId
-    `,
-    {
-      codebaseId,
-      percentage: progressUpdate.percentage,
-      stage: progressUpdate.stage,
-      message: progressUpdate.message,
-      filesProcessed: progressUpdate.filesProcessed ?? null,
-      totalFiles: progressUpdate.totalFiles ?? null,
-      updatedAt: new Date().toISOString(),
-    }
-  )
-
-  // Invalidate caches so clients get fresh progress
-  if (rows.length > 0) {
-    const row = rows[0] as { workspaceId: string }
-    const codebaseCacheKey = buildCacheKey('codebase', codebaseId)
-    const workspaceCodebasesKey = buildCacheKey('workspace', `${row.workspaceId}:codebases`)
-    await Promise.all([cache.invalidate(codebaseCacheKey), cache.invalidate(workspaceCodebasesKey)])
-  }
 }

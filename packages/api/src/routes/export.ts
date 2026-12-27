@@ -11,6 +11,7 @@
 
 import { Router, Request, Response } from 'express'
 import { authenticate } from '../middleware/auth'
+import { assertRepositoryAccess } from '../services/access-control'
 import { createModuleLogger } from '../logger'
 import {
   exportPlantUML,
@@ -52,6 +53,8 @@ exportRouter.post(
     if (!repoId || typeof repoId !== 'string') {
       throw new ValidationError('Invalid request', 'Repository ID is required')
     }
+
+    await assertRepositoryAccess(repoId, req.user?.userId)
 
     log.info('export.requested', { repoId, format: 'plantuml' })
     const request: ExportRequest = {
@@ -97,6 +100,8 @@ exportRouter.post(
       throw new ValidationError('Invalid request', 'Repository ID is required')
     }
 
+    await assertRepositoryAccess(repoId, req.user?.userId)
+
     const request: ExportRequest = {
       repoId,
       ...(lodLevel !== undefined && { lodLevel }),
@@ -139,6 +144,8 @@ exportRouter.post(
     if (!repoId || typeof repoId !== 'string') {
       throw new ValidationError('Invalid request', 'Repository ID is required')
     }
+
+    await assertRepositoryAccess(repoId, req.user?.userId)
 
     const request: ExportRequest = {
       repoId,
@@ -183,6 +190,8 @@ exportRouter.post(
       throw new ValidationError('Invalid request', 'Repository ID is required')
     }
 
+    await assertRepositoryAccess(repoId, req.user?.userId)
+
     const request: ExportRequest = {
       repoId,
       ...(lodLevel !== undefined && { lodLevel }),
@@ -225,6 +234,8 @@ exportRouter.post(
     if (!repoId || typeof repoId !== 'string') {
       throw new ValidationError('Invalid request', 'Repository ID is required')
     }
+
+    await assertRepositoryAccess(repoId, req.user?.userId)
 
     if (!format || (format !== 'png' && format !== 'svg')) {
       throw new ValidationError(

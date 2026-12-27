@@ -1,5 +1,6 @@
-version: '3.9'
-
+# Every published port is bound to 127.0.0.1 (this machine only). To open one to the network,
+# change its prefix on purpose, and put a login and TLS in front first.
+#
 # Profiles:
 #   infra        - Neo4j + Redis (local dev default)
 #   app          - API + UI containers (built from Dockerfiles)
@@ -14,19 +15,30 @@ services:
   # ─── infra profile ──────────────────────────────────────────────────────────
   neo4j:
     profiles: [infra]
-    image: neo4j:latest
+    # Pinned: Neo4j cannot open a store written by a newer version, so `latest` can break an
+    # existing data volume on the next pull. Change it on purpose, together with ci.yml.
+    image: neo4j:2026.11.0
     container_name: diagram-builder-neo4j
     ports:
-      - '7474:7474' # HTTP
-      - '7687:7687' # Bolt
+      - '127.0.0.1:7474:7474' # HTTP, this machine only
+      - '127.0.0.1:7687:7687' # Bolt, this machine only
     environment:
-      - NEO4J_AUTH=neo4j/password123
+      # The one place the password is set: NEO4J_PASSWORD in .env, which the API reads too.
+      # Neo4j applies it when it creates the database, so an existing data volume keeps the
+      # password it was made with; the default is the one earlier versions used.
+      - NEO4J_AUTH=neo4j/${NEO4J_PASSWORD:-password123}
       - NEO4J_PLUGINS=["apoc"]
       - NEO4J_dbms_memory_heap_max__size=2G
       - NEO4J_dbms_memory_pagecache_size=1G
     volumes:
       - neo4j-data:/data
       - neo4j-logs:/logs
+    healthcheck:
+      test: ['CMD-SHELL', "cypher-shell -u neo4j -p '${NEO4J_PASSWORD:-password123}' 'RETURN 1' || exit 1"]
+      interval: 10s
+      timeout: 10s
+      retries: 12
+      start_period: 30s
     networks:
       - diagram-builder-network
     restart: unless-stopped
@@ -36,10 +48,15 @@ services:
     image: redis:7.4-alpine
     container_name: diagram-builder-redis
     ports:
-      - '6379:6379'
+      - '127.0.0.1:6379:6379' # this machine only
     command: redis-server --maxmemory 512mb --maxmemory-policy allkeys-lru
     volumes:
       - redis-data:/data
+    healthcheck:
+      test: ['CMD', 'redis-cli', 'ping']
+      interval: 10s
+      timeout: 5s
+      retries: 6
     networks:
       - diagram-builder-network
     restart: unless-stopped
@@ -51,18 +68,23 @@ services:
       context: .
       dockerfile: docker/api/Dockerfile
     container_name: diagram-builder-api
+    # NODE_ENV comes from .env. The image defaults to production; the example .env says
+    # development, which is for this machine only: the ports below are published on 127.0.0.1.
     env_file: .env
     environment:
       - NEO4J_URI=bolt://neo4j:7687
       - REDIS_HOST=redis
       - HOST=0.0.0.0 # other containers must reach the API
-      - OTEL_EXPORTER_OTLP_ENDPOINT=http://jaeger:4318
+      - TRUST_PROXY=1 # the UI's nginx is one proxy in front; it sets X-Forwarded-For
       - OTEL_ENABLED=true
       - OTEL_SERVICE_NAME=diagram-builder-api
-      - OTEL_EXPORTER_OTLP_ENDPOINT=http://localhost:4318
+      - OTEL_EXPORTER_OTLP_ENDPOINT=http://jaeger:4318
+    # The API exits if Neo4j is unreachable at start-up, so wait until both are healthy
     depends_on:
-      - neo4j
-      - redis
+      neo4j:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
     ports:
       - '127.0.0.1:8741:8741' # this machine only
     networks:
@@ -77,11 +99,10 @@ services:
     container_name: diagram-builder-ui
     depends_on:
       - api
-    env_file:
-      - packages/ui/.env
+    # No env_file or VITE_* here: Vite reads them when the bundle is built, not when the container
+    # runs. The bundle calls its own origin and nginx forwards /api and /socket.io to API_UPSTREAM.
     environment:
-      - VITE_OTEL_ENABLED=true
-      - VITE_OTEL_EXPORTER_OTLP_ENDPOINT=http://jaeger:4318
+      - API_UPSTREAM=api:8741
     ports:
       - '127.0.0.1:8742:80' # this machine only; it also forwards /api
     networks:
@@ -98,9 +119,9 @@ services:
     command:
       - '--config=/etc/jaeger/config.yaml'
     ports:
-      - '16686:16686' # Jaeger UI
-      - '4317:4317' # OTLP gRPC
-      - '4318:4318' # OTLP HTTP
+      - '127.0.0.1:16686:16686' # Jaeger UI
+      - '127.0.0.1:4317:4317' # OTLP gRPC
+      - '127.0.0.1:4318:4318' # OTLP HTTP
     networks:
       - diagram-builder-network
     restart: unless-stopped
@@ -110,7 +131,7 @@ services:
     image: grafana/loki:3.3.2
     container_name: diagram-builder-loki
     ports:
-      - '3100:3100' # Loki HTTP API
+      - '127.0.0.1:3100:3100' # Loki HTTP API
     command: -config.file=/etc/loki/local-config.yaml
     networks:
       - diagram-builder-network
@@ -126,7 +147,7 @@ services:
       - ${PROMETHEUS_CONFIG:-./config/prometheus/prometheus.yml}:/etc/prometheus/prometheus.yml:ro
       - prometheus-data:/prometheus
     ports:
-      - '9090:9090'
+      - '127.0.0.1:9090:9090'
     networks:
       - diagram-builder-network
     restart: unless-stopped
@@ -139,7 +160,7 @@ services:
       - grafana-data:/var/lib/grafana
       - ./config/grafana/provisioning:/etc/grafana/provisioning:ro
     ports:
-      - '8743:3000'
+      - '127.0.0.1:8743:3000'
     depends_on:
       - prometheus
       - jaeger

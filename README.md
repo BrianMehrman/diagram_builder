@@ -45,15 +45,15 @@ cp .env.example .env
 
 #### Environment Variables
 
-The application uses environment variables for configuration. Three example files are provided:
-
-- **`.env.example`** - Base template with all available variables
-- **`.env.development`** - Development-specific settings (verbose logging, relaxed limits)
-- **`.env.production`** - Production-specific settings (strict security, minimal logging)
+The application uses environment variables for configuration. `.env.example` is the template with every variable; copy it to `.env` and change the values. Set `NODE_ENV=production` for production (see the required variables below).
 
 **Required Variables:**
 - `JWT_SECRET` - Must be at least 32 characters (use a strong random string in production)
-- `NEO4J_PASSWORD` - Password for Neo4j database
+- `NEO4J_PASSWORD` - Password for Neo4j database. `docker compose` also uses it to create the Neo4j container's login, so set it once in `.env`. Production refuses `password123` and other well-known values, and a `JWT_SECRET` copied from an example file
+
+**Required in production** (`NODE_ENV=production`): the API refuses to start, and names what is missing, without these.
+Nothing falls back to a built-in default.
+- `TEST_USER_EMAIL`, `TEST_USER_PASSWORD` - The only login account. There are no real user accounts yet (follow-up story). Logging in with a bare `userId` is available only in development and test
 
 **Optional Variables:**
 
@@ -64,21 +64,46 @@ The application uses environment variables for configuration. Three example file
 | | `NODE_ENV` | `development` | Environment: development\|production\|test |
 | | `CORS_ORIGIN` | - | Allowed CORS origin (e.g., http://localhost:8742) |
 | **Database** | `NEO4J_URI` | `bolt://localhost:7687` | Neo4j connection URI |
-| | `NEO4J_USER` | `neo4j` | Neo4j username |
+| | `NEO4J_USERNAME` | `neo4j` | Neo4j username (`NEO4J_USER` also works) |
 | **Cache** | `REDIS_HOST` | `localhost` | Redis host |
 | | `REDIS_PORT` | `6379` | Redis port |
 | | `REDIS_PASSWORD` | - | Redis password (if required) |
-| **Parser** | `PARSER_TEMP_DIR` | `/tmp/diagram-builder` | Temp directory for cloned repos |
-| | `MAX_REPO_SIZE_MB` | `500` | Max repository size (DoS prevention) |
+| | `REDIS_DB` | `0` | Redis database number |
+| | `REDIS_TTL` | `300` | Seconds a cached item lives when its caller gives no other lifetime |
+| **Auth** | `JWT_EXPIRES_IN` | `24h` | Lifetime of new login tokens: seconds, or a number with `s`, `m`, `h` or `d`. A WebSocket also closes when its token expires |
+| **Parser** | `MAX_REPO_SIZE_MB` | `500` | Largest Git clone allowed (`.git` included). A bigger clone is removed and the import fails; it cannot stop the download itself |
+| | `IMPORT_CONCURRENCY` | `2` | Imports that run at once in one API process; the rest wait, shown as pending |
+| | `IMPORT_LEASE_SECONDS` | `30` | Each API process renews a lease on its imports; one whose lease ran out (the process is gone) is marked failed so Retry works |
 | | `MAX_FILE_COUNT` | `10000` | Max files per repository |
 | | `MAX_FILE_SIZE_MB` | `10` | Max individual file size |
-| | `PARSE_TIMEOUT_MS` | `300000` | Parser timeout (5 minutes) |
+| | `PARSE_TIMEOUT_MS` | `300000` | Parser timeout (5 minutes). Each import is parsed in a child process that is killed when this passes; the codebase is then marked failed |
+| | `HISTORY_WINDOW_DAYS` | `365` | Days of Git history used for the churn indicators (cranes, Change Frequency height). Git URL imports clone only this window, without file contents. `0` turns history off |
+| | `HISTORY_MAX_COMMITS` | `5000` | Newest commits read for churn |
+| | `HISTORY_TIMEOUT_MS` | `30000` | Reading history gives up after this long; the import still succeeds, without churn data |
 | **Security** | `ENABLE_SECRET_SCANNING` | `true` | Scan files for secrets (API keys, passwords) |
 | | `SECRET_ACTION` | `warn` | Action on secrets: warn\|redact\|fail |
 | | `RATE_LIMIT_ENABLED` | `true` | Enable API rate limiting |
-| | `RATE_LIMIT_MAX_REQUESTS` | `100` | Max requests per window |
+| | `RATE_LIMIT_MAX_REQUESTS` | `100` in production, `10000` elsewhere | Max requests per window per address. A value you set applies everywhere. Over the limit: `429` with an RFC 7807 body |
+| | `AUTH_RATE_LIMIT_MAX_REQUESTS` | `10` in production, `1000` elsewhere | Login attempts per window per address |
 | | `RATE_LIMIT_WINDOW_MS` | `60000` | Rate limit window (1 minute) |
+| | `TRUST_PROXY` | none (trusts no proxy) | Proxies in front of the API: a count (`1` for nginx or an ingress) or an address list. Set it behind a proxy, or every user shares one rate limit. `true` is refused |
+| | `ALLOWED_GIT_HOSTS` | `github.com,gitlab.com,bitbucket.org` | Hosts imports may clone from. HTTPS only; matched exactly (never by suffix); no SSH, no credentials in the URL. Add a self-hosted server here |
+| | `LOCAL_IMPORT_ROOTS` | none | Folders local imports may read, comma-separated. Checked after resolving symbolic links, on whole path segments. Empty: no local imports in production, any folder in development and test |
 | **Logging** | `LOG_LEVEL` | `info` | Log level: debug\|info\|warn\|error |
+
+**Sample data:** development and test servers seed three sample workspaces, repositories, viewpoints and exports at startup. Production never seeds them. To remove them from a database that already has them, run this in Neo4j (cypher-shell or the browser):
+
+```cypher
+MATCH (r:Repository) WHERE r.id IN ['repo-sample-javascript', 'repo-sample-typescript', 'repo-sample-multilang']
+OPTIONAL MATCH (r)-[:CONTAINS*]->(n)
+DETACH DELETE n, r;
+MATCH (n) WHERE n.id IN [
+  'default-workspace', 'multi-repo-workspace', 'collab-workspace',
+  'viewpoint-overview-js', 'viewpoint-detailed-ts', 'viewpoint-collab',
+  'export-plantuml-1', 'export-mermaid-1', 'export-png-1'
+]
+DETACH DELETE n;
+```
 
 **Port Configuration:**
 - See [PORT-CONFIGURATION.md](./PORT-CONFIGURATION.md) for standard port assignments
@@ -101,7 +126,13 @@ Starts Neo4j + Redis via Docker Compose, seeds the database, then starts the API
 ./scripts/init.sh --mode=docker
 ```
 
-Starts all services including the API and UI in Docker containers, plus the full observability stack (Grafana, Jaeger, Prometheus).
+Starts all services including the API and UI in Docker containers, plus the full observability stack (Grafana, Jaeger, Prometheus). It needs a `.env` file (`cp .env.example .env`) and stops with a message if there is none.
+
+- Open the UI at http://localhost:8742. The UI container serves the built app and forwards `/api` and `/socket.io` to the API container, so the browser only talks to that one address.
+- The built UI always asks you to sign in. With the default `.env` (`NODE_ENV=development`) use `test@example.com` / `testpassword123`. With `NODE_ENV=production`, set `JWT_SECRET` (32+ characters), `TEST_USER_EMAIL` and `TEST_USER_PASSWORD` in `.env` first and sign in with those; the tab forgets the sign-in on reload.
+- The API seeds the sample data itself when it starts (development only), so there is no separate seed step.
+- **Local-folder imports** read the *container's* file system, not your machine's. A host folder is not visible unless you mount it (a volume on the `api` service) and, in production, list it in `LOCAL_IMPORT_ROOTS`. Git URL imports work as they are (the image contains `git`).
+- Neo4j is pinned to one version in `docker-compose.yml` and `.github/workflows/ci.yml`. Neo4j cannot open a store written by a newer version, so move the version on purpose, in both files.
 
 #### Kubernetes Mode — Helm deploy to Docker Desktop
 
@@ -171,7 +202,7 @@ docker build -f docker/ui/Dockerfile -t diagram-builder-ui:local .
 **Verify the API image:**
 ```bash
 # Container should start and /health should return 200
-docker run --rm -p 8741:8741 \
+docker run --rm -p 127.0.0.1:8741:8741 \
   -e NODE_ENV=development \
   -e JWT_SECRET=dev-secret-at-least-32-chars-long \
   -e NEO4J_URI=bolt://host.docker.internal:7687 \
@@ -198,6 +229,35 @@ docker scout cves diagram-builder-ui:local
 - Or use test credentials: `test@example.com` / `testpassword123`
 
 > **Note**: In production, authentication will be required for all endpoints.
+
+## Command Line
+
+`diagram-builder parse <source> -o <file>` parses a folder or a Git repository without the web app and writes its graph, or an export of it. Build first with `npm run build`, then run `node packages/cli/dist/index.js` (or `diagram-builder` once the package is linked).
+
+```bash
+diagram-builder parse ./my-project -o graph.json
+diagram-builder parse ./my-project -o diagram.svg
+diagram-builder parse https://github.com/developit/mitt.git -o mitt.mmd
+diagram-builder parse ./my-project -o out.txt --format plantuml
+```
+
+- **Formats:** `json` (the graph itself), `plantuml` (`.puml`), `mermaid` (`.mmd`), `drawio`, `gltf`, `svg`, `png`. `--format` wins; otherwise the file extension decides. An unknown format is an error that lists the choices.
+- **Source:** any folder on your machine, or an HTTPS Git URL on an allowed host (`github.com`, `gitlab.com`, `bitbucket.org`, or `ALLOWED_GIT_HOSTS`). `--branch <name>` picks a branch. For a private repository, put an access token in `DIAGRAM_BUILDER_GIT_TOKEN`; it is never printed.
+- **PNG** needs `puppeteer`, which is not installed with the CLI: `npm install puppeteer`.
+- **Failures** print one `Error: ...` line, exit with code 1 and leave no output file (an existing file is not replaced). `--verbose` shows the parser's log lines and, for unexpected errors, the stack trace.
+
+## City Indicators
+
+The Atmosphere and Building Height controls need data from the import. A control is disabled, with the reason shown, when the loaded codebase has none:
+
+| Control | Needs |
+|---|---|
+| Cranes, Change Frequency height | Git history: a Git URL, or a folder inside a Git repository (a subfolder works), with at least two commits in the last `HISTORY_WINDOW_DAYS` |
+| Lighting | An lcov report (`lcov.info`, for example `coverage/lcov.info`, also one per package in a monorepo) inside the imported folder or repository |
+| Deprecated | `@deprecated` tags in TypeScript or JavaScript doc comments (read on every import) |
+| Smog | Nothing extra (complexity) |
+
+A codebase imported before this data existed must be imported again.
 
 ## 3D Canvas Navigation
 
@@ -337,11 +397,15 @@ npm run build --workspace=@diagram-builder/api
 
 ## Docker Services
 
+Every port `docker-compose.yml` publishes (Neo4j, Redis, API, UI, and the observability tools) is bound to `127.0.0.1`, so only this machine can reach it. Redis has no password and Neo4j's is in `.env`; do not publish them on other interfaces.
+
+The API image defaults to `NODE_ENV=production`. The example `.env` sets `NODE_ENV=development`, which is what `docker compose` uses on this machine; a `.env` without it starts the container in production and needs the production variables above.
+
 ### Neo4j
 
 - **URL**: http://localhost:7474
 - **Bolt**: bolt://localhost:7687
-- **Credentials**: neo4j/password123
+- **Credentials**: neo4j / the `NEO4J_PASSWORD` in `.env` (`password123` in `.env.example`). Neo4j applies it when it creates the database: to change it for an existing data volume, change it in Neo4j first (`ALTER CURRENT USER SET PASSWORD FROM ... TO ...`), then in `.env`.
 
 ### Redis
 
@@ -401,14 +465,15 @@ All epics and stories are documented in `docs/epics/`:
 
 For a deep dive into project history, conventions, and lessons learned:
 - 🔍 **[Project Context](/docs/project-context.md)** - Comprehensive project guide
-- 📚 **[Implementation Tasks](/TASKS.md)** - Phase-by-phase task breakdown
+- 📚 **[Story files](/docs/epics)** - Requirements and task lists for each story, by epic
 
 ## CI/CD
 
 GitHub Actions workflows:
 
 - **`.github/workflows/ci.yml`**: TypeScript checks, linting, testing, building
-- **`.github/workflows/docker.yml`**: Docker image builds and pushes
+- **`.github/workflows/docker.yml`**: builds both Docker images on pushes to main, tags and pull requests. Nothing is pushed to a registry.
+- **`.github/workflows/ci.yml`** also runs `npm audit` on production dependencies and fails on a critical advisory
 
 ## VS Code
 

@@ -43,13 +43,43 @@ jobs:
       - name: Run tests
         run: npm test
 
+  audit:
+    name: Production dependency audit
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22.x
+
+      # Fails on critical advisories in production dependencies. Needs only the
+      # lockfile, so no install. High and moderate advisories are reported, not blocking.
+      - name: Audit production dependencies
+        run: npm audit --omit=dev --audit-level=critical --package-lock-only
+
+  helm:
+    name: Helm Chart
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v4
+
+      # Renders the default, Docker Desktop and production values; no cluster or secrets needed
+      - name: Render the chart and check the API pod's scratch volumes
+        run: ./scripts/check-helm.sh
+
   integration:
     name: Neo4j Integration Tests
     runs-on: ubuntu-latest
 
     services:
       neo4j:
-        image: neo4j:latest
+        image: neo4j:2026.11.0
         env:
           NEO4J_AUTH: neo4j/password123
         ports:
@@ -76,8 +106,8 @@ jobs:
       - name: Build workspace dependencies
         run: npm run build -w @diagram-builder/core -w @diagram-builder/parser
 
-      - name: Run graph storage tests against Neo4j
-        run: npm test -w @diagram-builder/api -- graph-storage
+      - name: Run graph storage, access control and import recovery tests against Neo4j
+        run: npm test -w @diagram-builder/api -- graph-storage access-control membership-bypass import-recovery
         env:
           NEO4J_INTEGRATION: '1'
           NEO4J_URI: bolt://localhost:7687
@@ -91,7 +121,7 @@ jobs:
 
     services:
       neo4j:
-        image: neo4j:latest
+        image: neo4j:2026.11.0
         env:
           NEO4J_AUTH: neo4j/password123
         ports:

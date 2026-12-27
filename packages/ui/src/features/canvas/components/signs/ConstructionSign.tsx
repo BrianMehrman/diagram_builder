@@ -5,8 +5,8 @@
  * Rotated 45 degrees to form a diamond shape.
  */
 
-import { Text } from '@react-three/drei'
 import type { SignProps } from './types'
+import { LabelText } from '../labels/LabelText'
 
 const SIGN_COLOR = '#eab308'
 const TEXT_COLOR = '#000000'
@@ -30,7 +30,7 @@ export function ConstructionSign({ text, position, visible, color }: SignProps) 
         <meshStandardMaterial color={signColor} roughness={0.5} side={2} /* DoubleSide */ />
       </mesh>
       {/* Warning text below diamond */}
-      <Text
+      <LabelText
         position={[0, -0.05, 0.02]}
         fontSize={0.15}
         color={TEXT_COLOR}
@@ -40,7 +40,7 @@ export function ConstructionSign({ text, position, visible, color }: SignProps) 
         frustumCulled
       >
         {text}
-      </Text>
+      </LabelText>
     </group>
   )
 }

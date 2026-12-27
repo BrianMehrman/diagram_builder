@@ -3,7 +3,7 @@
  */
 
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
-import { renderHook } from '@testing-library/react'
+import { renderHook, act } from '@testing-library/react'
 import { useCityLayout } from './useCityLayout'
 import { useCanvasStore } from '../../store'
 import { SemanticTier } from '@diagram-builder/core'
@@ -351,6 +351,41 @@ describe('useCityLayout LOD dispatch', () => {
       baseTier: SemanticTier.Symbol,
       expand: ['group:mod1'],
     })
+  })
+
+  it('keeps the same graph when expanding the focused group adds nothing', () => {
+    // A new graph object means a new layout, and a new layout makes the canvas frame the
+    // whole city again: the camera would be pulled away each time the nearest group changes
+    const base = createGraph(3)
+    const sameContent = { ...base, nodes: [...base.nodes], edges: [...base.edges] }
+    const resolver = {
+      getTier: vi.fn(() => base),
+      getView: vi.fn(() => ({ graph: sameContent })),
+    }
+    useCanvasStore.setState({
+      resolver: resolver as unknown as ViewResolver,
+      lodLevel: 3,
+      focusedGroupId: null,
+    })
+    const { result } = renderHook(() => useCityLayout())
+    expect(result.current.graph).toBe(base)
+
+    act(() => useCanvasStore.setState({ focusedGroupId: 'group:mod1' }))
+    expect(resolver.getView).toHaveBeenCalled()
+    expect(result.current.graph).toBe(base)
+  })
+
+  it('uses the expanded graph when it holds more nodes', () => {
+    const base = createGraph(3)
+    const bigger = createGraph(5)
+    const resolver = { getTier: vi.fn(() => base), getView: vi.fn(() => ({ graph: bigger })) }
+    useCanvasStore.setState({
+      resolver: resolver as unknown as ViewResolver,
+      lodLevel: 3,
+      focusedGroupId: 'group:mod1',
+    })
+    const { result } = renderHook(() => useCityLayout())
+    expect(result.current.graph).toBe(bigger)
   })
 
   it('falls back to getTier(SemanticTier.Symbol) when lodLevel is 3 but focusedGroupId is null', () => {

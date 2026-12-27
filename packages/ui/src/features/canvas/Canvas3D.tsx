@@ -15,6 +15,7 @@ import { DependencyLegend } from './components/DependencyLegend'
 import { FocusToggleButton } from './components/FocusToggleButton'
 import { RadialOverlay } from './components/RadialOverlay'
 import { useUIStore } from '../../shared/stores/uiStore'
+import { CollaborationAvatars } from '../collaboration/CollaborationAvatars'
 import './visualization/setup' // register built-in visualization styles
 
 // Expose canvas store to window for E2E test access
@@ -46,6 +47,8 @@ function CameraController() {
   const layoutPositions = useCanvasStore((state) => state.layoutPositions)
   const parseResult = useCanvasStore((state) => state.parseResult)
 
+  const heldForRef = React.useRef<{ graphKey: string; layout: string } | null>(null)
+
   // Auto-fit camera when layout positions are computed
   React.useEffect(() => {
     // Prefer layout positions (computed by CityView/BuildingView)
@@ -58,6 +61,28 @@ function CameraController() {
             .filter((p): p is NonNullable<typeof p> => p != null) ?? [])
 
     if (positions.length === 0) return
+
+    // A shared viewpoint set the camera: skip the framing until the city layout is ready
+    // (the first framing may come from the raw graph), then behave as usual
+    // A graph is told apart by what it holds, not by object identity: the page loads the same
+    // codebase again (for example when a poll finds it complete), which must not look new
+    const graphKey = `${parseResult?.graph.nodes.length ?? 0}:${parseResult?.graph.nodes[0]?.id ?? ''}`
+
+    // The hold lasts for this graph and layout: the layout may be computed more than once while
+    // the city settles, and each of those must leave the shared camera alone. A different graph
+    // or layout is a new view and is framed; so is anything after the user touches the canvas.
+    const canvas = useCanvasStore.getState()
+    if (canvas.holdCameraForSharedLink) {
+      if (layoutPositions.size === 0) return
+      const held = heldForRef.current
+      if (!held) {
+        heldForRef.current = { graphKey, layout: canvas.activeLayout }
+        return
+      }
+      if (held.graphKey === graphKey && held.layout === canvas.activeLayout) return
+      canvas.setHoldCameraForSharedLink(false)
+    }
+    heldForRef.current = null
 
     const xs = positions.map((p) => p.x)
     const ys = positions.map((p) => p.y)
@@ -191,6 +216,9 @@ function Scene() {
       {/* View mode rendering (city/building/cell) */}
       <ViewModeRenderer />
       <TransitionOrchestrator />
+
+      {/* Other people in the collaboration session */}
+      <CollaborationAvatars />
     </>
   )
 }
@@ -204,6 +232,8 @@ export function Canvas3D({ className = '' }: Canvas3DProps) {
   const parseResult = useCanvasStore((state) => state.parseResult)
   const activeLayout = useCanvasStore((state) => state.activeLayout)
   const renderSpanFired = useRef(false)
+  // The user takes over the camera: a shared viewpoint stops being held
+  const releaseSharedCamera = () => useCanvasStore.getState().setHoldCameraForSharedLink(false)
 
   // Expose store to window for E2E test access (DEV only)
   React.useEffect(() => {
@@ -232,7 +262,14 @@ export function Canvas3D({ className = '' }: Canvas3DProps) {
   }, [toggleControlMode])
 
   return (
-    <div className={`w-full h-full relative ${className}`} onPointerDown={closeAllPanels}>
+    <div
+      className={`w-full h-full relative ${className}`}
+      onPointerDown={() => {
+        closeAllPanels()
+        releaseSharedCamera()
+      }}
+      onWheel={releaseSharedCamera}
+    >
       {/* Hidden DOM indicator for E2E test detection of active layout */}
       <div
         data-testid="active-layout"

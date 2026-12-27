@@ -15,8 +15,10 @@ import { createGraphNode } from '../support/factories'
 const FILES = 300
 const FUNCTIONS_PER_FILE = 4
 
-// The city does not draw files in the top-most folder (12.5-20), so one file sits above the rest
-const topFile = createGraphNode({ id: 'top-file', path: 'index.ts' })
+// A few files in the top-most folder, as in most repositories, around 20 folders of files
+const topFiles = ['index.ts', 'vite.config.ts', 'README.ts'].map((path, i) =>
+  createGraphNode({ id: `top-${i}`, path })
+)
 const files = Array.from({ length: FILES }, (_, i) =>
   createGraphNode({ id: `file-${i}`, path: `src/area-${i % 20}/file-${i}.ts` })
 )
@@ -68,7 +70,7 @@ test.describe('City performance @P1', () => {
         },
       })
     )
-    await mockGraph({ nodes: [topFile, ...files, ...functions] })
+    await mockGraph({ nodes: [...topFiles, ...files, ...functions] })
     await page.goto(`/workspace/${testWorkspace.id}`)
     await expect.poll(() => drawCalls(page), { timeout: 60_000 }).toBeGreaterThan(0)
   })

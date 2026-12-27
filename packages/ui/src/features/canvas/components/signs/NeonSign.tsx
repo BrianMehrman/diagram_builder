@@ -5,8 +5,8 @@
  * Large, visible from far, with neon glow effect.
  */
 
-import { Text } from '@react-three/drei'
 import type { SignProps } from './types'
+import { LabelText } from '../labels/LabelText'
 
 const DEFAULT_COLOR = '#00ff88'
 
@@ -17,7 +17,7 @@ export function NeonSign({ text, position, visible, color }: SignProps) {
 
   return (
     <group position={[position.x, position.y, position.z]}>
-      <Text
+      <LabelText
         fontSize={0.5}
         color={signColor}
         anchorX="center"
@@ -34,7 +34,7 @@ export function NeonSign({ text, position, visible, color }: SignProps) {
           emissiveIntensity={0.8}
           toneMapped={false}
         />
-      </Text>
+      </LabelText>
     </group>
   )
 }

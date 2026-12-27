@@ -5,6 +5,7 @@
  */
 
 import { describe, it, expect, beforeEach, afterEach } from 'vitest'
+import { metricsHost } from './config'
 import { loadApiConfig, getApiConfig, resetApiConfig, type ApiConfig } from './config.js'
 
 describe('API Configuration', () => {
@@ -238,5 +239,39 @@ describe('API Configuration', () => {
       expect(config1).not.toBe(config2)
       expect(config2.PORT).toBe(6000)
     })
+  })
+  describe('OpenTelemetry settings', () => {
+    it('reads OTEL_ENABLED=false as off (a string "false" is not truthy)', () => {
+      process.env.OTEL_ENABLED = 'false'
+      expect(loadApiConfig().OTEL_ENABLED).toBe(false)
+    })
+
+    it('reads OTEL_ENABLED=true as on and unset as off', () => {
+      process.env.OTEL_ENABLED = 'true'
+      expect(loadApiConfig().OTEL_ENABLED).toBe(true)
+      delete process.env.OTEL_ENABLED
+      resetApiConfig()
+      expect(loadApiConfig().OTEL_ENABLED).toBe(false)
+    })
+
+    it('serves metrics on 9464 unless OTEL_METRICS_PORT says otherwise', () => {
+      delete process.env.OTEL_METRICS_PORT
+      expect(loadApiConfig().OTEL_METRICS_PORT).toBe(9464)
+      process.env.OTEL_METRICS_PORT = '19464'
+      expect(loadApiConfig().OTEL_METRICS_PORT).toBe(19464)
+    })
+  })
+})
+
+describe('metricsHost', () => {
+  it('follows HOST, so a container can be scraped', () => {
+    expect(metricsHost({ HOST: '0.0.0.0' })).toBe('0.0.0.0')
+  })
+  it('uses IPv4 loopback for localhost and when HOST is unset in development', () => {
+    expect(metricsHost({ HOST: 'localhost' })).toBe('127.0.0.1')
+    expect(metricsHost({ NODE_ENV: 'development' })).toBe('127.0.0.1')
+  })
+  it('listens on all interfaces in production when HOST is unset, like the API', () => {
+    expect(metricsHost({ NODE_ENV: 'production' })).toBe('0.0.0.0')
   })
 })

@@ -7,9 +7,10 @@
  */
 
 import type { IVMNode, Position3D } from '@diagram-builder/core'
-import { Text, Billboard } from '@react-three/drei'
+import { Billboard } from '@react-three/drei'
 import { useCanvasStore } from '../../store'
 import { getShapeForType, getColorForType, isAbstractNode } from './basic3dShapes'
+import { LabelText } from '../../components/labels/LabelText'
 
 export interface Basic3DNodeProps {
   node: IVMNode
@@ -87,9 +88,15 @@ export function Basic3DNode({ node, position, isSelected, showLabel = false }: B
       </mesh>
       {showLabel && (
         <Billboard>
-          <Text position={[0, -2, 0]} fontSize={1.2} color="#FFFFFF" anchorX="center" anchorY="top">
+          <LabelText
+            position={[0, -2, 0]}
+            fontSize={1.2}
+            color="#FFFFFF"
+            anchorX="center"
+            anchorY="top"
+          >
             {node.metadata.label}
-          </Text>
+          </LabelText>
         </Billboard>
       )}
     </group>

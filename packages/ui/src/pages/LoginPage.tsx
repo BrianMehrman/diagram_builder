@@ -5,7 +5,8 @@
  */
 
 import { useState, useEffect } from 'react'
-import { useNavigate } from 'react-router'
+import { useNavigate, useSearchParams } from 'react-router'
+import { safeReturnTo } from '../routes/returnTo'
 import { auth, setToken } from '../shared/api'
 import { getErrorMessage } from '../shared/api/errors'
 import { isDevModeAuth } from '../shared/api/auth'
@@ -16,6 +17,7 @@ export function LoginPage() {
   const [loading, setLoading] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const navigate = useNavigate()
+  const [searchParams] = useSearchParams()
   const devMode = isDevModeAuth()
 
   // If in dev mode, show helpful message
@@ -40,7 +42,7 @@ export function LoginPage() {
       const response = await auth.login({ email, password })
       setToken(response.token)
 
-      void navigate('/')
+      void navigate(safeReturnTo(searchParams.get('redirect')) ?? '/', { replace: true })
     } catch (err) {
       setError(getErrorMessage(err))
     } finally {
@@ -88,11 +90,6 @@ export function LoginPage() {
                 </div>
               </div>
             </div>
-          )}
-          {!devMode && (
-            <p className="mt-2 text-center text-xs text-gray-500">
-              Test credentials: test@example.com / testpassword123
-            </p>
           )}
         </div>
 
@@ -156,7 +153,9 @@ export function LoginPage() {
               <button
                 type="button"
                 onClick={() => {
-                  void navigate('/')
+                  void navigate(safeReturnTo(searchParams.get('redirect')) ?? '/', {
+                    replace: true,
+                  })
                 }}
                 className="group relative w-full flex justify-center py-2 px-4 border border-gray-300 text-sm font-medium rounded-md text-gray-700 bg-white hover:bg-gray-50 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-primary-500"
               >

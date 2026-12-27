@@ -5,6 +5,7 @@
  * Supports email/password authentication for testing
  */
 
+import { timingSafeEqual } from 'node:crypto'
 import { Router, Request, Response } from 'express'
 import { generateToken } from '../auth/jwt'
 import { authenticate } from '../middleware/auth'
@@ -37,19 +38,47 @@ interface LoginRequest {
 }
 
 /**
- * Test user credentials (from .env)
+ * The one built-in account. There are no user accounts yet (follow-up: real accounts with
+ * hashed passwords). In production its credentials must come from the environment; the
+ * defaults below exist only for development and tests.
  */
-const TEST_USER = {
-  userId: 'test-user-123',
-  email: process.env.TEST_USER_EMAIL || 'test@example.com',
-  password: process.env.TEST_USER_PASSWORD || 'testpassword123',
+function getTestUser(): { userId: string; email: string; password: string } {
+  const email = process.env.TEST_USER_EMAIL
+  const password = process.env.TEST_USER_PASSWORD
+  if (process.env.NODE_ENV === 'production') {
+    if (!email || !password) {
+      throw new Error('TEST_USER_EMAIL and TEST_USER_PASSWORD must be set in production')
+    }
+    return { userId: 'test-user-123', email, password }
+  }
+  return {
+    userId: 'test-user-123',
+    email: email || 'test@example.com',
+    password: password || 'testpassword123',
+  }
+}
+
+/** Compares secrets without leaking where they differ */
+function safeEqual(a: string, b: string): boolean {
+  const left = Buffer.from(a)
+  const right = Buffer.from(b)
+  return left.length === right.length && timingSafeEqual(left, right)
+}
+
+function authenticationFailed(res: Response, detail: string): void {
+  res.status(401).json({
+    type: 'https://tools.ietf.org/html/rfc7807',
+    title: 'Authentication Failed',
+    status: 401,
+    detail,
+  })
 }
 
 /**
  * POST /api/auth/login
  * Authenticate user and generate JWT token
  *
- * Accepts email/password or legacy userId
+ * Accepts email/password, or (outside production) a bare userId
  */
 authRouter.post('/login', (req: Request, res: Response) => {
   const { email, password, userId } = req.body as LoginRequest
@@ -64,22 +93,23 @@ authRouter.post('/login', (req: Request, res: Response) => {
     }
 
     // Validate against test user
-    if (email === TEST_USER.email && password === TEST_USER.password) {
-      authenticatedUserId = TEST_USER.userId
-      userEmail = TEST_USER.email
+    const testUser = getTestUser()
+    if (safeEqual(email, testUser.email) && safeEqual(password, testUser.password)) {
+      authenticatedUserId = testUser.userId
+      userEmail = testUser.email
     } else {
       log.warn('login.failed', { reason: 'invalid credentials' })
-      res.status(401).json({
-        type: 'https://tools.ietf.org/html/rfc7807',
-        title: 'Authentication Failed',
-        status: 401,
-        detail: 'Invalid email or password',
-      })
+      authenticationFailed(res, 'Invalid email or password')
       return
     }
   }
-  // Legacy: Support userId-only login for backwards compatibility
+  // Legacy: userId-only login, for development and tests only. It signs anyone in as anyone.
   else if (userId && typeof userId === 'string') {
+    if (process.env.NODE_ENV === 'production') {
+      log.warn('login.failed', { reason: 'userId login is not available in production' })
+      authenticationFailed(res, 'Sign in with email and password')
+      return
+    }
     authenticatedUserId = userId
     userEmail = `${userId}@example.com`
   } else {

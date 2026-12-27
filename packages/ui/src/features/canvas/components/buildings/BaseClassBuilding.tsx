@@ -10,7 +10,6 @@
 
 import { useState, useMemo } from 'react'
 import * as THREE from 'three'
-import { Text } from '@react-three/drei'
 import { BuildingLabel } from './BuildingLabel'
 import { useCanvasStore } from '../../store'
 import { getBuildingConfig } from '../buildingGeometry'
@@ -25,6 +24,7 @@ import { calculateRoomLayout } from './roomLayout'
 import { useTransitMapStyle } from '../../hooks/useTransitMapStyle'
 import { useFocusedConnections } from '../../hooks/useFocusedConnections'
 import type { ClassBuildingProps } from './types'
+import { LabelText } from '../labels/LabelText'
 
 export function BaseClassBuilding({
   node,
@@ -154,7 +154,7 @@ export function BaseClassBuilding({
       )}
 
       {hovered && (
-        <Text
+        <LabelText
           position={[0, height + 1.0, 0]}
           fontSize={0.25}
           color="#fbbf24"
@@ -164,7 +164,7 @@ export function BaseClassBuilding({
           outlineColor="#000000"
         >
           {methodCount} methods
-        </Text>
+        </LabelText>
       )}
       <BuildingLabel
         position={[0, height + 0.5, 0]}

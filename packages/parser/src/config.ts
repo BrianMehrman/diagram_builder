@@ -21,6 +21,11 @@ const ParserConfigSchema = z.object({
   MAX_FILE_SIZE_MB: z.coerce.number().default(10),
   PARSE_TIMEOUT_MS: z.coerce.number().default(300000), // 5 minutes
 
+  // Change history (used for the churn indicators). A window of 0 turns history off.
+  HISTORY_WINDOW_DAYS: z.coerce.number().int().min(0).default(365),
+  HISTORY_MAX_COMMITS: z.coerce.number().int().min(1).default(5000),
+  HISTORY_TIMEOUT_MS: z.coerce.number().int().min(1000).default(30000),
+
   // Secret Scanning
   ENABLE_SECRET_SCANNING: z
     .string()

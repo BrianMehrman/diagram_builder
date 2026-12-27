@@ -5,8 +5,8 @@
  * Medium visibility, like a swinging shop sign.
  */
 
-import { Text } from '@react-three/drei'
 import type { SignProps } from './types'
+import { LabelText } from '../labels/LabelText'
 
 const DEFAULT_COLOR = '#ffffff'
 const BRACKET_COLOR = '#6b7280'
@@ -31,7 +31,7 @@ export function HangingSign({ text, position, visible, color }: SignProps) {
         <meshStandardMaterial color={PANEL_COLOR} roughness={0.8} />
       </mesh>
       {/* Text on panel */}
-      <Text
+      <LabelText
         position={[0, 0, 0.03]}
         fontSize={0.25}
         color={textColor}
@@ -40,7 +40,7 @@ export function HangingSign({ text, position, visible, color }: SignProps) {
         frustumCulled
       >
         {text}
-      </Text>
+      </LabelText>
     </group>
   )
 }

@@ -171,7 +171,6 @@ tests/
 │   ├── export-functionality.spec.ts  # [P2] Export feature tests
 │   └── example.spec.ts               # Example test patterns (delete when ready)
 ├── api/                              # API integration tests
-│   ├── repositories.api.spec.ts      # [P0] Repository API tests
 │   └── viewpoints.api.spec.ts        # [P1] Viewpoints API tests
 └── support/                          # Test infrastructure
     ├── factories/                    # Data factories (faker-based)

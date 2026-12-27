@@ -5,9 +5,9 @@
  */
 
 import { useState } from 'react'
-import { Text } from '@react-three/drei'
 import { useCanvasStore } from '../../store'
 import type { InfrastructureProps } from './types'
+import { LabelText } from '../labels/LabelText'
 
 const TERMINAL_COLOR = '#e2e8f0'
 const RUNWAY_COLOR = '#1e293b'
@@ -85,7 +85,7 @@ export function Airport({ node, position }: InfrastructureProps) {
         <cylinderGeometry args={[0.5, 0.4, 0.5, 12]} />
         <meshStandardMaterial color="#cbd5e1" roughness={0.3} metalness={0.5} />
       </mesh>
-      <Text
+      <LabelText
         position={[0, TERMINAL_H + 4, 0]}
         fontSize={0.3}
         color="#06b6d4"
@@ -95,7 +95,7 @@ export function Airport({ node, position }: InfrastructureProps) {
         outlineColor="#000000"
       >
         {label}
-      </Text>
+      </LabelText>
     </group>
   )
 }

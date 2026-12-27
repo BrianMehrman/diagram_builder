@@ -5,9 +5,9 @@
  */
 
 import { useState } from 'react'
-import { Text } from '@react-three/drei'
 import { useCanvasStore } from '../../store'
 import type { InfrastructureProps } from './types'
+import { LabelText } from '../labels/LabelText'
 
 const TANK_COLOR = '#0ea5e9'
 const STILT_COLOR = '#78716c'
@@ -72,7 +72,7 @@ export function WaterTower({ node, position }: InfrastructureProps) {
           <meshStandardMaterial color={STILT_COLOR} roughness={0.9} metalness={0.2} />
         </mesh>
       ))}
-      <Text
+      <LabelText
         position={[0, tankY + TANK_H / 2 + 0.5, 0]}
         fontSize={0.3}
         color="#38bdf8"
@@ -82,7 +82,7 @@ export function WaterTower({ node, position }: InfrastructureProps) {
         outlineColor="#000000"
       >
         {label}
-      </Text>
+      </LabelText>
     </group>
   )
 }

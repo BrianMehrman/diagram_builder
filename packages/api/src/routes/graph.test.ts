@@ -16,6 +16,12 @@ import { errorHandler } from '../middleware/error-handler'
 import { generateToken } from '../auth/jwt'
 import { logger } from '../logger'
 import { startTestServer } from '../test-utils/test-server'
+
+// Membership is covered in access-control.test.ts and the *.membership.test.ts files
+vi.mock('../services/access-control', () => ({
+  assertRepositoryAccess: vi.fn(async () => undefined),
+  assertWorkspaceMember: vi.fn(async () => undefined),
+}))
 import type { NodeType, EdgeType, LODLevel } from '@diagram-builder/core/ivm/types'
 
 // Mock graph data
@@ -171,6 +177,7 @@ vi.mock('@diagram-builder/parser', () => {
     bounds: { min: { x: 0, y: 0, z: 0 }, max: { x: 0, y: 0, z: 0 } },
   }
   return {
+    redactSecrets: (text: string) => text,
     buildParseResult: vi.fn().mockReturnValue({
       graph: emptyGraph,
       hierarchy: { root: { id: 'root', nodeIds: [], children: [] } },

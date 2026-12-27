@@ -2,6 +2,10 @@ import { defineConfig } from 'vite'
 import react from '@vitejs/plugin-react'
 import path from 'path'
 
+// Overridable so a second copy of the app can run beside the default one.
+const uiPort = Number(process.env.UI_PORT ?? 8742)
+const apiTarget = process.env.API_PROXY_TARGET ?? 'http://localhost:8741'
+
 export default defineConfig({
   plugins: [react()],
   resolve: {
@@ -14,15 +18,15 @@ export default defineConfig({
     },
   },
   server: {
-    port: 8742,
+    port: uiPort,
     strictPort: true,
     proxy: {
       '/api': {
-        target: 'http://localhost:8741',
+        target: apiTarget,
         changeOrigin: true,
       },
       '/socket.io': {
-        target: 'http://localhost:8741',
+        target: apiTarget,
         changeOrigin: true,
         ws: true,
       },
@@ -31,14 +35,9 @@ export default defineConfig({
   build: {
     outDir: 'dist',
     sourcemap: true,
-    rollupOptions: {
-      output: {
-        manualChunks: {
-          react: ['react', 'react-dom'],
-          'react-router': ['react-router', 'react-router-dom'],
-          three: ['three', '@react-three/fiber', '@react-three/drei'],
-        },
-      },
-    },
+    // No `rollupOptions.output.manualChunks`: the object form (react / react-router / three) merged
+    // React into the three.js chunk and left an empty react chunk, and the production bundle
+    // then threw "Cannot set properties of undefined (setting '__DOM_INTERNALS_...')" and showed
+    // a blank page. Development was unaffected. Pages are still split by React.lazy.
   },
 })

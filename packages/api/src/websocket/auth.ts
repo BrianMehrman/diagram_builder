@@ -13,6 +13,8 @@ import { verifyToken } from '../auth/jwt'
  */
 export interface AuthenticatedSocket extends Socket {
   userId: string
+  /** When the token ends, in milliseconds since the epoch */
+  tokenExpiresAt: number
 }
 
 /**
@@ -43,6 +45,7 @@ export function authenticateSocket(socket: Socket, next: (err?: Error) => void):
 
     // Attach user information to socket
     ;(socket as AuthenticatedSocket).userId = payload.userId
+    ;(socket as AuthenticatedSocket).tokenExpiresAt = payload.exp * 1000
 
     next()
   } catch (error) {

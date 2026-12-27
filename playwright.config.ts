@@ -80,7 +80,7 @@ export default defineConfig({
       ]
     : {
         command: './scripts/init.sh',
-        url: 'http://localhost:8742',
+        url: process.env.BASE_URL || 'http://localhost:8742',
         reuseExistingServer: true,
         timeout: 120 * 1000,
       },

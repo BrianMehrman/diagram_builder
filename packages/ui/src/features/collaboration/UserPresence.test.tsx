@@ -18,14 +18,9 @@ describe('UserPresence', () => {
   })
 
   it('should render list of users', () => {
-    useCollaborationStore.getState().joinSession('session-123', 'user-1', 'Alice')
-    useCollaborationStore.getState().addUser({
-      id: 'user-2',
-      username: 'Bob',
-      color: '#3b82f6',
-      position: { x: 0, y: 0, z: 0 },
-      isActive: true,
-    })
+    useCollaborationStore.getState().joinSession('workspace-1')
+    useCollaborationStore.getState().setIdentity('Alice')
+    useCollaborationStore.getState().addUser({ userId: 'user-2', username: 'Bob' })
 
     render(<UserPresence />)
 
@@ -34,28 +29,25 @@ describe('UserPresence', () => {
   })
 
   it('should indicate current user with (You)', () => {
-    useCollaborationStore.getState().joinSession('session-123', 'user-1', 'Alice')
+    useCollaborationStore.getState().joinSession('workspace-1')
+    useCollaborationStore.getState().setIdentity('Alice')
     render(<UserPresence />)
 
     expect(screen.getByText(/(You)/)).toBeTruthy()
   })
 
   it('should show user count', () => {
-    useCollaborationStore.getState().joinSession('session-123', 'user-1', 'Alice')
-    useCollaborationStore.getState().addUser({
-      id: 'user-2',
-      username: 'Bob',
-      color: '#3b82f6',
-      position: { x: 0, y: 0, z: 0 },
-      isActive: true,
-    })
+    useCollaborationStore.getState().joinSession('workspace-1')
+    useCollaborationStore.getState().setIdentity('Alice')
+    useCollaborationStore.getState().addUser({ userId: 'user-2', username: 'Bob' })
 
     render(<UserPresence />)
     expect(screen.getByText(/Users in Session/)).toBeTruthy()
   })
 
   it('should display user color', () => {
-    useCollaborationStore.getState().joinSession('session-123', 'user-1', 'Alice')
+    useCollaborationStore.getState().joinSession('workspace-1')
+    useCollaborationStore.getState().setIdentity('Alice')
     const { container } = render(<UserPresence />)
 
     const colorIndicator = container.querySelector('[style*="background-color"]')

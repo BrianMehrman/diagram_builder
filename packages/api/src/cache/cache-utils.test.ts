@@ -3,7 +3,14 @@
  */
 
 import { describe, it, expect, beforeEach, vi } from 'vitest'
-import { get, set, invalidate, invalidatePattern, DEFAULT_CACHE_TTL } from './cache-utils'
+import {
+  get,
+  set,
+  invalidate,
+  invalidatePattern,
+  DEFAULT_CACHE_TTL,
+  readDefaultCacheTtl,
+} from './cache-utils'
 import { getRedisClient } from './redis-config'
 
 // In-memory Redis mock — no real Redis required in CI
@@ -308,5 +315,19 @@ describe('Cache Utilities', () => {
         expect(result).toEqual({ id: index })
       })
     })
+  })
+})
+
+describe('REDIS_TTL', () => {
+  it('sets the default lifetime of cached items', () => {
+    expect(readDefaultCacheTtl('60')).toBe(60)
+  })
+
+  it('falls back to 5 minutes when unset or unusable', () => {
+    expect(readDefaultCacheTtl(undefined)).toBe(300)
+    expect(readDefaultCacheTtl('')).toBe(300)
+    expect(readDefaultCacheTtl('abc')).toBe(300)
+    expect(readDefaultCacheTtl('0')).toBe(300)
+    expect(readDefaultCacheTtl('-4')).toBe(300)
   })
 })

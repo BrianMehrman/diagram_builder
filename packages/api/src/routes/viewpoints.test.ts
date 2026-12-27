@@ -21,6 +21,12 @@ import { generateToken } from '../auth/jwt'
 import type { Viewpoint } from '../types/viewpoint'
 import { startTestServer } from '../test-utils/test-server'
 
+// Membership is covered in access-control.test.ts and the *.membership.test.ts files
+vi.mock('../services/access-control', () => ({
+  assertRepositoryAccess: vi.fn(async () => undefined),
+  assertWorkspaceMember: vi.fn(async () => undefined),
+}))
+
 // Mock data
 const mockRepoId = 'repo-123'
 const mockViewpointId = 'viewpoint-456'

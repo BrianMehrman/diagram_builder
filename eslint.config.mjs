@@ -92,6 +92,8 @@ const nodeGlobals = {
   __dirname: 'readonly',
   __filename: 'readonly',
   NodeJS: 'readonly',
+  AbortController: 'readonly',
+  AbortSignal: 'readonly',
   module: 'readonly',
   require: 'readonly',
   exports: 'readonly',
@@ -174,6 +176,32 @@ export default [
       ...tsPlugin.configs.recommended.rules,
       '@typescript-eslint/no-explicit-any': 'error',
       '@typescript-eslint/no-unused-vars': ['error', { argsIgnorePattern: '^_' }],
+    },
+  },
+  {
+    // Labels go through LabelText: drei's Text would fetch fallback fonts from a CDN (12.5-18)
+    files: ['packages/ui/src/**/*.ts', 'packages/ui/src/**/*.tsx'],
+    ignores: ['packages/ui/src/features/canvas/components/labels/LabelText.tsx'],
+    rules: {
+      'no-restricted-imports': [
+        'error',
+        {
+          paths: [
+            {
+              name: '@react-three/drei',
+              importNames: ['Text'],
+              message:
+                'Use LabelText from features/canvas/components/labels: it serves the font from the app.',
+            },
+          ],
+          patterns: [
+            {
+              group: ['troika-three-text'],
+              message: 'Use LabelText from features/canvas/components/labels.',
+            },
+          ],
+        },
+      ],
     },
   },
   {

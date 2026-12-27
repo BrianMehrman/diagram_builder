@@ -6,8 +6,11 @@
  */
 
 import type { Server } from 'socket.io'
-import type { UserPosition } from './session-manager'
-import type { ServerToClientEvents, ClientToServerEvents } from './server'
+import type {
+  UserPosition,
+  ServerToClientEvents,
+  ClientToServerEvents,
+} from '@diagram-builder/core'
 
 /**
  * Position batcher configuration
@@ -68,6 +71,28 @@ export class PositionBatcher {
       }, this.config.batchWindowMs)
 
       this.batchTimers.set(sessionId, timer)
+    }
+  }
+
+  /**
+   * Forget a user's pending position, for when they have left the session
+   *
+   * @param sessionId - Session identifier
+   * @param userId - User who left
+   */
+  removeUser(sessionId: string, userId: string): void {
+    const sessionUpdates = this.pendingUpdates.get(sessionId)
+    if (!sessionUpdates) {
+      return
+    }
+    sessionUpdates.delete(userId)
+    if (sessionUpdates.size === 0) {
+      this.pendingUpdates.delete(sessionId)
+      const timer = this.batchTimers.get(sessionId)
+      if (timer) {
+        clearTimeout(timer)
+        this.batchTimers.delete(sessionId)
+      }
     }
   }
 

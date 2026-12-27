@@ -18,12 +18,14 @@ import { useCanvasStore } from '../features/canvas/store'
 import { MiniMap } from '../features/minimap'
 import { Navigation, SearchBarModal, useCameraFlight } from '../features/navigation'
 import { LeftPanel, RightPanel } from '../features/panels'
+import { useCollaboration } from '../features/collaboration'
 import { HUD } from '../features/navigation/HUD'
 import {
   useGlobalSearchShortcut,
   useGlobalKeyboardShortcuts,
   useCanvasUrlSync,
 } from '../shared/hooks'
+import { useSharedViewpointLink } from '../features/viewpoints'
 import { useUIStore } from '../shared/stores/uiStore'
 import { useExportStore } from '../features/export/store'
 import { workspaces, codebases, graph } from '../shared/api/endpoints'
@@ -40,6 +42,7 @@ export function WorkspacePage() {
   const [importError, setImportError] = useState<string | null>(null)
   const [showSuccess, setShowSuccess] = useState(false)
   const [selectedCodebaseId, setSelectedCodebaseId] = useState<string | null>(null)
+  const [selectedRepositoryId, setSelectedRepositoryId] = useState<string | null>(null)
   const [listRefreshTrigger, setListRefreshTrigger] = useState(0)
 
   // ParseResult state (from canvas store)
@@ -69,8 +72,15 @@ export function WorkspacePage() {
   // Sync camera position and active layout to/from URL
   useCanvasUrlSync()
 
+  // Open a shared viewpoint link; after the URL sync, so the shared camera wins
+  useSharedViewpointLink()
+
   // Camera flight animation for search results
-  const { flyToNode } = useCameraFlight()
+  const { flyToNode, cancelFlight } = useCameraFlight()
+
+  // Live collaboration: connects only while the user is in a session. A session is per codebase:
+  // camera positions only mean something in the layout of the codebase they were taken in.
+  useCollaboration(workspace?.id ?? null, selectedRepositoryId ?? undefined)
 
   // Global keyboard shortcuts (ESC, Home, C, ?, Ctrl+Shift+S)
   useGlobalKeyboardShortcuts({
@@ -132,9 +142,35 @@ export function WorkspacePage() {
     }
   }, [pendingCameraFlight, parseResult, flyToNode])
 
+  // Everything that arrives belongs to the workspace it was asked for. Each change of workspace
+  // (or leaving the page) starts a new generation, and answers of an older one are dropped.
+  const generationRef = useRef(0)
+  const lastIdRef = useRef<string | null>(null)
+
   useEffect(() => {
-    if (id) {
-      void loadWorkspace(id)
+    if (!id) return
+    const switching = lastIdRef.current !== null && lastIdRef.current !== id
+    lastIdRef.current = id
+
+    if (switching) {
+      cancelFlight()
+      setWorkspace(null)
+      setError(null)
+      setProcessingStatus(null)
+      setImportError(null)
+      setShowSuccess(false)
+      setSelectedCodebaseId(null)
+      setSelectedRepositoryId(null)
+      setPendingCameraFlight(false)
+      loadedForCompletedRef.current = false
+      // The hold belongs to the link's own page; a switch ends it
+      useCanvasStore.getState().setHoldCameraForSharedLink(false)
+    }
+
+    void loadWorkspace(id, generationRef.current)
+    return () => {
+      generationRef.current += 1
+      useCanvasStore.getState().clearWorkspaceData()
     }
   }, [id])
 
@@ -169,19 +205,21 @@ export function WorkspacePage() {
     }
   }, [id, processingStatus]) // Intentionally excluding loadParseResult to prevent loops
 
-  const loadWorkspace = async (workspaceId: string) => {
+  const loadWorkspace = async (workspaceId: string, generation = generationRef.current) => {
     try {
       setLoading(true)
       const data = await workspaces.get(workspaceId)
+      if (generation !== generationRef.current) return
       setWorkspace(data)
 
       // Load parse result from codebases
-      await loadParseResult(workspaceId)
+      await loadParseResult(workspaceId, undefined, generation)
     } catch (err) {
+      if (generation !== generationRef.current) return
       setError('Failed to load workspace')
       console.error(err)
     } finally {
-      setLoading(false)
+      if (generation === generationRef.current) setLoading(false)
     }
   }
 
@@ -191,71 +229,78 @@ export function WorkspacePage() {
     }
   }
 
-  const loadParseResult = useCallback(async (workspaceId: string, codebaseId?: string) => {
-    try {
-      // Get codebases for this workspace
-      const codebasesList = await codebases.list(workspaceId)
+  const loadParseResult = useCallback(
+    async (workspaceId: string, codebaseId?: string, generation = generationRef.current) => {
+      const stale = () => generation !== generationRef.current
+      try {
+        // Get codebases for this workspace
+        const codebasesList = await codebases.list(workspaceId)
+        if (stale()) return
 
-      // Trigger CodebaseList refresh
-      setListRefreshTrigger((prev) => prev + 1)
+        // Trigger CodebaseList refresh
+        setListRefreshTrigger((prev) => prev + 1)
 
-      // Find the codebase to load
-      let completedCodebase
-      if (codebaseId) {
-        // Load specific codebase if ID provided
-        completedCodebase = codebasesList.codebases?.find(
-          (cb) => cb.codebaseId === codebaseId && cb.status === 'completed' && cb.repositoryId
-        )
-      } else {
-        // Find the first completed codebase with a repository
-        completedCodebase = codebasesList.codebases?.find(
-          (cb) => cb.status === 'completed' && cb.repositoryId
-        )
-      }
-
-      if (completedCodebase) {
-        // Update selected codebase ID
-        setSelectedCodebaseId(completedCodebase.codebaseId)
-      }
-
-      if (completedCodebase?.repositoryId) {
-        // Fetch the parse result for this repository
-        const result = await graph.getParseResult(completedCodebase.repositoryId)
-        setParseResult(result)
-        setExportRepositoryId(completedCodebase.repositoryId)
-        setProcessingStatus('completed')
-        setImportError(null)
-        // Show success notification
-        setShowSuccess(true)
-      } else {
-        // Check for failed codebases
-        const failedCodebase = codebasesList.codebases?.find((cb) => cb.status === 'failed')
-
-        if (failedCodebase) {
-          setProcessingStatus('failed')
-          setImportError(failedCodebase.error || 'Failed to import codebase')
-        } else {
-          // Check if there's a processing codebase
-          const processingCodebase = codebasesList.codebases?.find(
-            (cb) => cb.status === 'pending' || cb.status === 'processing'
+        // Find the codebase to load
+        let completedCodebase
+        if (codebaseId) {
+          // Load specific codebase if ID provided
+          completedCodebase = codebasesList.codebases?.find(
+            (cb) => cb.codebaseId === codebaseId && cb.status === 'completed' && cb.repositoryId
           )
+        } else {
+          // Find the first completed codebase with a repository
+          completedCodebase = codebasesList.codebases?.find(
+            (cb) => cb.status === 'completed' && cb.repositoryId
+          )
+        }
 
-          if (processingCodebase) {
-            // Update status indicator - polling will happen via useEffect
-            setProcessingStatus(processingCodebase.status)
-            setImportError(null)
+        if (completedCodebase) {
+          // Update selected codebase ID
+          setSelectedCodebaseId(completedCodebase.codebaseId)
+          setSelectedRepositoryId(completedCodebase.repositoryId ?? null)
+        }
+
+        if (completedCodebase?.repositoryId) {
+          // Fetch the parse result for this repository
+          const result = await graph.getParseResult(completedCodebase.repositoryId)
+          if (stale()) return
+          setParseResult(result)
+          setExportRepositoryId(completedCodebase.repositoryId)
+          setProcessingStatus('completed')
+          setImportError(null)
+          // Show success notification
+          setShowSuccess(true)
+        } else {
+          // Check for failed codebases
+          const failedCodebase = codebasesList.codebases?.find((cb) => cb.status === 'failed')
+
+          if (failedCodebase) {
+            setProcessingStatus('failed')
+            setImportError(failedCodebase.error || 'Failed to import codebase')
           } else {
-            // No codebases at all
-            setProcessingStatus(null)
-            setImportError(null)
+            // Check if there's a processing codebase
+            const processingCodebase = codebasesList.codebases?.find(
+              (cb) => cb.status === 'pending' || cb.status === 'processing'
+            )
+
+            if (processingCodebase) {
+              // Update status indicator - polling will happen via useEffect
+              setProcessingStatus(processingCodebase.status)
+              setImportError(null)
+            } else {
+              // No codebases at all
+              setProcessingStatus(null)
+              setImportError(null)
+            }
           }
         }
+      } catch (err) {
+        console.error('Failed to load graph data:', err)
+        // Don't set error state - just log it (workspace can load without graph)
       }
-    } catch (err) {
-      console.error('Failed to load graph data:', err)
-      // Don't set error state - just log it (workspace can load without graph)
-    }
-  }, []) // Empty dependencies - function is stable
+    },
+    []
+  ) // Empty dependencies - function is stable
 
   if (loading) {
     return (

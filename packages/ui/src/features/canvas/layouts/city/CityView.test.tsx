@@ -834,5 +834,20 @@ describe('CityView', () => {
       const buildings = queryAllByTestId(/^(class-building|function-shop|building)-/)
       expect(buildings.length).toBe(0)
     })
+
+    it('draws no atmosphere overlays when the above-ground layer is off', () => {
+      const graph = createTestGraph()
+      setupPositions(graph)
+      useCanvasStore.getState().setLodLevel(3)
+      useCanvasStore.getState().toggleAtmosphereOverlay('smog')
+
+      const on = render(<CityView />)
+      expect(on.container.querySelector('[name="city-atmosphere"]')).not.toBeNull()
+      on.unmount()
+
+      useCanvasStore.getState().toggleLayer('aboveGround')
+      const off = render(<CityView />)
+      expect(off.container.querySelector('[name="city-atmosphere"]')).toBeNull()
+    })
   })
 })

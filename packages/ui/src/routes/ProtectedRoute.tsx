@@ -6,8 +6,9 @@
  * In production mode, requires valid JWT token
  */
 
-import { Navigate } from 'react-router'
+import { Navigate, useLocation } from 'react-router'
 import { isAuthenticated } from '../shared/api/auth'
+import { buildLoginRedirect } from './returnTo'
 
 interface ProtectedRouteProps {
   children: React.ReactNode
@@ -27,6 +28,7 @@ interface ProtectedRouteProps {
  * - Test mode: Can skip auth with skipAuth prop
  */
 export function ProtectedRoute({ children, skipAuth }: ProtectedRouteProps) {
+  const location = useLocation()
   // Skip auth check when explicitly set (for tests)
   if (skipAuth) {
     return <>{children}</>
@@ -35,7 +37,7 @@ export function ProtectedRoute({ children, skipAuth }: ProtectedRouteProps) {
   // Check authentication (handles dev mode automatically)
   if (!isAuthenticated()) {
     // Redirect to login if not authenticated
-    return <Navigate to="/login" replace />
+    return <Navigate to={buildLoginRedirect(location)} replace />
   }
 
   return <>{children}</>

@@ -4,7 +4,7 @@ user_name: 'Brian'
 date: '2025-12-29'
 sections_completed: ['technology_stack', 'implementation_rules', 'naming_conventions', 'patterns', 'testing', 'anti_patterns']
 existing_patterns_found: 20
-source_documents: ['/Users/brianmehrman/projects/diagram_builder/_bmad-output/planning-artifacts/architecture.md']
+source_documents: ['docs/architecture.md']
 ---
 
 # Project Context for AI Agents
@@ -55,7 +55,7 @@ _This file contains critical rules and patterns that AI agents must follow when 
 ### MUST Follow These Rules
 
 1. **Always Read Architecture Document First**
-   - Architecture document: `/Users/brianmehrman/projects/diagram_builder/_bmad-output/planning-artifacts/architecture.md`
+   - Architecture document: `docs/architecture.md`
    - ALL technology decisions, patterns, and structures are documented there
    - Check the document before making ANY architectural decisions
 
@@ -437,4 +437,4 @@ MATCH (r:Repository)-[:CONTAINS]->(f:File)
 ---
 
 **Last Updated:** 2025-12-29
-**Source:** Architecture document at `/Users/brianmehrman/projects/diagram_builder/_bmad-output/planning-artifacts/architecture.md`
+**Source:** Architecture document at `docs/architecture.md`

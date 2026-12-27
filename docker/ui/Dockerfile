@@ -39,15 +39,18 @@ RUN npm run build -w @diagram-builder/core && \
 # =============================================================================
 FROM nginx:1.27-alpine3.21 AS runtime
 
-# Remove default nginx config
-RUN rm /etc/nginx/conf.d/default.conf
+# The nginx image fills in templates at start: /etc/nginx/templates/*.template becomes
+# /etc/nginx/conf.d/*.conf with environment variables substituted. Only variables starting with
+# API_ are substituted, so nginx's own $host, $scheme and so on stay as they are.
+ENV API_UPSTREAM=api:8741 \
+    NGINX_ENVSUBST_FILTER=^API_
 
 COPY --from=builder /app/packages/ui/dist /usr/share/nginx/html
-COPY docker/ui/nginx.conf /etc/nginx/conf.d/default.conf
+COPY docker/ui/nginx.conf /etc/nginx/templates/default.conf.template
 
 EXPOSE 80
 
 HEALTHCHECK --interval=30s --timeout=5s --start-period=10s --retries=3 \
-  CMD wget -qO- http://localhost/ || exit 1
+  CMD wget -qO- http://127.0.0.1/ || exit 1
 
 CMD ["nginx", "-g", "daemon off;"]

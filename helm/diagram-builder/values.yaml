@@ -16,6 +16,13 @@ api:
     limits:
       cpu: "1"
       memory: 1Gi
+  # Scratch space, because the root filesystem is read-only. A Git import clones into /tmp, so
+  # it must hold IMPORT_CONCURRENCY clones of up to MAX_REPO_SIZE_MB each (default 2 x 500 MB)
+  # with room for what the parser writes. A pod that fills it is evicted.
+  tmp:
+    sizeLimit: 2Gi
+  logs:
+    sizeLimit: 256Mi
   hpa:
     enabled: true
     minReplicas: 2
@@ -28,10 +35,21 @@ api:
     otelServiceName: diagram-builder-api
     otelServiceVersion: "1.0.0"
     corsOrigin: "https://example.com"
+    # Number of proxies in front of the API; the ingress is one. Leave empty to trust none.
+    trustProxy: "1"
+    # Git hosts imports may clone from, comma-separated. Empty: github.com, gitlab.com, bitbucket.org
+    allowedGitHosts: ""
+    # Folders local imports may read, comma-separated. Empty: no local imports in production
+    localImportRoots: ""
+    # Imports that run at once in each API pod; the rest wait, shown as pending
+    importConcurrency: "2"
   secrets:
-    jwtSecret: "changeme"
+    jwtSecret: "changeme" # at least 32 characters in production
     neo4jPassword: "changeme"
     redisPassword: ""
+    # The only account until real user accounts exist. Required when nodeEnv is production.
+    testUserEmail: ""
+    testUserPassword: ""
 
 ui:
   replicaCount: 2
@@ -77,7 +95,9 @@ neo4j:
     minimumClusterSize: 1
   volumes:
     data:
-      mode: volume
+      # A volume from the cluster's default storage class. (mode: volume would need an existing
+      # claim under volumes.data.volume and renders broken YAML without one.)
+      mode: defaultStorageClass
 
 # Subchart: redis
 redis:

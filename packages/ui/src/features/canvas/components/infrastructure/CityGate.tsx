@@ -5,9 +5,9 @@
  */
 
 import { useState } from 'react'
-import { Text } from '@react-three/drei'
 import { useCanvasStore } from '../../store'
 import type { InfrastructureProps } from './types'
+import { LabelText } from '../labels/LabelText'
 
 const PILLAR_COLOR = '#78716c'
 const ARCH_COLOR = '#a8a29e'
@@ -84,7 +84,7 @@ export function CityGate({ node, position }: InfrastructureProps) {
         <sphereGeometry args={[0.3, 16, 8]} />
         <meshStandardMaterial color={ARCH_COLOR} roughness={0.4} metalness={0.5} />
       </mesh>
-      <Text
+      <LabelText
         position={[0, PILLAR_H + ARCH_H + 1, 0]}
         fontSize={0.3}
         color="#a78bfa"
@@ -94,7 +94,7 @@ export function CityGate({ node, position }: InfrastructureProps) {
         outlineColor="#000000"
       >
         {label}
-      </Text>
+      </LabelText>
     </group>
   )
 }

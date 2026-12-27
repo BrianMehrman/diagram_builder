@@ -13,7 +13,6 @@
  */
 
 import { useMemo, type JSX } from 'react'
-import { Text } from '@react-three/drei'
 import { useCanvasStore } from '../../store'
 import { LodController } from '../../components/LodController'
 import { useBasic3DLayout } from './useBasic3DLayout'
@@ -22,6 +21,7 @@ import { Basic3DEdge } from './Basic3DEdge'
 import { ClusterLayer } from './ClusterLayer'
 import { isEdgeVisibleForLod } from '../../views/wireUtils'
 import { isNodeVisibleAtLod } from './basic3dShapes'
+import { LabelText } from '../../components/labels/LabelText'
 
 export function Basic3DView() {
   const selectedNodeId = useCanvasStore((s) => s.selectedNodeId)
@@ -44,9 +44,15 @@ export function Basic3DView() {
     return (
       <group name="basic3d-loading">
         <LodController />
-        <Text position={[0, 0, 0]} fontSize={2} color="#888888" anchorX="center" anchorY="middle">
+        <LabelText
+          position={[0, 0, 0]}
+          fontSize={2}
+          color="#888888"
+          anchorX="center"
+          anchorY="middle"
+        >
           Loading…
-        </Text>
+        </LabelText>
       </group>
     )
   }

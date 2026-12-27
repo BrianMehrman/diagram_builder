@@ -32,6 +32,7 @@ import {
   retryCodebaseImport,
 } from '../services/codebase-service'
 import { ValidationError, NotFoundError, ForbiddenError } from '../errors'
+import { assertWorkspaceMember } from '../services/access-control'
 import { asyncHandler } from '../utils/async-handler'
 import type {
   CreateWorkspaceInput,
@@ -43,6 +44,7 @@ import type {
 } from '../types/workspace'
 import type { CreateCodebaseInput, CodebaseType, CodebaseCredentials } from '../types/codebase'
 import { logger } from '../logger'
+import { toCodebaseResponse } from './codebase-response'
 
 const workspacesRouter = Router()
 
@@ -473,20 +475,11 @@ workspacesRouter.post(
       ...(credentials && { credentials }),
     }
 
+    await assertWorkspaceMember(workspaceId, userId)
+
     const codebase = await importCodebase(workspaceId, userId, input)
 
-    res.status(201).json({
-      codebaseId: codebase.id,
-      workspaceId: codebase.workspaceId,
-      source: codebase.source,
-      type: codebase.type,
-      ...(codebase.branch && { branch: codebase.branch }),
-      status: codebase.status,
-      importedAt: codebase.importedAt,
-      ...(codebase.error && { error: codebase.error }),
-      ...(codebase.unparsedFileCount && { unparsedFileCount: codebase.unparsedFileCount }),
-      ...(codebase.repositoryId && { repositoryId: codebase.repositoryId }),
-    })
+    res.status(201).json(toCodebaseResponse(codebase))
   })
 )
 
@@ -509,22 +502,13 @@ workspacesRouter.get(
       throw new ValidationError('Invalid request', 'User ID not found in token')
     }
 
+    await assertWorkspaceMember(workspaceId, userId)
+
     const codebases = await listWorkspaceCodebases(workspaceId)
 
     res.json({
       count: codebases.length,
-      codebases: codebases.map((c) => ({
-        codebaseId: c.id,
-        workspaceId: c.workspaceId,
-        source: c.source,
-        type: c.type,
-        ...(c.branch && { branch: c.branch }),
-        status: c.status,
-        importedAt: c.importedAt,
-        ...(c.error && { error: c.error }),
-        ...(c.unparsedFileCount && { unparsedFileCount: c.unparsedFileCount }),
-        ...(c.repositoryId && { repositoryId: c.repositoryId }),
-      })),
+      codebases: codebases.map(toCodebaseResponse),
     })
   })
 )
@@ -552,20 +536,11 @@ workspacesRouter.get(
       throw new ValidationError('Invalid request', 'User ID not found in token')
     }
 
+    await assertWorkspaceMember(workspaceId, userId)
+
     const codebase = await getCodebaseById(workspaceId, codebaseId)
 
-    res.json({
-      codebaseId: codebase.id,
-      workspaceId: codebase.workspaceId,
-      source: codebase.source,
-      type: codebase.type,
-      ...(codebase.branch && { branch: codebase.branch }),
-      status: codebase.status,
-      importedAt: codebase.importedAt,
-      ...(codebase.error && { error: codebase.error }),
-      ...(codebase.unparsedFileCount && { unparsedFileCount: codebase.unparsedFileCount }),
-      ...(codebase.repositoryId && { repositoryId: codebase.repositoryId }),
-    })
+    res.json(toCodebaseResponse(codebase))
   })
 )
 
@@ -591,6 +566,8 @@ workspacesRouter.delete(
     if (!userId) {
       throw new ValidationError('Invalid request', 'User ID not found in token')
     }
+
+    await assertWorkspaceMember(workspaceId, userId)
 
     await deleteCodebase(workspaceId, codebaseId)
 
@@ -620,6 +597,8 @@ workspacesRouter.patch(
     if (!userId) {
       throw new ValidationError('Invalid request', 'User ID not found in token')
     }
+
+    await assertWorkspaceMember(workspaceId, userId)
 
     const result = await retryCodebaseImport(workspaceId, codebaseId)
 

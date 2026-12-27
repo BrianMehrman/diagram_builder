@@ -11,7 +11,7 @@ import path from 'node:path'
 import { test, expect } from '../support/fixtures'
 import type { Page, APIResponse } from '@playwright/test'
 
-const API_BASE_URL = 'http://localhost:8741/api'
+const API_BASE_URL = process.env.API_BASE_URL || 'http://localhost:8741/api'
 
 type ImportType = 'git' | 'local'
 type CodebaseStatus = 'pending' | 'processing' | 'completed' | 'failed'
@@ -106,6 +106,9 @@ const submitGitImport = async (page: Page) => {
   await dialog.getByRole('button', { name: /^import$/i }).click()
   return dialog
 }
+
+/** These tests clone a real repository, and the dialog polls every 2 s, so allow a slow network */
+const IMPORT_TIMEOUT_MS = 30000
 
 test.describe('Codebase Import @P1', () => {
   test.beforeEach(async ({ page, testWorkspace }) => {
@@ -260,7 +263,7 @@ test.describe('Codebase Import @P1', () => {
 
     // Modal should close after successful import (3 second delay in component)
     await expect(page.locator('[role="dialog"]').or(page.locator('.modal'))).not.toBeVisible({
-      timeout: 5000,
+      timeout: IMPORT_TIMEOUT_MS,
     })
 
     // THEN: 3D Canvas should be visible
@@ -514,7 +517,7 @@ test.describe('Codebase Import @P1', () => {
     // Wait for modal to close and import to complete
     await page.waitForTimeout(500)
     await expect(page.locator('[role="dialog"]').or(page.locator('.modal'))).not.toBeVisible({
-      timeout: 5000,
+      timeout: IMPORT_TIMEOUT_MS,
     })
 
     // Wait for canvas to be visible
@@ -797,7 +800,7 @@ test.describe('Codebase Import @P1', () => {
     // Wait for modal to close
     await page.waitForTimeout(500)
     await expect(page.locator('[role="dialog"]').or(page.locator('.modal'))).not.toBeVisible({
-      timeout: 5000,
+      timeout: IMPORT_TIMEOUT_MS,
     })
 
     // THEN: Get workspace ID and fetch codebases

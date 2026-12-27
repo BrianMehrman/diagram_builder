@@ -111,6 +111,31 @@ describe.skipIf(process.env.NEO4J_INTEGRATION !== '1')('graph storage (real Neo4
     expect(graph?.edges.map((e) => e.id).sort()).toEqual(['e-calls', 'e-exports'])
   })
 
+  it('stores a method-to-method call and reads it back with its uncertain flag', async () => {
+    const graph = sampleGraph()
+    const other = 'method:/it/a.ts:A.step'
+    graph.nodes.push({
+      id: other,
+      type: 'method',
+      position: { x: 0, y: 0, z: 0 },
+      lod: 3,
+      parentId: CLASS,
+      metadata: { label: 'A.step', path: '/it/a.ts' },
+    })
+    graph.edges.push({
+      id: 'e-method-call',
+      source: METHOD,
+      target: other,
+      type: 'calls',
+      lod: 3,
+      metadata: { properties: { callee: 'step', line: 4, uncertain: true } },
+    })
+    await storeGraph(repoA, graph)
+    const edge = (await getFullGraph(repoA))?.edges.find((e) => e.id === 'e-method-call')
+    expect(edge).toMatchObject({ source: METHOD, target: other, type: 'calls' })
+    expect(edge?.metadata.properties).toEqual({ callee: 'step', line: 4, uncertain: true })
+  })
+
   it('round-trips code metrics, keeping zeros and omitting absent values', async () => {
     await storeGraph(repoA, sampleGraph())
     const nodes = (await getFullGraph(repoA))?.nodes ?? []
@@ -124,6 +149,39 @@ describe.skipIf(process.env.NEO4J_INTEGRATION !== '1')('graph storage (real Neo4
     })
     expect(byId.get(METHOD)).not.toHaveProperty('loc')
     expect(byId.get(METHOD)).not.toHaveProperty('location')
+  })
+
+  it('round-trips indicator data: false and 0 are kept, absent stays absent', async () => {
+    const graph = sampleGraph()
+    const [file, cls, method] = graph.nodes
+    file!.metadata.properties = { isExported: true, changeCount: 0, testCoverage: 0 }
+    cls!.metadata.properties = {
+      ...cls!.metadata.properties,
+      isExported: false,
+      isDeprecated: true,
+      changeCount: 7,
+      testCoverage: 62.5,
+    }
+    method!.metadata.properties = { visibility: 'public', isDeprecated: false }
+    await storeGraph(repoA, graph)
+
+    const byId = new Map(((await getFullGraph(repoA))?.nodes ?? []).map((n) => [n.id, n.metadata]))
+
+    expect(byId.get(FILE)?.properties).toMatchObject({
+      isExported: true,
+      changeCount: 0,
+      testCoverage: 0,
+    })
+    expect(byId.get(CLASS)?.properties).toMatchObject({
+      isExported: false,
+      isDeprecated: true,
+      changeCount: 7,
+      testCoverage: 62.5,
+    })
+    expect(byId.get(METHOD)?.properties).toMatchObject({ isDeprecated: false })
+    expect(byId.get(METHOD)?.properties).not.toHaveProperty('changeCount')
+    expect(byId.get(METHOD)?.properties).not.toHaveProperty('testCoverage')
+    expect(byId.get(FILE)?.properties).not.toHaveProperty('isDeprecated')
   })
 
   it('counts total lines once when classes sit inside files', async () => {

@@ -17,9 +17,12 @@ const log = createModuleLogger('neo4j')
 
 const CODE_ELEMENT_LABELS = ['File', 'Class', 'Function', 'Method', 'Interface']
 
+const SCHEMA_ATTEMPTS = 10
+const SCHEMA_RETRY_MS = 50
+
 /**
  * Initialize database with constraints and indexes
- * Safe to run multiple times (idempotent)
+ * Safe to run multiple times (idempotent), and from several processes at once
  */
 export async function initializeDatabase(): Promise<void> {
   log.info('initializing Neo4j database')
@@ -37,6 +40,34 @@ export async function initializeDatabase(): Promise<void> {
       error: error instanceof Error ? error.message : String(error),
     })
     throw error
+  }
+}
+
+/**
+ * True when another process is changing the schema at the same moment. IF NOT EXISTS does not
+ * prevent this: two API replicas on an empty database can deadlock or both create one index.
+ */
+function isSchemaRace(error: unknown): boolean {
+  if (!(error instanceof Error) || !('code' in error)) return false
+  return (
+    error.code === 'Neo.TransientError.Transaction.DeadlockDetected' ||
+    error.code === 'Neo.ClientError.Schema.EquivalentSchemaRuleAlreadyExists'
+  )
+}
+
+/** Run an idempotent schema statement, again if another process got in the way. */
+async function runSchemaStatement(cypher: string): Promise<void> {
+  for (let attempt = 1; ; attempt++) {
+    try {
+      await runQuery(cypher)
+      return
+    } catch (error) {
+      if (attempt >= SCHEMA_ATTEMPTS || !isSchemaRace(error)) throw error
+      log.info('schema changed by another process, retrying', { attempt })
+      // The random part keeps replicas that collided from colliding again
+      const delay = SCHEMA_RETRY_MS * attempt * (0.5 + Math.random())
+      await new Promise((resolve) => setTimeout(resolve, delay))
+    }
   }
 }
 
@@ -60,7 +91,7 @@ async function createConstraints(): Promise<void> {
   }
 
   for (const constraint of constraints) {
-    await runQuery(constraint)
+    await runSchemaStatement(constraint)
   }
 
   log.info('constraints created')
@@ -81,7 +112,7 @@ async function dropLegacyConstraints(): Promise<void> {
   )
 
   for (const { name } of legacy) {
-    await runQuery(`DROP CONSTRAINT \`${name}\` IF EXISTS`)
+    await runSchemaStatement(`DROP CONSTRAINT \`${name}\` IF EXISTS`)
     log.info('legacy constraint dropped', { name })
   }
 }
@@ -98,7 +129,7 @@ async function createIndexes(): Promise<void> {
   ]
 
   for (const index of indexes) {
-    await runQuery(index)
+    await runSchemaStatement(index)
   }
 
   log.info('indexes created')

@@ -2,7 +2,7 @@
  * Authentication Tests
  */
 
-import { describe, it, expect, beforeEach, vi } from 'vitest'
+import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest'
 import {
   setToken,
   getToken,
@@ -145,5 +145,41 @@ describe('auth', () => {
 
       clearToken()
     })
+  })
+})
+
+describe('development sign-in switch', () => {
+  afterEach(() => {
+    vi.unstubAllEnvs()
+    vi.resetModules()
+    window.sessionStorage.clear()
+  })
+
+  async function load(mode: string) {
+    vi.stubEnv('MODE', mode)
+    vi.resetModules()
+    return import('./auth')
+  }
+
+  it('signs in automatically in development', async () => {
+    const mod = await load('development')
+    expect(mod.isAuthenticated()).toBe(true)
+  })
+
+  it('can be switched off for a tab, which leaves the visitor signed out', async () => {
+    window.sessionStorage.setItem('diagram-builder:dev-auth', 'off')
+    const mod = await load('development')
+    expect(mod.isDevModeAuth()).toBe(false)
+    expect(mod.isAuthenticated()).toBe(false)
+    mod.setToken('t')
+    expect(mod.isAuthenticated()).toBe(true)
+  })
+
+  it('is ignored outside development', async () => {
+    window.sessionStorage.setItem('diagram-builder:dev-auth', 'off')
+    const mod = await load('production')
+    expect(mod.isAuthenticated()).toBe(false)
+    mod.setToken('t')
+    expect(mod.isAuthenticated()).toBe(true)
   })
 })

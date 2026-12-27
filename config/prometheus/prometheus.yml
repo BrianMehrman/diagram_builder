@@ -14,5 +14,5 @@ scrape_configs:
 
   - job_name: diagram-builder-parser
     static_configs:
-      - targets: ['parser:9465']
+      - targets: ['api:9465'] # imports run in the API container; there is no parser service
     metrics_path: /metrics

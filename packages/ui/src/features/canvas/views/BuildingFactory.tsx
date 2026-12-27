@@ -41,7 +41,7 @@ export function createBuildingElementAtOrigin(
   baseClassIds?: Set<string>
 ): React.JSX.Element {
   const origin = { x: 0, y: 0, z: 0 }
-  const props = { key: `inner-${node.id}`, node, position: origin }
+  const props = { node, position: origin }
   const classMethods = methodsByClass.get(node.id)
   const classExtras = encodingOptions ? { encodingOptions } : {}
   const nodeIsBase = baseClassIds?.has(node.id) ?? false
@@ -51,11 +51,14 @@ export function createBuildingElementAtOrigin(
   const isAbstract = node.metadata.properties?.isAbstract === true
   switch (node.type) {
     case 'class':
-      if (isAbstract) return <AbstractBuilding {...props} {...methodProps} graph={graph} />
+      if (isAbstract)
+        return (
+          <AbstractBuilding key={`inner-${node.id}`} {...props} {...methodProps} graph={graph} />
+        )
       return nodeIsBase ? (
-        <BaseClassBuilding {...props} {...methodProps} graph={graph} />
+        <BaseClassBuilding key={`inner-${node.id}`} {...props} {...methodProps} graph={graph} />
       ) : (
-        <ClassBuilding {...props} {...methodProps} graph={graph} />
+        <ClassBuilding key={`inner-${node.id}`} {...props} {...methodProps} graph={graph} />
       )
     default:
       return (
@@ -88,7 +91,7 @@ export function createBuildingElement(
   encodingOptions?: EncodedHeightOptions,
   baseClassIds?: Set<string>
 ): React.JSX.Element {
-  const props = { key: node.id, node, position }
+  const props = { node, position }
   const hasNested = CONTAINER_TYPES.has(node.type) && nestedMap.has(node.id)
   const classMethods = methodsByClass.get(node.id)
   const classExtras = encodingOptions ? { encodingOptions } : {}
@@ -102,26 +105,26 @@ export function createBuildingElement(
   switch (node.type) {
     case 'class':
       if (isAbstractNode) {
-        building = <AbstractBuilding {...props} {...methodProps} graph={graph} />
+        building = <AbstractBuilding key={node.id} {...props} {...methodProps} graph={graph} />
       } else {
         building = nodeIsBase ? (
-          <BaseClassBuilding {...props} {...methodProps} graph={graph} />
+          <BaseClassBuilding key={node.id} {...props} {...methodProps} graph={graph} />
         ) : (
-          <ClassBuilding {...props} {...methodProps} graph={graph} />
+          <ClassBuilding key={node.id} {...props} {...methodProps} graph={graph} />
         )
       }
       break
     case 'function':
-      building = <FunctionShop {...props} {...classExtras} graph={graph} />
+      building = <FunctionShop key={node.id} {...props} {...classExtras} graph={graph} />
       break
     case 'interface':
-      building = <InterfaceBuilding {...props} {...methodProps} graph={graph} />
+      building = <InterfaceBuilding key={node.id} {...props} {...methodProps} graph={graph} />
       break
     case 'variable':
-      building = <VariableCrate {...props} graph={graph} />
+      building = <VariableCrate key={node.id} {...props} graph={graph} />
       break
     case 'enum':
-      building = <EnumCrate {...props} graph={graph} />
+      building = <EnumCrate key={node.id} {...props} graph={graph} />
       break
     default:
       building = (

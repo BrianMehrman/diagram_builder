@@ -38,11 +38,18 @@ const REPOSITORY_IDS = {
  * Safe to run multiple times (idempotent)
  */
 export async function seedDatabase(): Promise<void> {
+  // Sample data is for development and tests. A production database must not receive it.
+  if (process.env.NODE_ENV === 'production') {
+    log.info('sample data not seeded in production')
+    return
+  }
+
   log.info('seeding database')
 
   try {
     await seedWorkspaces()
     await seedRepositories()
+    await linkSeededRepositories()
     await seedGraphNodes()
     await seedViewpoints()
     await seedExportHistory()
@@ -230,6 +237,36 @@ async function seedWorkspaces(): Promise<void> {
   }
 
   log.info('workspaces seeded')
+}
+
+/** Which seeded workspace owns which seeded repositories */
+const WORKSPACE_REPOSITORIES: Record<string, string[]> = {
+  [WORKSPACE_IDS.MULTI_REPO]: [
+    REPOSITORY_IDS.SAMPLE_JS,
+    REPOSITORY_IDS.SAMPLE_TS,
+    REPOSITORY_IDS.SAMPLE_MULTI,
+  ],
+  [WORKSPACE_IDS.COLLAB]: [REPOSITORY_IDS.SAMPLE_TS],
+}
+
+/**
+ * Link seeded repositories to the workspaces that own them. Access to a repository follows this
+ * link (or a codebase's PARSED_INTO), never the `repositories` list on the workspace, which
+ * callers can write. MERGE, so databases seeded before this link existed get it on next start.
+ */
+async function linkSeededRepositories(): Promise<void> {
+  for (const [workspaceId, repositoryIds] of Object.entries(WORKSPACE_REPOSITORIES)) {
+    for (const repositoryId of repositoryIds) {
+      await runQuery(
+        `
+        MATCH (w:Workspace {id: $workspaceId})
+        MATCH (r:Repository {id: $repositoryId})
+        MERGE (w)-[:HAS_REPOSITORY]->(r)
+        `,
+        { workspaceId, repositoryId }
+      )
+    }
+  }
 }
 
 /**

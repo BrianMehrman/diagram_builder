@@ -5,9 +5,9 @@
  */
 
 import { useState } from 'react'
-import { Text } from '@react-three/drei'
 import { useCanvasStore } from '../../store'
 import type { InfrastructureProps } from './types'
+import { LabelText } from '../labels/LabelText'
 
 const BASE_COLOR = '#374151'
 const STACK_COLOR = '#78716c'
@@ -70,7 +70,7 @@ export function PowerStation({ node, position }: InfrastructureProps) {
         <cylinderGeometry args={[STACK_R, STACK_R, STACK_H, 12]} />
         <meshStandardMaterial color={STACK_COLOR} roughness={0.9} metalness={0.3} />
       </mesh>
-      <Text
+      <LabelText
         position={[0, BASE_H + STACK_H + 0.5, 0]}
         fontSize={0.3}
         color="#f97316"
@@ -80,7 +80,7 @@ export function PowerStation({ node, position }: InfrastructureProps) {
         outlineColor="#000000"
       >
         {label}
-      </Text>
+      </LabelText>
     </group>
   )
 }

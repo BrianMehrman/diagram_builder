@@ -44,8 +44,8 @@ neo4j:
     minimumClusterSize: 1
   volumes:
     data:
-      mode: volume
-      volume:
+      mode: dynamic
+      dynamic:
         storageClassName: hostpath
         requests:
           storage: 2Gi

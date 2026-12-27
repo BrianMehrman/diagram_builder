@@ -17,6 +17,7 @@ import {
   getParseResult,
 } from '../services/graph-service'
 import { ValidationError, NotFoundError } from '../errors'
+import { assertRepositoryAccess } from '../services/access-control'
 import { asyncHandler } from '../utils/async-handler'
 import { createViewResolver } from '@diagram-builder/core'
 import type { SemanticTier } from '@diagram-builder/core'
@@ -39,6 +40,8 @@ graphRouter.get(
 
     const start = Date.now()
     logger.info('Graph query request', { repoId, route: 'GET /:repoId' })
+
+    await assertRepositoryAccess(repoId, req.user?.userId)
 
     const graph = await getFullGraph(repoId)
 
@@ -76,6 +79,8 @@ graphRouter.get(
 
     const start = Date.now()
     logger.info('Graph query request', { repoId, route: 'GET /:repoId/node/:nodeId', nodeId })
+
+    await assertRepositoryAccess(repoId, req.user?.userId)
 
     const node = await getNodeDetails(repoId, nodeId)
 
@@ -118,6 +123,8 @@ graphRouter.get(
       nodeId,
     })
 
+    await assertRepositoryAccess(repoId, req.user?.userId)
+
     const dependencies = await getNodeDependencies(repoId, nodeId)
 
     logger.info('Graph query complete', {
@@ -146,6 +153,8 @@ graphRouter.get(
     const { repoId } = req.params
     if (!repoId) throw new ValidationError('Invalid request', 'Repository ID is required')
 
+    await assertRepositoryAccess(repoId, req.user?.userId)
+
     const result = await getParseResult(repoId)
     if (!result) throw new NotFoundError('Repository not found', `No graph data for ${repoId}`)
 
@@ -168,6 +177,8 @@ graphRouter.get(
     if (isNaN(tierNum) || tierNum < 0 || tierNum > 5) {
       throw new ValidationError('Invalid tier', 'Tier must be an integer between 0 and 5')
     }
+
+    await assertRepositoryAccess(repoId, req.user?.userId)
 
     const result = await getParseResult(repoId)
     if (!result) throw new NotFoundError('Repository not found', `No graph data for ${repoId}`)

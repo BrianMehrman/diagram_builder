@@ -1,6 +1,32 @@
 import { simpleGit } from 'simple-git'
+import fs from 'fs/promises'
 import os from 'os'
 import path from 'path'
+import { redactError, redactSecrets } from '../security/redact'
+import { validateBranchName } from '../security/url-validator'
+
+/**
+ * Git settings applied to every clone:
+ * - redirects are not followed, so an allowed host cannot send git to another one
+ * - the `ext` transport (runs a command) and the `file` transport (reads local paths) are off
+ */
+export function hardenedGitConfig(): string[] {
+  return ['http.followRedirects=false', 'protocol.ext.allow=never', 'protocol.file.allow=never']
+}
+
+/** simple-git refuses `protocol.*` settings unless told they come from us and not from a caller */
+export function gitOptions(): {
+  config: string[]
+  allowConfig: string[]
+  unsafe: { allowUnsafeProtocolOverride: true }
+} {
+  return {
+    config: hardenedGitConfig(),
+    // Ours, so simple-git need not warn that they are not on its list of known-safe keys
+    allowConfig: ['http.followRedirects'],
+    unsafe: { allowUnsafeProtocolOverride: true },
+  }
+}
 
 /**
  * Options for cloning a repository
@@ -12,6 +38,11 @@ export interface CloneOptions {
   targetDir?: string
   /** Clone depth (1 for shallow clone) */
   depth?: number
+  /**
+   * Keep this many days of history, without file contents (a blobless clone), so churn can be
+   * counted. Used instead of `depth`. If the server cannot do it, the clone is retried at depth 1.
+   */
+  historyDays?: number
   /** Authentication configuration */
   auth?: {
     /** OAuth token */
@@ -31,8 +62,28 @@ export interface CloneOptions {
 export async function cloneRepository(url: string, options: CloneOptions = {}): Promise<string> {
   const targetPath = options.targetDir || generateTempPath()
   const depth = options.depth ?? 1 // Default to shallow clone
+  const secrets = [options.auth?.token]
 
-  const git = simpleGit()
+  if (options.branch) {
+    const branchError = validateBranchName(options.branch)
+    if (branchError) {
+      throw new Error(`Invalid branch name: ${branchError}`)
+    }
+  }
+
+  if (url.startsWith('-')) {
+    throw new Error('Invalid repository URL: must not start with "-"')
+  }
+
+  // Only remove what this call created: a clone into an existing directory must not delete it
+  const existedBefore = await fs.stat(targetPath).then(
+    () => true,
+    () => false
+  )
+
+  const git = simpleGit(gitOptions())
+
+  const withHistory = (options.historyDays ?? 0) > 0 && options.depth === undefined
 
   // Build clone options
   const cloneArgs: string[] = []
@@ -41,7 +92,10 @@ export async function cloneRepository(url: string, options: CloneOptions = {}): 
     cloneArgs.push('--branch', options.branch)
   }
 
-  if (depth > 0) {
+  if (withHistory) {
+    const since = new Date(Date.now() - (options.historyDays ?? 0) * 86400_000).toISOString()
+    cloneArgs.push('--filter=blob:none', `--shallow-since=${since}`, '--no-tags')
+  } else if (depth > 0) {
     cloneArgs.push('--depth', depth.toString())
   }
 
@@ -53,11 +107,31 @@ export async function cloneRepository(url: string, options: CloneOptions = {}): 
   }
 
   try {
-    await git.clone(authUrl, targetPath, cloneArgs)
+    try {
+      await git.clone(authUrl, targetPath, cloneArgs)
+    } catch (error) {
+      // The server may not offer partial clones, or have no commit in the window
+      if (!withHistory || !/shallow|filter|no commits selected/i.test(String(error))) throw error
+      await fs.rm(targetPath, { recursive: true, force: true }).catch(() => undefined)
+      const plain = cloneArgs.filter(
+        (arg) =>
+          !arg.startsWith('--filter') && !arg.startsWith('--shallow-since') && arg !== '--no-tags'
+      )
+      await git.clone(authUrl, targetPath, [...plain, '--depth', '1'])
+    }
+    if (authUrl !== url) {
+      // The clone remembers the URL it came from, token included
+      await simpleGit(targetPath, gitOptions()).remote(['set-url', 'origin', url])
+    }
     return targetPath
   } catch (error) {
-    const message = error instanceof Error ? error.message : String(error)
-    throw new Error(`Failed to clone repository ${url}: ${message}`)
+    // Do not leave a partial clone behind, and never let the token out in the message
+    if (!existedBefore) {
+      await fs.rm(targetPath, { recursive: true, force: true }).catch(() => undefined)
+    }
+    throw new Error(
+      `Failed to clone repository ${redactSecrets(url, secrets)}: ${redactError(error, secrets)}`
+    )
   }
 }
 
@@ -68,7 +142,7 @@ export async function cloneRepository(url: string, options: CloneOptions = {}): 
  * @returns Array of branch names
  */
 export async function listRemoteBranches(url: string): Promise<string[]> {
-  const git = simpleGit()
+  const git = simpleGit(gitOptions())
 
   try {
     const result = await git.listRemote(['--heads', url])
@@ -86,7 +160,9 @@ export async function listRemoteBranches(url: string): Promise<string[]> {
     return branches
   } catch (error) {
     const message = error instanceof Error ? error.message : String(error)
-    throw new Error(`Failed to list remote branches for ${url}: ${message}`)
+    throw new Error(
+      `Failed to list remote branches for ${redactSecrets(url)}: ${redactSecrets(message)}`
+    )
   }
 }
 
@@ -105,7 +181,7 @@ export async function cloneAtCommit(
 ): Promise<string> {
   const targetPath = targetDir || generateTempPath()
 
-  const git = simpleGit()
+  const git = simpleGit(gitOptions())
 
   try {
     // Clone without checking out
@@ -118,7 +194,7 @@ export async function cloneAtCommit(
     return targetPath
   } catch (error) {
     const message = error instanceof Error ? error.message : String(error)
-    throw new Error(`Failed to clone repository at commit ${commitSha}: ${message}`)
+    throw new Error(`Failed to clone repository at commit ${commitSha}: ${redactSecrets(message)}`)
   }
 }
 

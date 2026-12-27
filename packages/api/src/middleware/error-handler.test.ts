@@ -1,4 +1,14 @@
 import { describe, it, expect, vi } from 'vitest'
+
+const logged = vi.hoisted(() => ({ calls: [] as unknown[][] }))
+vi.mock('../logger', () => ({
+  createModuleLogger: () => ({
+    error: (...args: unknown[]) => void logged.calls.push(args),
+    warn: vi.fn(),
+    info: vi.fn(),
+    debug: vi.fn(),
+  }),
+}))
 import { Request, Response, NextFunction } from 'express'
 import { errorHandler } from './error-handler'
 import { ValidationError, NotFoundError } from '../errors'
@@ -136,5 +146,32 @@ describe('errorHandler', () => {
         type: 'https://diagram-builder.io/errors/CustomError',
       })
     )
+  })
+
+  it('never returns or logs credentials found in an error message', () => {
+    const err = new Error('clone failed for https://user:hunter2@github.com/a/b.git')
+    const res = mockResponse() as Response
+
+    errorHandler(err, mockRequest('/api/x') as Request, res, mockNext())
+
+    const body = JSON.stringify(vi.mocked(res.json).mock.calls[0]?.[0])
+    expect(body).not.toContain('hunter2')
+    expect(body).toContain('github.com')
+  })
+
+  it('does not log credentials found in a stack trace in development', () => {
+    const saved = process.env.NODE_ENV
+    process.env.NODE_ENV = 'development'
+    try {
+      const err = new Error('boom')
+      err.stack = 'Error: boom\n    at clone (https://user:hunter2@github.com/a/b.git)'
+      logged.calls.length = 0
+      const res = mockResponse() as Response
+      errorHandler(err, mockRequest('/x') as Request, res, mockNext())
+      expect(JSON.stringify(logged.calls)).not.toContain('hunter2')
+      expect(JSON.stringify(vi.mocked(res.json).mock.calls)).not.toContain('hunter2')
+    } finally {
+      process.env.NODE_ENV = saved
+    }
   })
 })

@@ -18,6 +18,12 @@ import { generateToken } from '../../auth/jwt'
 import { getDriver } from '../../database/neo4j-config'
 import type { IVMGraph } from '@diagram-builder/core'
 
+// Membership is covered in access-control.test.ts and routes/membership.test.ts
+vi.mock('../../services/access-control', () => ({
+  assertRepositoryAccess: vi.fn(async () => undefined),
+  assertWorkspaceMember: vi.fn(async () => undefined),
+}))
+
 // ---------------------------------------------------------------------------
 // Shared in-memory stores (defined before vi.mock so factories can close over them)
 // ---------------------------------------------------------------------------

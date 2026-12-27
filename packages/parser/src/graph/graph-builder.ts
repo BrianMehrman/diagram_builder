@@ -2,6 +2,7 @@ import { parseContent } from '../parser/file-parser'
 import { analyzeContent } from '../analysis/analyzer'
 import { resolveImports } from './import-resolver'
 import { extractFunctionCalls } from './call-extractor'
+import { buildCallIndex, findCallerNode, resolveCall } from './call-resolver'
 import { extractInheritance } from './inheritance-extractor'
 import { DependencyGraph, type DependencyNode, type DependencyEdge } from './dependency-graph'
 import type { Language } from '../parser/parser-factory'
@@ -16,6 +17,8 @@ export interface GraphBuildInput {
   filePath: string
   /** File content */
   content: string
+  /** Set when the file was not read (for example it is over the size limit); the file is kept without contents */
+  skipReason?: string
 }
 
 /**
@@ -41,6 +44,7 @@ export function buildDependencyGraph(files: GraphBuildInput[]): DependencyGraph 
 
     let analysis
     try {
+      if (file.skipReason) throw new Error(file.skipReason)
       analysis = analyzeContent(file.content, language)
     } catch (err) {
       logger.warn('Failed to analyze file, creating minimal node', {
@@ -90,6 +94,7 @@ export function buildDependencyGraph(files: GraphBuildInput[]): DependencyGraph 
         loc: analysis.metrics.loc,
         complexity: analysis.metrics.maxComplexity,
         metrics: analysis.metrics,
+        isExported: analysis.declarations.hasExports,
       },
     }
     graph.addNode(fileNode)
@@ -107,6 +112,8 @@ export function buildDependencyGraph(files: GraphBuildInput[]): DependencyGraph 
           methodCount: classInfo.methods.length,
           properties: classInfo.properties.map((p) => p.name),
           isAbstract: classInfo.isAbstract,
+          isExported: analysis.declarations.exportedNames.has(classInfo.name),
+          isDeprecated: analysis.declarations.deprecatedNames.has(classInfo.name),
           ...classInfo.metrics,
         },
       }
@@ -139,6 +146,9 @@ export function buildDependencyGraph(files: GraphBuildInput[]): DependencyGraph 
             isConstructor: methodInfo.name === 'constructor',
             parameters: methodInfo.parameters.length,
             returnType: methodInfo.returnType,
+            isDeprecated: analysis.declarations.deprecatedMethods.has(
+              `${classInfo.name}.${methodInfo.name}`
+            ),
             ...methodInfo.metrics,
           },
         }
@@ -166,6 +176,8 @@ export function buildDependencyGraph(files: GraphBuildInput[]): DependencyGraph 
           parameters: functionInfo.parameters.length,
           isAsync: functionInfo.isAsync,
           isGenerator: functionInfo.isGenerator,
+          isExported: analysis.declarations.exportedNames.has(functionInfo.name),
+          isDeprecated: analysis.declarations.deprecatedNames.has(functionInfo.name),
           ...functionInfo.metrics,
         },
       }
@@ -182,6 +194,7 @@ export function buildDependencyGraph(files: GraphBuildInput[]): DependencyGraph 
   }
 
   // Second pass: Create edges for dependencies
+  const callIndex = buildCallIndex(graph.getNodes())
   for (const file of files) {
     // Skip files that failed to parse in first pass
     if (failedFiles.has(file.filePath)) {
@@ -244,31 +257,23 @@ export function buildDependencyGraph(files: GraphBuildInput[]): DependencyGraph 
       }
     }
 
-    // Create call edges
+    // Create call edges, from the function or method that makes the call (the file for
+    // top-level calls). Matches by name alone are kept only when unique, and marked uncertain.
     const calls = extractFunctionCalls(parseResult.tree)
     for (const call of calls) {
-      // Try to find the called function node
-      const calleeNodeId = findNodeIdByName(graph, call.callee, file.filePath)
-
-      // For now, we'll create a generic metadata entry
-      // In a more sophisticated implementation, we would:
-      // 1. Track which function/method the call is made from
-      // 2. Create edges between function/method nodes
-      if (calleeNodeId) {
-        // This is a simplified version - we're not tracking the caller precisely
-        // In a full implementation, we'd need to track calling context
-        const callEdge: DependencyEdge = {
-          source: fileNodeId,
-          target: calleeNodeId,
-          type: 'calls',
-          metadata: {
-            callee: call.callee,
-            argumentCount: call.argumentCount,
-            line: call.line,
-          },
-        }
-        graph.addEdge(callEdge)
-      }
+      const resolved = resolveCall(call, file.filePath, callIndex, resolvedImports)
+      if (!resolved) continue
+      graph.addEdge({
+        source: findCallerNode(call, file.filePath, callIndex) ?? fileNodeId,
+        target: resolved.target,
+        type: 'calls',
+        metadata: {
+          callee: call.callee,
+          argumentCount: call.argumentCount,
+          line: call.line,
+          uncertain: resolved.uncertain,
+        },
+      })
     }
   }
 

@@ -870,7 +870,7 @@ After basic starter initialization, you'll need to add:
 
 - **Resource Names**: Plural nouns
   ```
-  /api/repositories
+  /api/workspaces
   /api/viewpoints
   /api/workspaces
   /api/annotations
@@ -878,8 +878,8 @@ After basic starter initialization, you'll need to add:
 
 - **Route Parameters**: Colon prefix
   ```
-  /api/repositories/:id
-  /api/repositories/:id/viewpoints/:viewpointId
+  /api/workspaces/:id
+  /api/viewpoints/:viewpointId
   /api/workspaces/:workspaceId/config
   ```
 
@@ -893,7 +893,7 @@ After basic starter initialization, you'll need to add:
 
 - **Nested Resources**: Parent-child only
   ```
-  /api/repositories/:id/viewpoints (valid - repository owns viewpoints)
+  /api/viewpoints/repository/:repositoryId (valid - lists the viewpoints of one repository)
   /api/viewpoints?repositoryId=:id (alternative - filtering)
   ```
 
@@ -1293,8 +1293,8 @@ ORDER BY f.createdAt DESC
 
 **API Endpoint**:
 ```typescript
-// GET /api/repositories/:id/viewpoints?lodLevel=3&includeMetadata=true
-router.get('/repositories/:id/viewpoints', async (req, res) => {
+// GET /api/viewpoints/repository/:id?lodLevel=3&includeMetadata=true
+router.get('/viewpoints/repository/:id', async (req, res) => {
   const { lodLevel, includeMetadata } = req.query
   // ...
 })
@@ -1531,15 +1531,14 @@ diagram-builder/
 │   │       │   └── index.ts
 │   │       │
 │   │       ├── routes/            # API endpoints (FR67-FR72)
-│   │       │   ├── repositories.ts  # /api/repositories
+│   │       │   ├── workspaces.ts    # /api/workspaces (codebase import lives here)
+│   │       │   ├── graph.ts         # /api/graph
 │   │       │   ├── viewpoints.ts    # /api/viewpoints
-│   │       │   ├── workspaces.ts    # /api/workspaces
 │   │       │   ├── exports.ts       # /api/exports
 │   │       │   ├── auth.ts          # /api/auth
 │   │       │   └── index.ts
 │   │       │
 │   │       ├── services/          # Business logic
-│   │       │   ├── repositoryService.ts
 │   │       │   ├── viewpointService.ts
 │   │       │   ├── workspaceService.ts
 │   │       │   ├── exportService.ts
@@ -1752,7 +1751,7 @@ diagram-builder/
 
 **REST API Endpoints** (`packages/api/src/routes/`):
 - **Authentication**: `/api/auth/*` - JWT token issuance and validation
-- **Repositories**: `/api/repositories` - Parse requests, metadata, graph queries
+- **Codebases**: `/api/workspaces/:id/codebases` - Import, status, retry, delete (the former `/api/repositories` route was removed in 12.5-9); graph reads are at `/api/graph/:repoId/*`
 - **Viewpoints**: `/api/viewpoints` - CRUD operations, sharing, URL generation
 - **Workspaces**: `/api/workspaces` - Multi-codebase configurations, profiles
 - **Exports**: `/api/exports` - Export generation requests, format selection
@@ -1823,7 +1822,7 @@ diagram-builder/
 - **Dependency Analysis**: `packages/parser/src/analyzers/dependencyAnalyzer.ts`
 - **Metrics Calculation**: `packages/parser/src/analyzers/metricCalculator.ts`
 - **Graph Storage**: `packages/api/src/repositories/neo4jRepository.ts`
-- **API Endpoints**: `packages/api/src/routes/repositories.ts`
+- **API Endpoints**: `packages/api/src/routes/workspaces.ts`, `packages/api/src/routes/graph.ts`
 
 **3D Visualization & Rendering (FR10-FR18)**:
 - **3D Canvas**: `packages/ui/src/features/canvas/`

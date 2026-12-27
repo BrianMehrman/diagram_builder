@@ -1,6 +1,6 @@
 import { describe, it, expect, beforeEach, afterEach } from 'vitest'
 import jwt from 'jsonwebtoken'
-import { generateToken, verifyToken, TOKEN_EXPIRATION } from './jwt'
+import { generateToken, verifyToken, TOKEN_EXPIRATION, tokenExpiration } from './jwt'
 
 describe('JWT Token Generation and Validation', () => {
   const TEST_SECRET = 'test-secret-key-at-least-32-characters-long-for-testing'
@@ -113,6 +113,37 @@ describe('JWT Token Generation and Validation', () => {
   describe('TOKEN_EXPIRATION constant', () => {
     it('should be set to 24 hours', () => {
       expect(TOKEN_EXPIRATION).toBe('24h')
+    })
+  })
+
+  describe('JWT_EXPIRES_IN', () => {
+    afterEach(() => {
+      delete process.env.JWT_EXPIRES_IN
+    })
+
+    const lifetime = (): number => {
+      const payload = verifyToken(generateToken('user-lifetime'))
+      return payload.exp - payload.iat
+    }
+
+    it('lives 24 hours when it is not set', () => {
+      expect(lifetime()).toBe(24 * 3600)
+    })
+
+    it('sets the lifetime of new tokens', () => {
+      process.env.JWT_EXPIRES_IN = '2h'
+      expect(lifetime()).toBe(2 * 3600)
+    })
+
+    it('reads bare digits as seconds', () => {
+      process.env.JWT_EXPIRES_IN = '900'
+      expect(lifetime()).toBe(900)
+    })
+
+    it('refuses a value it cannot use', () => {
+      expect(() => tokenExpiration('soon')).toThrow(/JWT_EXPIRES_IN/)
+      expect(() => tokenExpiration('0')).toThrow(/JWT_EXPIRES_IN/)
+      expect(() => tokenExpiration('-5h')).toThrow(/JWT_EXPIRES_IN/)
     })
   })
 })

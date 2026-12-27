@@ -3,6 +3,8 @@ import { cloneRepository, type CloneOptions } from './git-cloner'
 import fs from 'fs/promises'
 import path from 'path'
 import { logger, logOperation } from '../logger'
+import { getParserConfig } from '../config'
+import { assertRepositorySize } from './repo-size'
 
 /**
  * Repository configuration for loading
@@ -18,6 +20,8 @@ export interface RepositoryConfig {
   extensions?: string[]
   /** Ignore patterns */
   ignorePatterns?: string[]
+  /** Directory to clone into (Git only). The caller owns it and removes it if the load is interrupted. */
+  cloneDir?: string
   /** Authentication */
   auth?: {
     token?: string
@@ -236,7 +240,7 @@ async function loadGitRepository(
   }
 
   // Clone repository
-  const cloneOptions: CloneOptions = {}
+  const cloneOptions: CloneOptions = { historyDays: getParserConfig().HISTORY_WINDOW_DAYS }
 
   if (config.branch) {
     cloneOptions.branch = config.branch
@@ -246,7 +250,19 @@ async function loadGitRepository(
     cloneOptions.auth = config.auth
   }
 
+  if (config.cloneDir) {
+    cloneOptions.targetDir = config.cloneDir
+  }
+
   const clonePath = await cloneRepository(config.url, cloneOptions)
+
+  // The limit cannot stop a download in progress, but nothing over it is scanned or kept
+  try {
+    await assertRepositorySize(clonePath, getParserConfig().MAX_REPO_SIZE_MB)
+  } catch (err) {
+    await fs.rm(clonePath, { recursive: true, force: true }).catch(() => undefined)
+    throw err
+  }
 
   // Scan cloned repository
   const scanOptions: ScanOptions = {
@@ -265,10 +281,6 @@ async function loadGitRepository(
     scanOptions.ignorePatterns = options.ignorePatterns
   }
 
-  const files = await scanDirectory(clonePath, scanOptions)
-
-  logFileProgress(files, config.url, start)
-
   // Create cleanup function
   const cleanup = async (): Promise<void> => {
     try {
@@ -281,6 +293,16 @@ async function loadGitRepository(
       })
     }
   }
+
+  let files: string[]
+  try {
+    files = await scanDirectory(clonePath, scanOptions)
+  } catch (err) {
+    await cleanup()
+    throw err
+  }
+
+  logFileProgress(files, config.url, start)
 
   const metadata: RepositoryContext['metadata'] = {
     type: 'git',

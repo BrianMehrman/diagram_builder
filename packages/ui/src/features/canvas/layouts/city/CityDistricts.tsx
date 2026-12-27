@@ -7,7 +7,6 @@
  */
 
 import { useMemo } from 'react'
-import { Text } from '@react-three/drei'
 import { XRayBuilding } from '../../views/XRayBuilding'
 import { FilePlots, type FilePlot } from '../../components/FilePlots'
 import { NearbyLabels, type LabelItem } from '../../components/NearbyLabels'
@@ -22,6 +21,7 @@ import { computeXRayWallOpacity, shouldShowXRayDetail } from '../../xrayUtils'
 import type { DistrictLayout } from '../../layout/types'
 import type { EncodedHeightOptions } from '../../views/heightUtils'
 import type { IVMGraph, IVMNode, Position3D } from '../../../../shared/types'
+import { LabelText } from '../../components/labels/LabelText'
 
 /** Distance threshold for showing x-ray internal detail */
 const XRAY_DETAIL_DISTANCE = 30
@@ -95,7 +95,7 @@ export function CityDistricts({
       id: `plot-${block.fileId}`,
       position: block.position,
       render: () => (
-        <Text
+        <LabelText
           position={[
             block.position.x,
             block.position.y + 0.05,
@@ -109,7 +109,7 @@ export function CityDistricts({
           outlineColor="#000000"
         >
           {shortName(block.fileId)}
-        </Text>
+        </LabelText>
       ),
     }))
     if (isXRayMode) return items

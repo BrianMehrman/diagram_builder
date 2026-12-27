@@ -121,6 +121,9 @@ interface CanvasState {
   // Camera state
   camera: CameraState
   setCamera: (camera: Partial<CameraState>) => void
+  /** A shared viewpoint set the camera: the next automatic framing of the city must not undo it */
+  holdCameraForSharedLink: boolean
+  setHoldCameraForSharedLink: (hold: boolean) => void
   setCameraPosition: (position: Position3D) => void
   setCameraTarget: (target: Position3D) => void
   setZoom: (zoom: number) => void
@@ -234,6 +237,13 @@ interface CanvasState {
   setDrawCalls: (drawCalls: number) => void
   setFocusedGroupId: (id: string | null) => void
 
+  /**
+   * Forget everything that belongs to the workspace on screen: the graph, its layout, selection,
+   * focus, and any flight or camera hold. Settings (layers, overlays, density) are kept.
+   * `holdCameraForSharedLink` is left alone: a link sets it as its page opens.
+   */
+  clearWorkspaceData: () => void
+
   // Reset to defaults
   reset: () => void
 }
@@ -275,6 +285,9 @@ const DEFAULT_CAMERA: CameraState = {
 export const useCanvasStore = create<CanvasState>((set) => ({
   // Initial camera state
   camera: DEFAULT_CAMERA,
+
+  holdCameraForSharedLink: false,
+  setHoldCameraForSharedLink: (hold) => set({ holdCameraForSharedLink: hold }),
 
   // Camera setters
   setCamera: (camera) =>
@@ -502,10 +515,32 @@ export const useCanvasStore = create<CanvasState>((set) => ({
   setDrawCalls: (drawCalls) => set({ drawCalls }),
   setFocusedGroupId: (id) => set({ focusedGroupId: id }),
 
+  clearWorkspaceData: () =>
+    set({
+      parseResult: null,
+      resolver: null,
+      layoutPositions: new Map<string, Position3D>(),
+      layoutState: 'idle' as LayoutState,
+      layoutProgress: 0,
+      clusters: new Map<string, ClusterData>(),
+      selectedNodeId: null,
+      hoveredNodeId: null,
+      highlightedNodeId: null,
+      nearestNodeId: null,
+      showRadialOverlay: false,
+      focusedNodeId: null,
+      focusHistory: [],
+      focusedGroupId: null,
+      isFlying: false,
+      flightTargetNodeId: null,
+      pendingFlyToNodeId: null,
+    }),
+
   // Reset
   reset: () =>
     set({
       camera: DEFAULT_CAMERA,
+      holdCameraForSharedLink: false,
       controlMode: 'orbit',
       selectedNodeId: null,
       hoveredNodeId: null,

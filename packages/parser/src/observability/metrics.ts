@@ -2,7 +2,7 @@ import { MeterProvider } from '@opentelemetry/sdk-metrics'
 import { PrometheusExporter } from '@opentelemetry/exporter-prometheus'
 import { resourceFromAttributes } from '@opentelemetry/resources'
 import { metrics, type Counter, type Histogram } from '@opentelemetry/api'
-import { getParserConfig } from './config'
+import { getParserConfig, metricsHost } from './config'
 
 // No-op meter — instruments are always safe to call before initMetrics().
 const _noop = metrics.getMeter('diagram-builder-parser-noop')
@@ -29,7 +29,8 @@ export function initMetrics(): void {
   })
 
   const exporter = new PrometheusExporter({
-    port: 9465,
+    host: metricsHost(),
+    port: config.OTEL_METRICS_PORT,
     withResourceConstantLabels: /^service\.(name|version)$/,
   })
 
