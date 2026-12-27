@@ -58,6 +58,8 @@ const stepFor = (width: number, depth: number) =>
 const TOLERANCE = 0.05
 /** No two cells of the largest size reach farther than this */
 const GRID = 30
+/** For so many sizes the center remembers where they do not fit */
+const MAX_BLOCKED_SIZES = 16
 
 export function toPlacement(
   { plots, districts }: CityPlan,
@@ -116,10 +118,39 @@ export function parsePlacement(value: unknown): Placement | null {
   return placement.districts.some(([id]) => id === TOP_FOLDER) ? placement : null
 }
 
+/** One number for a cell of the grid; the cells lie within 700 of each other */
+const cellKey = (column: number, row: number) => column * 4096 + row
+
+/**
+ * Calls `visit` with the indexes of the sorted `values`, nearest to `goal` first and then
+ * outwards, and with the difference to the goal. `visit` returns false to stop.
+ */
+function walkOutwards(
+  values: readonly number[],
+  goal: number,
+  visit: (index: number, delta: number) => boolean
+) {
+  let [low, high] = [0, values.length]
+  while (low < high) {
+    const middle = (low + high) >> 1
+    if ((values[middle] ?? 0) < goal) low = middle + 1
+    else high = middle
+  }
+  let [left, right] = [low - 1, low]
+  while (left >= 0 || right < values.length) {
+    const toLeft = left >= 0 ? goal - (values[left] ?? 0) : Infinity
+    const toRight = right < values.length ? (values[right] ?? 0) - goal : Infinity
+    const index = toLeft <= toRight ? left-- : right++
+    if (!visit(index, (values[index] ?? 0) - goal)) return
+  }
+}
+
 /** The plots on one ground, and whether there is room for another */
 class Ground {
   readonly plots = new Map<string, PlacedPlot>()
-  private readonly grid = new Map<string, PlacedPlot[]>()
+  private readonly grid = new Map<number, PlacedPlot[]>()
+  /** Per size, the grid points of the center where such a plot does not fit; see `findInCenter` */
+  private readonly blocked = new Map<number, Uint8Array>()
 
   constructor(
     private readonly id: string,
@@ -132,8 +163,10 @@ class Ground {
 
   add(key: string, plot: PlacedPlot) {
     this.plots.set(key, plot)
-    const cell = `${Math.floor(plot.x / GRID)},${Math.floor(plot.z / GRID)}`
-    this.grid.set(cell, [...(this.grid.get(cell) ?? []), plot])
+    const cell = cellKey(Math.floor(plot.x / GRID), Math.floor(plot.z / GRID))
+    const others = this.grid.get(cell)
+    if (others) others.push(plot)
+    else this.grid.set(cell, [plot])
   }
 
   /**
@@ -144,7 +177,7 @@ class Ground {
     const [column, row] = [Math.floor(plot.x / GRID), Math.floor(plot.z / GRID)]
     for (let i = column - 1; i <= column + 1; i++) {
       for (let j = row - 1; j <= row + 1; j++) {
-        for (const other of this.grid.get(`${i},${j}`) ?? []) {
+        for (const other of this.grid.get(cellKey(i, j)) ?? []) {
           const [dx, dz] = [Math.abs(plot.x - other.x), Math.abs(plot.z - other.z)]
           const distance = this.isCenter ? Math.max(dx, dz) : Math.hypot(dx, dz)
           const needed = this.isCenter
@@ -185,28 +218,58 @@ class Ground {
       district: this.id,
     })
     return this.isCenter
-      ? this.findInCenter(plotAt, target ?? { x: 0, z: 0 })
+      ? this.findInCenter(plotAt, size, target ?? { x: 0, z: 0 })
       : this.findInRing(plotAt, size, target)
   }
 
+  /**
+   * The nearest free point of a grid over the whole center; of equal ones the first by x, then z.
+   * It looks outwards from the target and stops when no point left can be nearer.
+   */
   private findInCenter(
     plotAt: (x: number, z: number) => PlacedPlot,
+    size: number,
     target: { x: number; z: number }
   ): PlacedPlot | null {
     const reach = Math.floor(this.area.outerRadius)
     const step = stepFor(2 * reach, 2 * reach)
+    // Added up the same way every time, so that the points are always the same
+    const points: number[] = []
+    for (let at = -reach; at <= reach; at += step) points.push(at)
+    // Plots are only added, so a point where this size did not fit once will never fit
+    let blocked = this.blocked.get(size)
+    if (!blocked && this.blocked.size < MAX_BLOCKED_SIZES) {
+      blocked = new Uint8Array(points.length * points.length)
+      this.blocked.set(size, blocked)
+    }
+
     let best: PlacedPlot | null = null
     let bestDistance = Infinity
-    for (let x = -reach; x <= reach; x += step) {
-      for (let z = -reach; z <= reach; z += step) {
-        const distance = Math.hypot(x - target.x, z - target.z)
-        if (distance >= bestDistance) continue
-        const plot = plotAt(x, z)
-        if (!this.fits(plot)) continue
+    let [bestColumn, bestRow] = [-1, -1]
+    // Squared, and a little too large for rounding: a point that is too far is never visited
+    const limit = () => bestDistance * bestDistance * (1 + 1e-9)
+    walkOutwards(points, target.x, (column, dx) => {
+      if (dx * dx > limit()) return false
+      walkOutwards(points, target.z, (row, dz) => {
+        if (dx * dx + dz * dz > limit()) return false
+        const cell = column * points.length + row
+        if (blocked?.[cell]) return true
+        const distance = Math.hypot(dx, dz)
+        if (distance > bestDistance) return true
+        const isLater = column > bestColumn || (column === bestColumn && row > bestRow)
+        if (distance === bestDistance && isLater) return true
+        const plot = plotAt(points[column] ?? 0, points[row] ?? 0)
+        if (!this.fits(plot)) {
+          if (blocked) blocked[cell] = 1
+          return true
+        }
         best = plot
         bestDistance = distance
-      }
-    }
+        ;[bestColumn, bestRow] = [column, row]
+        return true
+      })
+      return true
+    })
     return best
   }
 

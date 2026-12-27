@@ -2,7 +2,16 @@ import { PLACEMENT_LIMITS } from '@diagram-builder/core'
 import { describe, expect, it, vi } from 'vitest'
 import { withDensity } from './engines/cityDensity'
 import type { Coupling } from './engines/couplingOrder'
-import { planCity, type CityPlan, type PlotInput } from './engines/districtPlacement'
+import {
+  CENTER_PLOT_GAP,
+  farthestCorner,
+  planCity,
+  round,
+  type CityPlan,
+  type PlacedPlot,
+  type PlotInput,
+} from './engines/districtPlacement'
+import { compareKeys } from './engines/layoutKeys'
 import {
   parsePlacement,
   PLACEMENT_VERSION,
@@ -209,6 +218,237 @@ describe('limits of a placement', () => {
     hypot.mockRestore()
     expect(tries).toBeLessThan(2_000_000)
   })
+})
+
+/** The place for a new file in the center, searched the slow way: every point of the grid */
+describe('the place of a new file in the center', () => {
+  interface Spot {
+    key: string
+    x: number
+    z: number
+    size: number
+  }
+  interface Case {
+    radius: number
+    old: Spot[]
+    added: Array<{ key: string; size: number; links: string[] }>
+  }
+  const LIBRARY = 'lib/a.ts'
+
+  /** Small seeded random numbers, so that a failure can be repeated */
+  const random = (seed: number) => () => {
+    seed = (seed + 0x6d2b79f5) | 0
+    let t = Math.imul(seed ^ (seed >>> 15), 1 | seed)
+    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296
+  }
+  const SIZES = [4, 6, 8, 10, 12, 16, 20]
+
+  const memoryOf = ({ radius, old }: Case): Placement => ({
+    version: PLACEMENT_VERSION,
+    plots: [
+      ...old.map(({ key, x, z, size }): Placement['plots'][number] => [key, x, z, size]),
+      [LIBRARY, radius + 30, 0, 4],
+    ],
+    districts: [
+      ['.', 0, 2 * Math.PI, 0, radius],
+      ['lib', 0, 1, radius + 10, radius + 60],
+    ],
+    libraries: [],
+  })
+  const inputsOf = ({ old, added }: Case): PlotInput[] => [
+    ...old.map(({ key, size }) => ({ key, district: '.', depth: 0, size })),
+    ...added.map(({ key, size }) => ({ key, district: '.', depth: 0, size })),
+    { key: LIBRARY, district: 'lib', depth: 1, size: 4 },
+  ]
+  const couplingOf = ({ added }: Case): Coupling =>
+    new Map(added.map(({ key, links }) => [key, new Map(links.map((link) => [link, 1]))]))
+
+  /** What the search did before: the nearest free point of the whole grid, the first on a tie */
+  function bySearchingEverything(example: Case): Map<string, PlacedPlot> | null {
+    const { radius, old, added } = example
+    const links = couplingOf(example)
+    const placed = new Map<string, PlacedPlot>(
+      old.map(({ key, x, z, size }) => [key, { x, z, size, district: '.' }])
+    )
+    placed.set(LIBRARY, { x: radius + 30, z: 0, size: 4, district: 'lib' })
+    const fits = (plot: PlacedPlot) =>
+      farthestCorner(plot) <= radius + 0.05 &&
+      [...placed.values()].every(
+        (other) =>
+          other.district !== '.' ||
+          Math.max(Math.abs(plot.x - other.x), Math.abs(plot.z - other.z)) >=
+            (plot.size + other.size) / 2 + CENTER_PLOT_GAP - 0.05
+      )
+    for (const { key, size } of [...added].sort((a, b) => compareKeys(a.key, b.key))) {
+      let [x0, z0, total] = [0, 0, 0]
+      for (const [other] of links.get(key) ?? []) {
+        const plot = placed.get(other)
+        if (!plot) continue
+        x0 += plot.x
+        z0 += plot.z
+        total++
+      }
+      const target = total > 0 ? { x: x0 / total, z: z0 / total } : { x: 0, z: 0 }
+      const reach = Math.floor(radius)
+      const step = Math.max(1, (2 * reach) / 500)
+      let best: PlacedPlot | null = null
+      let bestDistance = Infinity
+      for (let x = -reach; x <= reach; x += step) {
+        for (let z = -reach; z <= reach; z += step) {
+          const distance = Math.hypot(x - target.x, z - target.z)
+          if (distance >= bestDistance) continue
+          const plot = { x: round(x), z: round(z), size, district: '.' }
+          if (!fits(plot)) continue
+          best = plot
+          bestDistance = distance
+        }
+      }
+      if (!best) return null
+      placed.set(key, best)
+    }
+    return placed
+  }
+
+  /** Free points of a lattice with this much between the middles of plots of `size` */
+  function lattice(radius: number, size: number, keep: (index: number) => boolean): Spot[] {
+    const gap = size + CENTER_PLOT_GAP
+    const spots: Spot[] = []
+    let index = 0
+    for (let x = -Math.floor(radius / gap) * gap; x <= radius; x += gap) {
+      for (let z = -Math.floor(radius / gap) * gap; z <= radius; z += gap) {
+        const spot = { key: `old${spots.length}.ts`, x, z, size }
+        if (farthestCorner(spot) <= radius && keep(index++)) spots.push(spot)
+      }
+    }
+    return spots
+  }
+
+  /** `count` files on random free points, as a city of earlier imports could have them */
+  function scattered(radius: number, count: number, next: () => number): Spot[] {
+    const spots: Spot[] = []
+    for (let tries = 0; spots.length < count && tries < 2000; tries++) {
+      const size = SIZES[Math.floor(next() * SIZES.length)] ?? 4
+      const spot = {
+        key: `old${spots.length}.ts`,
+        x: round((next() * 2 - 1) * radius),
+        z: round((next() * 2 - 1) * radius),
+        size,
+      }
+      const isFree = spots.every(
+        (o) =>
+          Math.max(Math.abs(spot.x - o.x), Math.abs(spot.z - o.z)) >=
+          (spot.size + o.size) / 2 + CENTER_PLOT_GAP
+      )
+      if (farthestCorner(spot) <= radius && isFree) spots.push(spot)
+    }
+    return spots
+  }
+
+  function build(radius: number, old: Spot[], count: number, next: () => number): Case {
+    const names = [...old.map(({ key }) => key), LIBRARY]
+    const added = Array.from({ length: count }, (_, i) => {
+      // No link (the middle), a file in the center, one on its edge, or one outside the center
+      const kind = Math.floor(next() * 4)
+      const pick = () => names[Math.floor(next() * names.length)] ?? LIBRARY
+      const links =
+        kind === 0 ? [] : kind === 3 ? [LIBRARY] : [pick(), ...(kind === 2 ? [pick()] : [])]
+      const size = SIZES[Math.floor(next() * SIZES.length)] ?? 4
+      return { key: `new${String(i).padStart(2, '0')}.ts`, size, links }
+    })
+    return { radius, old, added }
+  }
+
+  const cases = (): Array<[string, Case]> => {
+    const next = random(7)
+    const list: Array<[string, Case]> = []
+    for (const radius of [30, 40.5, 75.5, 120.2, 333.7, 800]) {
+      const few = scattered(radius, radius > 200 ? 8 : 15, next)
+      list.push([`radius ${radius}, partly full`, build(radius, few, 6, next)])
+    }
+    // On an empty center the nearest places tie, so the order decides
+    const rim = (radius: number): Spot[] =>
+      [0, 1, 2, 3, 4, 5].map((i) => ({
+        key: `old${i}.ts`,
+        x: round(Math.cos(i) * (radius - 4)),
+        z: round(Math.sin(i) * (radius - 4)),
+        size: 4,
+      }))
+    list.push(['empty, all in the middle', build(25, rim(25), 4, () => 0.99)])
+    list.push(['empty, equal sizes', build(40, rim(40), 5, random(3))])
+    // On the edge and outside: files to which only plots at the edge are linked
+    const edge = [
+      { key: 'old0.ts', x: 40, z: 0, size: 4 },
+      { key: 'old1.ts', x: 0, z: -40, size: 4 },
+      { key: 'old2.ts', x: 28, z: 28, size: 4 },
+      { key: 'old3.ts', x: -40, z: 0, size: 4 },
+      { key: 'old4.ts', x: 0, z: 40, size: 4 },
+      { key: 'old5.ts', x: -28, z: -28, size: 4 },
+      { key: 'old6.ts', x: 0, z: 0, size: 8 },
+      { key: 'old7.ts', x: 10, z: 10, size: 8 },
+    ]
+    list.push(['links on the edge', build(40, edge, 8, random(11))])
+    for (const [size, radius] of [
+      [4, 60],
+      [8, 60],
+      [20, 90],
+    ] as const) {
+      const full = lattice(radius, size, () => true)
+      list.push([`full of size ${size}`, build(radius, full, 3, random(size))])
+      const gaps = lattice(radius, size, (i) => i % 17 !== 5)
+      list.push([`nearly full of size ${size}`, build(radius, gaps, 5, random(size + 1))])
+      const half = lattice(radius, size, (i) => i % 2 === 0)
+      list.push([`half full of size ${size}`, build(radius, half, 8, random(size + 2))])
+    }
+    return list
+  }
+
+  it.each(cases())('is the same as searching the whole center: %s', (_name, example) => {
+    const expected = bySearchingEverything(example)
+    const plan = planFromMemory(inputsOf(example), couplingOf(example), memoryOf(example))
+    if (!expected) {
+      expect(plan).toBeNull()
+      return
+    }
+    expect(plan).not.toBeNull()
+    const got = [...(plan?.plots ?? [])].map(([key, { x, z, size }]) => [key, x, z, size])
+    const want = [...expected].map(([key, { x, z, size }]) => [key, x, z, size])
+    expect(got.sort()).toEqual(want.sort())
+  })
+
+  it('has cases of every kind', () => {
+    const results = cases().map(([, example]) => bySearchingEverything(example) === null)
+    expect(results.filter(Boolean).length).toBeGreaterThanOrEqual(3)
+    expect(results.filter((isNull) => !isNull).length).toBeGreaterThanOrEqual(8)
+  })
+
+  it.each([
+    ['without links', false],
+    ['linked to a file outside the center', true],
+  ])(
+    'looks at a small part of the center for a new file in a flat folder, %s',
+    (_name, isLinked) => {
+      const flat = toPlots(pathsOf({ top: 400 }), 8)
+      const before = toPlacement(planCity(flat, new Map()))
+      const added = Array.from({ length: 30 }, (_, i) => fileIn('.', `new${i}.ts`))
+      // The one file of the only folder lies outside the center
+      const links: Coupling = isLinked
+        ? new Map(added.map(({ key }) => [key, new Map([['folder0/file0000.ts', 1]])]))
+        : new Map()
+      // Every distance and every test of a place takes at least one square root
+      let work = 0
+      const hypot = vi.spyOn(Math, 'hypot').mockImplementation((...values) => {
+        work++
+        return Math.sqrt(values.reduce((sum, value) => sum + value * value, 0))
+      })
+      try {
+        expect(next([...flat, ...added], before, links).plots.size).toBe(flat.length + added.length)
+      } finally {
+        hypot.mockRestore()
+      }
+      expect(work).toBeLessThan(200_000)
+    }
+  )
 })
 
 describe('parsePlacement', () => {
