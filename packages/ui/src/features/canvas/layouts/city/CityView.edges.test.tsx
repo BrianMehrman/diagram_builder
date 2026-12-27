@@ -72,8 +72,8 @@ vi.mock(
   async () => (await import('./cityViewMocks')).groundShadowModule
 )
 vi.mock(
-  '../../components/UndergroundPipe',
-  async () => (await import('./cityViewMocks')).undergroundPipeModule
+  '../../components/UndergroundPipes',
+  async () => (await import('./cityViewMocks')).undergroundPipesModule
 )
 vi.mock(
   '../../components/atmosphere/SmogOverlay',

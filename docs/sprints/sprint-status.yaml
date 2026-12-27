@@ -268,8 +268,11 @@ development_status:
   13-7-coupling-proximity-default: review  # Plots in coupling order, no overlap at any setting of the density slider - COMPLETE (2026-12-26)
   13-8-placement-stability-reparse: review  # Files keep their place across imports, same city for everyone, stored on the server - COMPLETE (2026-12-26)
   13-19-all-node-kinds-in-imports: review  # Interfaces, enums, variables and external libraries in real imports - COMPLETE (2026-12-26)
+  # Between 13-B and 13-C: edges that can be seen
+  13-20-visible-underground-pipes: review  # Pipes that stand out from the ground, also from far away - COMPLETE (2026-12-26)
+  13-18-structural-edges-in-imports: ready-for-dev  # NEXT. Draw implements edges; leave out edges inside a folder
   # Epic 13-C: Gardener Skin
-  13-9-gardener-node-components: ready-for-dev  # NEXT. Trees/saplings/groves for every node kind; instancing-friendly
+  13-9-gardener-node-components: ready-for-dev  # After 13-18. Trees/saplings/groves for every node kind; instancing-friendly
   13-10-gardener-edge-components: not-started  # VineEdge (calls) + RootEdge (imports/inheritance); shared routing
   13-11-gardener-indicators: not-started  # New growth/bare/fireflies/blight/fruit — parity with city indicators
   13-12-skin-toggle-ui: not-started  # Toolbar toggle + S shortcut; camera/selection/URL preservation
@@ -691,6 +694,8 @@ epics:
       - 13-7-coupling-proximity-default
       - 13-8-placement-stability-reparse
       - 13-19-all-node-kinds-in-imports  # runs before 13-9
+      - 13-20-visible-underground-pipes
+      - 13-18-structural-edges-in-imports  # after 13-20
       # 13-C: Gardener Skin
       - 13-9-gardener-node-components
       - 13-10-gardener-edge-components

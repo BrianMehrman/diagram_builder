@@ -133,13 +133,18 @@ export const overheadWireModule = {
 
 export const groundShadowModule = { GroundShadow: () => null }
 
-export const undergroundPipeModule = {
-  UndergroundPipe: (p: Ends) => (
-    <div
-      data-testid={`underground-pipe-${p.edgeType}`}
-      data-source-x={p.sourcePosition.x}
-      data-target-x={p.targetPosition.x}
-    />
+export const undergroundPipesModule = {
+  UndergroundPipes: ({ pipes }: { pipes: Array<Ends & { id: string }> }) => (
+    <>
+      {pipes.map((p) => (
+        <div
+          key={p.id}
+          data-testid={`underground-pipe-${p.edgeType}`}
+          data-source-x={p.sourcePosition.x}
+          data-target-x={p.targetPosition.x}
+        />
+      ))}
+    </>
   ),
 }
 

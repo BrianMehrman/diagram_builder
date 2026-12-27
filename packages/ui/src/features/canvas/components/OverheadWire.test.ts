@@ -10,6 +10,7 @@ import { describe, it, expect } from 'vitest'
 import {
   calculateWireArcPeak,
   isWireVisible,
+  PIPE_COLORS,
   getWireColor,
   getWireMaterialType,
   WIRE_BASE_OFFSET,
@@ -140,16 +141,11 @@ describe('getWireColor', () => {
 
 // ── Material type distinction (informational) ─────────────────────────────────
 
-describe('OverheadWire visual distinction from UndergroundPipe', () => {
-  it('OverheadWire uses LINE geometry (thin) vs TubeGeometry (thick) for pipes', () => {
-    // This test documents the architectural decision:
-    // OverheadWire → THREE.Line (thin wire)
-    // UndergroundPipe → THREE.TubeGeometry (thick conduit)
-    // Both are enforced at component construction time.
-    // We assert the color palette differences as a proxy.
+describe('OverheadWire visual distinction from UndergroundPipes', () => {
+  it('OverheadWire has its own color, different from the pipes', () => {
     const callsWireColor = getWireColor('calls')
-    // Wire is green; pipe for calls/imports is blue-gray (from PIPE_COLORS)
     expect(callsWireColor).toBe('#34d399') // green
+    expect(Object.values(PIPE_COLORS)).not.toContain(callsWireColor)
   })
 })
 

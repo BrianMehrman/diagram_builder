@@ -23,7 +23,7 @@ Status: not-started
 ## Acceptance Criteria
 
 - **AC-1:** `VineEdge` renders call edges overhead: winding CatmullRom curve (canopy-to-canopy), green organic material — same source/target/visibility semantics as `SkyEdge`
-- **AC-2:** `RootEdge` renders imports/inheritance underground: same routing tier and depth logic as `UndergroundPipe` (reuse `classifyEdgeRouting`, `calculatePipeRoute`/`getPipeDepth` or shared extractions of them — no duplicated routing math)
+- **AC-2:** `RootEdge` renders imports/inheritance underground: same routing tier and depth logic as `UndergroundPipes` (reuse `classifyEdgeRouting`, `calculatePipeRoute`/`getPipeDepth` or shared extractions of them — no duplicated routing math)
 - **AC-3:** Edge-type differentiation carries over: the distinctions `getWireMaterialType`/`WIRE_DASHED_TYPES` express in the city (e.g. dashed `composes`) have organic equivalents (e.g. segmented/knotted vine), driven by the same edge-type input
 - **AC-4:** `GardenerOverhead` and `GardenerUnderground` orchestrators respect the same store toggles as the city (`undergroundVisible`, `externalPipesVisible`, edge-tier visibility controls) — toggle semantics are skin-agnostic
 - **AC-5:** Gardener passes conformance harness edge cases; Architect-slot aliases from 13-9 are removed for Overhead/Underground
@@ -54,6 +54,8 @@ Status: not-started
 
 - Seeds come from `relativeId` (`layout/engines/layoutKeys.ts`), not from the node id: ids contain the folder of the import, which is a new one each time for a Git repository.
 - Edge count is the perf hotspot (mermaid maxEdges lesson): vines use the same LOD-based edge-visibility filtering as sky wires — verify `isEdgeVisibleForLod` is applied in the shared path, not per-skin.
+
+- From 13-20: draw all roots of one type as one object, before the ground (`renderOrder` -1), with a width in pixels, as `UndergroundPipes` does. One mesh per root cost 3 draw calls each. `getPipeSegments` gives the rounded route.
 
 ## Dependencies
 - 13-9 (gardener structures for endpoints)

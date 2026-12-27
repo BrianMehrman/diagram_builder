@@ -1,5 +1,5 @@
 /**
- * UndergroundPipe Utility Tests (Story 11-8)
+ * UndergroundPipes Utility Tests (Story 11-8)
  *
  * Tests cover the pure routing and styling utilities used by the component.
  * R3F rendering is not tested here (no jsdom dependency).
@@ -9,10 +9,11 @@ import { describe, it, expect } from 'vitest'
 import {
   calculatePipeRoute,
   getPipeDepth,
+  getPipeSegments,
   PIPE_COLORS,
   PIPE_DEFAULT_COLOR,
-  PIPE_RADIUS,
-  PIPE_DEFAULT_RADIUS,
+  PIPE_WIDTH,
+  PIPE_DEFAULT_WIDTH,
   SHORT_PIPE_THRESHOLD,
   SHORT_PIPE_DEPTH,
   LONG_PIPE_DEPTH,
@@ -97,12 +98,38 @@ describe('getPipeDepth', () => {
   })
 })
 
+describe('getPipeSegments', () => {
+  const segments = getPipeSegments(src, farTarget)
+
+  it('gives connected pieces from the source to the target', () => {
+    expect(segments.length % 2).toBe(0)
+    expect(segments[0]).toEqual([src.x, 0, src.z])
+    expect(segments[segments.length - 1]).toEqual([farTarget.x, 0, farTarget.z])
+    for (let i = 1; i < segments.length - 1; i += 2) expect(segments[i]).toEqual(segments[i + 1])
+  })
+
+  it('runs at the depth of the pipe', () => {
+    expect(Math.min(...segments.map(([, y]) => y))).toBe(-LONG_PIPE_DEPTH)
+  })
+
+  it('never goes past its ends', () => {
+    for (const [x] of segments) {
+      expect(x).toBeGreaterThanOrEqual(src.x)
+      expect(x).toBeLessThanOrEqual(farTarget.x)
+    }
+  })
+
+  it('has numbers only, also when both ends are at the same place', () => {
+    expect(getPipeSegments(src, src).flat().every(Number.isFinite)).toBe(true)
+  })
+})
+
 describe('PIPE_COLORS', () => {
-  it('imports and depends_on share the same blue-gray color', () => {
+  it('imports and depends_on share the same color', () => {
     expect(PIPE_COLORS['imports']).toBe(PIPE_COLORS['depends_on'])
   })
 
-  it('extends and inherits share the same copper/bronze color', () => {
+  it('extends and inherits share the same color', () => {
     expect(PIPE_COLORS['extends']).toBe(PIPE_COLORS['inherits'])
   })
 
@@ -149,24 +176,24 @@ describe('arrowhead direction (last-segment tangent)', () => {
   })
 })
 
-describe('PIPE_RADIUS', () => {
+describe('PIPE_WIDTH', () => {
   it('inheritance pipes (extends/inherits) are thicker than import pipes', () => {
-    expect(PIPE_RADIUS['extends']!).toBeGreaterThan(PIPE_RADIUS['imports']!)
-    expect(PIPE_RADIUS['inherits']!).toBeGreaterThan(PIPE_RADIUS['imports']!)
+    expect(PIPE_WIDTH['extends']!).toBeGreaterThan(PIPE_WIDTH['imports']!)
+    expect(PIPE_WIDTH['inherits']!).toBeGreaterThan(PIPE_WIDTH['imports']!)
   })
 
   it('implements pipe is thicker than imports but thinner than extends', () => {
-    expect(PIPE_RADIUS['implements']!).toBeGreaterThan(PIPE_RADIUS['imports']!)
-    expect(PIPE_RADIUS['implements']!).toBeLessThan(PIPE_RADIUS['extends']!)
+    expect(PIPE_WIDTH['implements']!).toBeGreaterThan(PIPE_WIDTH['imports']!)
+    expect(PIPE_WIDTH['implements']!).toBeLessThan(PIPE_WIDTH['extends']!)
   })
 
-  it('all radii are positive numbers', () => {
-    for (const r of Object.values(PIPE_RADIUS)) {
+  it('all widths are positive numbers', () => {
+    for (const r of Object.values(PIPE_WIDTH)) {
       expect(r).toBeGreaterThan(0)
     }
   })
 
-  it('PIPE_DEFAULT_RADIUS is positive', () => {
-    expect(PIPE_DEFAULT_RADIUS).toBeGreaterThan(0)
+  it('PIPE_DEFAULT_WIDTH is positive', () => {
+    expect(PIPE_DEFAULT_WIDTH).toBeGreaterThan(0)
   })
 })

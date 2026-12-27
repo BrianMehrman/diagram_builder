@@ -56,7 +56,8 @@ test.describe('U key @P1', () => {
 
     await page.keyboard.press('u')
     await expect(page.getByText('Underground pipes ON', { exact: true })).toBeVisible()
-    await expect.poll(drawCalls).toBeGreaterThanOrEqual(before + edges.length)
+    // All pipes of one type are drawn together: once the pipes, once the arrowheads
+    await expect.poll(drawCalls).toBe(before + 2)
 
     await page.keyboard.press('u')
     await expect(page.getByText('Underground pipes OFF', { exact: true })).toBeVisible()

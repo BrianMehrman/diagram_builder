@@ -14,7 +14,7 @@
  */
 
 import { useMemo } from 'react'
-import { UndergroundPipe } from './UndergroundPipe'
+import { UndergroundPipes, type Pipe } from './UndergroundPipes'
 import { useCityLayout } from '../layouts/city/useCityLayout'
 import { useCityFiltering } from '../layouts/city/useCityFiltering'
 import { classifyEdgeRouting } from '../views/wireUtils'
@@ -30,7 +30,6 @@ export function CityUnderground({ graph }: CityUndergroundProps) {
   const externalPipesVisible = useCanvasStore((s) => s.citySettings.externalPipesVisible)
   const edgeTierVisibility = useCanvasStore((s) => s.citySettings.edgeTierVisibility)
   const selectedNodeId = useCanvasStore((s) => s.selectedNodeId)
-  const isFocusMode = selectedNodeId !== null
 
   const { positions } = useCityLayout()
   const { visibleEdges } = useCityFiltering(graph, positions)
@@ -44,46 +43,38 @@ export function CityUnderground({ graph }: CityUndergroundProps) {
     return ids
   }, [graph.nodes])
 
-  // Master gate — render nothing when underground layer is off and not in focus mode
-  if (!undergroundVisible && !isFocusMode) return null
+  const pipes = useMemo(() => {
+    // Master gate: nothing when the underground layer is off and nothing is selected
+    if (!undergroundVisible && selectedNodeId === null) return []
 
-  // Filter to underground-routed edges, then apply external and inheritance visibility rules
-  const pipesToRender = visibleEdges.filter((edge) => {
-    if (classifyEdgeRouting(edge.type) !== 'underground') return false
+    return visibleEdges.flatMap((edge): Pipe[] => {
+      if (classifyEdgeRouting(edge.type) !== 'underground') return []
 
-    // In focus mode: only show pipes connected to the focused building
-    if (isFocusMode && selectedNodeId) {
-      if (edge.source !== selectedNodeId && edge.target !== selectedNodeId) return false
-    }
+      if (selectedNodeId !== null) {
+        // Only the pipes of the selected node, but also those to external libraries
+        if (edge.source !== selectedNodeId && edge.target !== selectedNodeId) return []
+      } else if (!externalPipesVisible) {
+        if (externalNodeIds.has(edge.source) || externalNodeIds.has(edge.target)) return []
+      }
 
-    const isExternal = externalNodeIds.has(edge.source) || externalNodeIds.has(edge.target)
-    // In focus mode, show external pipes too (the user selected this node and wants to see all connections)
-    if (isExternal && !externalPipesVisible && !isFocusMode) return false
+      const type = edge.type.toLowerCase()
+      const isInheritance = type === 'extends' || type === 'implements' || type === 'inherits'
+      if (isInheritance && !edgeTierVisibility.inheritance) return []
 
-    // Inheritance pipes (extends/implements/inherits) gated by the inheritance tier toggle
-    const t = edge.type.toLowerCase()
-    const isInheritance = t === 'extends' || t === 'implements' || t === 'inherits'
-    if (isInheritance && !edgeTierVisibility.inheritance) return false
+      const sourcePosition = positions.get(edge.source)
+      const targetPosition = positions.get(edge.target)
+      if (!sourcePosition || !targetPosition) return []
+      return [{ id: edge.id, sourcePosition, targetPosition, edgeType: edge.type }]
+    })
+  }, [
+    visibleEdges,
+    positions,
+    externalNodeIds,
+    selectedNodeId,
+    undergroundVisible,
+    externalPipesVisible,
+    edgeTierVisibility.inheritance,
+  ])
 
-    return true
-  })
-
-  return (
-    <group name="city-underground">
-      {pipesToRender.map((edge) => {
-        const srcPos = positions.get(edge.source)
-        const tgtPos = positions.get(edge.target)
-        if (!srcPos || !tgtPos) return null
-
-        return (
-          <UndergroundPipe
-            key={edge.id}
-            sourcePosition={srcPos}
-            targetPosition={tgtPos}
-            edgeType={edge.type}
-          />
-        )
-      })}
-    </group>
-  )
+  return pipes.length > 0 ? <UndergroundPipes pipes={pipes} /> : null
 }

@@ -77,6 +77,18 @@ async function draw(element: ReactNode): Promise<THREE.Scene> {
   return r3f!.getState().scene
 }
 
+/** Wide lines leave `instanceCount` at Infinity: then the graphics card draws what there is */
+function countInstances(geometry: THREE.InstancedBufferGeometry): number {
+  const available = Object.values(geometry.attributes).flatMap((attribute) => {
+    if (attribute instanceof THREE.InstancedBufferAttribute) return [attribute.count]
+    const isInstanced =
+      attribute instanceof THREE.InterleavedBufferAttribute &&
+      attribute.data instanceof THREE.InstancedInterleavedBuffer
+    return isInstanced ? [attribute.count] : []
+  })
+  return Math.min(geometry.instanceCount, ...available)
+}
+
 /** Corners of all visible geometry. Text is not counted. */
 function countCorners(scene: THREE.Scene): number {
   let corners = 0
@@ -87,7 +99,7 @@ function countCorners(scene: THREE.Scene): number {
       object instanceof THREE.InstancedMesh
         ? object.count
         : geometry instanceof THREE.InstancedBufferGeometry
-          ? geometry.instanceCount
+          ? countInstances(geometry)
           : 1
     corners += (geometry.getAttribute('position')?.count ?? 0) * copies
   })
