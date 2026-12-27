@@ -285,6 +285,7 @@ Best for examining specific areas of the graph from different angles.
 - **Right Click + Drag**: Pan (move sideways/up/down)
 - **Scroll Wheel**: Zoom in/out
 - **Zoom Range**: 0.1 to 5000 units
+- Near a building the zoom is gentler and the camera does not clip through walls (see Fly Mode)
 
 #### Fly Mode ✈️
 
@@ -298,6 +299,7 @@ Best for navigating through the graph like a flight simulator.
 - **F**: Move down
 - **Mouse**: Look around
 - A flight (double-click, search, Home) turns the camera toward its target too; after it you steer freely
+- **Speed**: 50 units per second over the city; close to a building the speed (and the near plane) shrink smoothly, down to 3 inside one, so a small room is walkable. Beyond 25 units from every structure the camera is exactly as before
 - **Movement Speed**: 10 units/second
 
 ### HUD (Heads-Up Display)

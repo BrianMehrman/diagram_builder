@@ -279,7 +279,7 @@ development_status:
   # Epic 13-D: Continuous World
   13-13-derived-viewmode: review  # viewMode derived from the camera; scene swap deleted; search fly-in and Home move the camera - COMPLETE (2026-12-27)
   13-14-membrane-interiors: review  # Interiors per skin, membrane crossfade, shared InteriorHost, x-ray reuses interiors - COMPLETE (2026-12-27)
-  13-15-interior-camera-scaling: ready-for-dev  # NEXT. Near-plane + move-speed ramp. Know: the flight ends 0.1 from the front wall and ~1.3 from the rooms (near plane 0.1); buildings are ~2.5 wide; flight camera y is not clamped to the core; view mode inside is `building`
+  13-15-interior-camera-scaling: review  # Near plane, fly speed and zoom speed scale with the distance to the nearest structure (log ramp, exact defaults beyond 25) - COMPLETE (2026-12-27)
 
   # Epic 14: Semantic Code Intelligence — signatures, call paths, visibility encoding (follows Epic 13)
   epic-14: planned

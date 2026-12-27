@@ -23,6 +23,13 @@ import {
 } from './conformanceFixtures'
 import { countCorners, drawIn, handlersOf, renderer, type Handler } from './conformanceHarness'
 import { skins } from './index'
+import { useInteriorCamera, type ScaledControls } from '../hooks/useInteriorCamera'
+import {
+  DEFAULT_MOVE_SPEED,
+  DEFAULT_NEAR,
+  INTERIOR_MOVE_SPEED,
+  INTERIOR_NEAR,
+} from '../hooks/interiorCameraParams'
 import type { SceneSkin } from './types'
 import type { IVMGraph } from '../../../shared/types'
 
@@ -278,6 +285,39 @@ describe.each(Object.values(skins))('skin conformance: $id', (skin) => {
       camera.position.set(x, y + distance, z)
       await draw(<CityView />)
       expect(store().lodLevel).toBe(level)
+    })
+
+    it('has the same camera scale in every skin: city values far away, interior values inside', async () => {
+      // The camera values follow the structure envelopes, which both skins share
+      const controls: ScaledControls = { movementSpeed: DEFAULT_MOVE_SPEED }
+      function Scaled() {
+        useInteriorCamera(() => controls)
+        return null
+      }
+      store().setActiveSkin(skin.id)
+      await act(async () => store().setParseResult(toParseResult(conformanceGraph)))
+      const { r3f, camera: seen } = await drawIn(
+        root,
+        <>
+          <CityView />
+          <Scaled />
+        </>
+      )
+      let seconds = 10
+      const frames = (count: number) =>
+        act(async () => {
+          for (let i = 0; i < count; i++) r3f.getState().advance((seconds += 0.016))
+        })
+      const perspective = seen as THREE.PerspectiveCamera
+      perspective.position.set(0, 400, 0)
+      await frames(240)
+      expect(perspective.near).toBe(DEFAULT_NEAR)
+      expect(controls.movementSpeed).toBe(DEFAULT_MOVE_SPEED)
+      const { min, max } = store().envelopes.byId.get(NODE_OF_KIND.class!)!
+      perspective.position.set((min.x + max.x) / 2, (min.y + max.y) / 2, (min.z + max.z) / 2)
+      await frames(240)
+      expect(perspective.near).toBe(INTERIOR_NEAR)
+      expect(controls.movementSpeed).toBe(INTERIOR_MOVE_SPEED)
     })
 
     it('is the same again after changing to the other skin and back', async () => {

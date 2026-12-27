@@ -14,6 +14,8 @@ import { ViewModeRenderer } from './views'
 import { cityPoints, frameCity } from './cityFraming'
 import { useFlightLook } from './hooks/flightLook'
 import { useFlightLookTurn } from './hooks/useFlightLook'
+import { DEFAULT_MOVE_SPEED, DEFAULT_NEAR, DEFAULT_ZOOM_SPEED } from './hooks/interiorCameraParams'
+import { useInteriorCamera } from './hooks/useInteriorCamera'
 import { FocusToggleButton } from './components/FocusToggleButton'
 import { RadialOverlay } from './components/RadialOverlay'
 import { useUIStore } from '../../shared/stores/uiStore'
@@ -101,6 +103,11 @@ function CameraController() {
   // Only update when position has meaningfully changed to avoid unnecessary re-renders.
   // A flight turns the camera too (fly mode), and the store is where it is while that lasts
   useFlightLookTurn(controlMode)
+  // Near plane and speeds follow the distance to the nearest structure (see useInteriorCamera);
+  // the active controls are read each frame, so new ones after a mode switch get the values
+  const orbitRef = React.useRef<React.ComponentRef<typeof OrbitControls>>(null)
+  const flyRef = React.useRef<React.ComponentRef<typeof FlyControls>>(null)
+  useInteriorCamera(() => orbitRef.current ?? flyRef.current)
   useFrame(({ camera: threeCamera }) => {
     if (controlMode !== 'fly' || useFlightLook.getState().target) return
     const current = useCanvasStore.getState().camera.position
@@ -122,11 +129,13 @@ function CameraController() {
         makeDefault
         position={[cameraPosX, cameraPosY, cameraPosZ]}
         fov={75}
-        near={0.1}
+        near={DEFAULT_NEAR}
         far={10000}
       />
       {controlMode === 'orbit' ? (
         <OrbitControls
+          ref={orbitRef}
+          zoomSpeed={DEFAULT_ZOOM_SPEED}
           target={[cameraTargetX, cameraTargetY, cameraTargetZ]}
           enableDamping
           dampingFactor={0.05}
@@ -140,7 +149,13 @@ function CameraController() {
           }}
         />
       ) : (
-        <FlyControls movementSpeed={50} rollSpeed={0.3} dragToLook={true} autoForward={false} />
+        <FlyControls
+          ref={flyRef}
+          movementSpeed={DEFAULT_MOVE_SPEED}
+          rollSpeed={0.3}
+          dragToLook={true}
+          autoForward={false}
+        />
       )}
     </>
   )
