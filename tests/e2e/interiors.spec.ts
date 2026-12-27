@@ -36,9 +36,9 @@ async function importRepository(page: Page, workspaceId: string, skin: string) {
 }
 
 /** The share of pixels that differ clearly between two screenshots, compared in the page */
-const differingShare = (page: Page, a: Buffer, b: Buffer) =>
+const differingShare = (page: Page, a: Buffer, b: Buffer, threshold = 60) =>
   page.evaluate(
-    async ([first, second]) => {
+    async ([first, second, limit]) => {
       const load = async (base64: string) => {
         const image = new Image()
         image.src = `data:image/png;base64,${base64}`
@@ -57,11 +57,50 @@ const differingShare = (page: Page, a: Buffer, b: Buffer) =>
           Math.abs(x[i]! - y[i]!) +
           Math.abs(x[i + 1]! - y[i + 1]!) +
           Math.abs(x[i + 2]! - y[i + 2]!)
-        if (delta > 60) differing++
+        if (delta > limit!) differing++
       }
       return differing / (x.length / 4)
     },
-    [a.toString('base64'), b.toString('base64')] as const
+    [a.toString('base64'), b.toString('base64'), threshold] as const
+  )
+
+/**
+ * How far a picture is from two others, where those two differ from each other: the mean
+ * difference per color channel over those pixels, for `near` and for `far`.
+ */
+const distanceWhereTheyDiffer = (page: Page, subject: Buffer, near: Buffer, far: Buffer) =>
+  page.evaluate(
+    async (pictures) => {
+      const load = async (base64: string) => {
+        const image = new Image()
+        image.src = `data:image/png;base64,${base64}`
+        await image.decode()
+        const canvas = document.createElement('canvas')
+        canvas.width = image.width
+        canvas.height = image.height
+        const context = canvas.getContext('2d')!
+        context.drawImage(image, 0, 0)
+        return context.getImageData(0, 0, image.width, image.height).data
+      }
+      const [s, n, f] = await Promise.all(pictures.map(load))
+      const gap = (a: Uint8ClampedArray, b: Uint8ClampedArray, i: number) =>
+        Math.abs(a[i]! - b[i]!) + Math.abs(a[i + 1]! - b[i + 1]!) + Math.abs(a[i + 2]! - b[i + 2]!)
+      let count = 0
+      let toNear = 0
+      let toFar = 0
+      for (let i = 0; i < s!.length; i += 4) {
+        if (gap(n!, f!, i) <= 12) continue
+        count++
+        toNear += gap(s!, n!, i)
+        toFar += gap(s!, f!, i)
+      }
+      return {
+        pixels: count,
+        toNear: toNear / Math.max(count, 1),
+        toFar: toFar / Math.max(count, 1),
+      }
+    },
+    [subject, near, far].map((buffer) => buffer.toString('base64'))
   )
 
 const idOfClass = (page: Page, label: string) =>
@@ -76,6 +115,18 @@ const idOfClass = (page: Page, label: string) =>
 /** How much of the interior of a structure shows, 0 when it does not */
 const interiorOf = (page: Page, id: string) =>
   page.evaluate((key) => window.__membraneStore?.().fades.get(key)?.interior ?? 0, id)
+
+/** Searches for a method by its name and waits until the flight has ended in its class */
+async function searchMethod(page: Page, name: string) {
+  await page.keyboard.press('ControlOrMeta+k')
+  await page.keyboard.type(name)
+  await expect(page.getByRole('option', { name: new RegExp(name) })).toBeVisible()
+  await page.keyboard.press('Enter')
+  await expect
+    .poll(() => page.evaluate(() => window.__canvasStore!().selectedNodeId), { timeout: 15_000 })
+    .toMatch(new RegExp(`${name}$`))
+  await expect.poll(() => page.evaluate(() => window.__canvasStore!().isFlying)).toBe(false)
+}
 
 const boxOf = (page: Page, id: string) =>
   page.evaluate((key) => {
@@ -142,6 +193,125 @@ test.describe('Interiors @P1', () => {
       await expect
         .poll(() => page.evaluate(() => window.__canvasStore!().selectedNodeId))
         .toMatch(/Invoice\.badge$/)
+    })
+
+    test(`[P1] should not dim the class of a searched method after Home (${skin})`, async ({
+      page,
+      testWorkspace,
+    }, testInfo) => {
+      test.setTimeout(150_000)
+      await importRepository(page, testWorkspace.id, skin)
+      const invoice = await idOfClass(page, 'Invoice')
+      await searchMethod(page, 'badge')
+      await page.keyboard.press('Home')
+      await expect
+        .poll(() => page.evaluate(() => window.__canvasStore!().isFlying), { timeout: 10_000 })
+        .toBe(false)
+      await page.waitForTimeout(1500)
+      // Look at the whole city from above, as Home does, so that every structure is in view
+      await page.evaluate(() => {
+        const store = window.__canvasStore!()
+        store.setCamera({
+          position: { x: 0, y: 70, z: 45 },
+          target: { x: 0, y: 0, z: 0 },
+        })
+      })
+      await page.waitForTimeout(1000)
+      // A selected class would tilt the camera toward itself, and a method does not
+      await page.evaluate(() => window.__canvasStore!().toggleCameraTiltAssist())
+      // The middle of the view: the details of the selected node and the HUD stay out of it
+      const clip = { x: 230, y: 70, width: 640, height: 560 }
+      const shot = async (id: string | null) => {
+        await page.evaluate((key) => window.__canvasStore!().selectNode(key), id)
+        await page.waitForTimeout(600)
+        return page.screenshot({ clip })
+      }
+      const method = await shot(await page.evaluate(() => window.__canvasStore!().selectedNodeId))
+      expect(await page.evaluate(() => window.__canvasStore!().selectedNodeId)).toMatch(/badge$/)
+      const ofClass = await shot(invoice)
+      // Nothing of the city is the selected node: all of it is dimmed
+      const dimmed = await shot('no-such-node')
+      await testInfo.attach(`home-after-method-${skin}`, { body: method, contentType: 'image/png' })
+      await testInfo.attach(`home-class-selected-${skin}`, {
+        body: ofClass,
+        contentType: 'image/png',
+      })
+      await testInfo.attach(`home-all-dimmed-${skin}`, { body: dimmed, contentType: 'image/png' })
+      // Where the city looks different when its class is selected and when nothing is, the
+      // picture after a method search must look like the class
+      const { pixels, toNear, toFar } = await distanceWhereTheyDiffer(page, method, ofClass, dimmed)
+      expect(pixels).toBeGreaterThan(200)
+      expect(toNear).toBeLessThan(toFar / 3)
+    })
+
+    test(`[P1] should fly to a room or a cluster of leaves on a double-click (${skin})`, async ({
+      page,
+      testWorkspace,
+    }) => {
+      test.setTimeout(150_000)
+      await importRepository(page, testWorkspace.id, skin)
+      await searchMethod(page, 'badge')
+      const place = () =>
+        page.evaluate(() => {
+          const { camera } = window.__canvasStore!()
+          return camera.position
+        })
+      const arrived = await place()
+      // Nudge the camera away, with nothing selected, then double-click where the method is
+      await page.evaluate((from) => {
+        const store = window.__canvasStore!()
+        store.selectNode(null)
+        store.setCamera({
+          position: { ...from, x: from.x + 0.4 },
+          target: store.camera.target,
+        })
+      }, arrived)
+      await page.waitForTimeout(500)
+      const view = (await page.locator('canvas').first().boundingBox())!
+      await page.mouse.dblclick(view.x + view.width / 2, view.y + view.height / 2)
+      await expect
+        .poll(async () => Math.abs((await place()).x - arrived.x), { timeout: 10_000 })
+        .toBeLessThan(0.05)
+      expect(await page.evaluate(() => window.__canvasStore!().selectedNodeId)).toMatch(/badge$/)
+      expect(await page.evaluate(() => window.__canvasStore!().pendingFlyToNodeId)).toBeNull()
+    })
+
+    test(`[P1] should give an interface with methods no interior, as its names do not reach the page (${skin})`, async ({
+      page,
+      testWorkspace,
+    }) => {
+      test.setTimeout(150_000)
+      await importRepository(page, testWorkspace.id, skin)
+      const shape = await page.evaluate(() => {
+        const { graph } = window.__canvasStore!().parseResult!
+        const node = graph.nodes.find(
+          (n) => n.type === 'interface' && n.metadata.label === 'Shape'
+        )!
+        return {
+          id: node.id,
+          properties: node.metadata.properties,
+          methods: graph.nodes.filter((n) => n.parentId === node.id).length,
+        }
+      })
+      // The count arrives, the names stay in the database, and no node stands for a method
+      expect(shape.properties?.methodCount).toBe(3)
+      expect(shape.properties?.methods).toBeUndefined()
+      expect(shape.methods).toBe(0)
+
+      const { min, max } = await boxOf(page, shape.id)
+      await page.evaluate(
+        ([x, y, z]) => {
+          window.__canvasStore!().setCamera({
+            position: { x: x!, y: y!, z: z! },
+            target: { x: x!, y: y!, z: z! - 5 },
+          })
+        },
+        [(min.x + max.x) / 2, (min.y + max.y) / 2, (min.z + max.z) / 2] as const
+      )
+      await page.waitForTimeout(800)
+      expect(await interiorOf(page, shape.id)).toBe(0)
+      const invoice = await idOfClass(page, 'Invoice')
+      expect(await interiorOf(page, invoice)).toBe(0)
     })
 
     test(`[P1] should show the interiors from outside in x-ray mode, and only then (${skin})`, async ({

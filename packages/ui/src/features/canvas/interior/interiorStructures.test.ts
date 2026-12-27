@@ -43,6 +43,13 @@ describe('interiorStructures', () => {
     expect(structures.get('Empty')!.methods).toEqual([])
   })
 
+  it('gives an interface that has a method count and no method nodes no interior', () => {
+    const shape: IVMNode = { ...kind('interface', { methodCount: 3 }), id: 'Shape' }
+    const graph = createGraph([...interiorGraph.nodes, shape], [])
+    expect(interiorStructures(graph).has('Shape')).toBe(false)
+    expect(interiorStructures(graph).has('Empty')).toBe(true)
+  })
+
   it('is built once for a graph', () => {
     const graph = createGraph(classWithMethods('A', [{ name: 'm' }]), [])
     expect(interiorStructures(graph)).toBe(interiorStructures(graph))

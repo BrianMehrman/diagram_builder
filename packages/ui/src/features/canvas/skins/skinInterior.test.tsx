@@ -180,6 +180,27 @@ describe.each(Object.values(skins))('interiors: $id', (skin: SceneSkin) => {
     })
   })
 
+  describe('an interface with methods', () => {
+    // The parser makes method nodes for classes only: an interface keeps a number and no names
+    const single = interiorGraph.nodes.find(({ id }) => id === 'Single')!
+    const shape = {
+      ...single,
+      id: 'Shape',
+      type: 'interface' as const,
+      metadata: { ...single.metadata, label: 'Shape', properties: { methodCount: 3 } },
+    }
+
+    it('has no interior to draw, inside or in x-ray', async () => {
+      await show(createGraph([...interiorGraph.nodes, shape], []))
+      await park(middleOf('Shape'))
+      expect(useMembrane.getState().shown.has('Shape')).toBe(false)
+      act(() => store().toggleXRay())
+      await frames()
+      expect(useMembrane.getState().shown.has('Shape')).toBe(false)
+      expect(corners()).toBeGreaterThan(0)
+    })
+  })
+
   describe('x-ray', () => {
     it('shows the interiors from outside, which it does not without x-ray', async () => {
       await show(interiorGraph)

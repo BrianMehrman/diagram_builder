@@ -17,6 +17,10 @@ const NO_METHODS: readonly IVMNode[] = []
 /**
  * A class, and an interface that has a building of its own. The rest are drawn as small shapes
  * in batches, and there is no room in them. The same for both skins.
+ *
+ * The parser makes method nodes for classes only. An interface keeps just the number of its
+ * methods (the names do not leave the database), so there is nothing to draw in it: see
+ * `interiorStructures`.
  */
 export function hasInterior(node: IVMNode): boolean {
   if (node.metadata.properties?.isExternal === true) return false
@@ -32,9 +36,11 @@ export function interiorStructures(graph: IVMGraph): ReadonlyMap<string, Interio
   const methods = methodsByParent(graph)
   const structures = new Map<string, InteriorStructure>()
   for (const node of graph.nodes) {
-    if (hasInterior(node)) {
-      structures.set(node.id, { node, methods: methods.get(node.id) ?? NO_METHODS })
-    }
+    if (!hasInterior(node)) continue
+    const own = methods.get(node.id) ?? NO_METHODS
+    // An interface without method nodes would show an empty box: it has no interior
+    if (node.type === 'interface' && own.length === 0) continue
+    structures.set(node.id, { node, methods: own })
   }
   cache.set(graph, structures)
   return structures
