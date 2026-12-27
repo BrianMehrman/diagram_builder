@@ -9,15 +9,14 @@
  */
 
 import { useEffect, useMemo, useState } from 'react'
-import { useCanvasStore, type ViewMode } from '../canvas/store'
+import { useCanvasStore } from '../canvas/store'
+import { useSkin } from '../canvas/skins'
 import type { IVMNode } from '../../shared/types'
 
 interface HUDProps {
   nodes?: IVMNode[]
   className?: string
 }
-
-const VIEW_LABELS: Record<ViewMode, string> = { city: 'City', building: 'Building', cell: 'Cell' }
 
 /** Separate component so camera movement re-renders only this line */
 function CameraCoordinates() {
@@ -36,6 +35,8 @@ export function HUD({ nodes = [], className = '' }: HUDProps) {
   const drawCalls = useCanvasStore((state) => state.drawCalls)
   const lodLevel = useCanvasStore((state) => state.lodLevel)
   const viewMode = useCanvasStore((state) => state.viewMode)
+  const activeLayout = useCanvasStore((state) => state.activeLayout)
+  const { views } = useSkin().texts
   const layoutPositions = useCanvasStore((state) => state.layoutPositions)
   const [fps, setFps] = useState(0)
 
@@ -119,7 +120,7 @@ export function HUD({ nodes = [], className = '' }: HUDProps) {
         <div className="flex justify-between items-center">
           <dt className="text-gray-400">View</dt>
           <dd className="font-semibold" data-testid="view-mode-value">
-            {VIEW_LABELS[viewMode]}
+            {activeLayout === 'city' ? views[viewMode] : 'Basic 3D'}
           </dd>
         </div>
 

@@ -15,7 +15,6 @@ import type { IVMNode } from '../shared/types'
 
 export function CanvasPage() {
   // Panel states
-  const [miniMapCollapsed, setMiniMapCollapsed] = useState(false)
   const [hudCollapsed, setHudCollapsed] = useState(false)
 
   // Mock nodes for components that need them
@@ -76,34 +75,7 @@ export function CanvasPage() {
         </div>
 
         {/* Collapsible MiniMap (Bottom Right) */}
-        <div className="absolute bottom-4 right-4 z-20">
-          <div className="bg-white rounded-lg shadow-xl overflow-hidden">
-            <button
-              onClick={() => setMiniMapCollapsed(!miniMapCollapsed)}
-              className="w-full px-3 py-2 flex items-center justify-between bg-gray-100 hover:bg-gray-200 transition-colors border-b border-gray-200"
-            >
-              <span className="text-xs font-semibold text-gray-900">MiniMap</span>
-              <svg
-                className={`w-4 h-4 transition-transform ${miniMapCollapsed ? 'rotate-180' : ''}`}
-                fill="none"
-                stroke="currentColor"
-                viewBox="0 0 24 24"
-              >
-                <path
-                  strokeLinecap="round"
-                  strokeLinejoin="round"
-                  strokeWidth={2}
-                  d="M19 9l-7 7-7-7"
-                />
-              </svg>
-            </button>
-            {!miniMapCollapsed && (
-              <div className="w-64 h-64">
-                <MiniMap nodes={nodes} />
-              </div>
-            )}
-          </div>
-        </div>
+        <MiniMap nodes={nodes} className="absolute bottom-4 right-4 z-20 w-64" />
       </div>
     </div>
   )

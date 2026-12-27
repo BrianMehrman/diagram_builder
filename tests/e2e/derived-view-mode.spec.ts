@@ -80,7 +80,7 @@ test.describe('Derived view mode @P1', () => {
         })
         .toBeGreaterThan(0)
       const view = page.getByTestId('view-mode-value')
-      await expect(view).toHaveText('City')
+      await expect(view).toHaveText(skin === 'gardener' ? 'Garden' : 'City')
       expect(await isInside(page, 'Tree')).toBe(false)
 
       await page.keyboard.press('ControlOrMeta+k')
@@ -95,7 +95,9 @@ test.describe('Derived view mode @P1', () => {
         })
         .toBe('grow')
       expect(await isInside(page, 'Tree')).toBe(true)
-      await expect(view).toHaveText(/^(Building|Cell)$/)
+      await expect(view).toHaveText(
+        skin === 'gardener' ? /^(Plant|Inside plant)$/ : /^(Building|Cell)$/
+      )
       // Nothing was swapped: the same world is still drawn
       await expect(page.getByTestId('active-layout')).toHaveAttribute('data-value', 'city')
 
@@ -121,7 +123,7 @@ test.describe('Derived view mode @P1', () => {
       await expect
         .poll(() => page.evaluate(() => window.__canvasStore!().isFlying), { timeout: 10_000 })
         .toBe(false)
-      await expect(view).toHaveText('City')
+      await expect(view).toHaveText(skin === 'gardener' ? 'Garden' : 'City')
       expect(await isInside(page, 'Tree')).toBe(false)
       const { camera, layoutPositions } = await page.evaluate(() => {
         const store = window.__canvasStore!()

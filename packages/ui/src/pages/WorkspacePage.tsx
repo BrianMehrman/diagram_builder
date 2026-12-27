@@ -12,15 +12,14 @@ import {
   CodebaseStatusIndicator,
   ErrorNotification,
   SuccessNotification,
-  NodeDetails,
 } from '../features/canvas'
 import { SkinToggle } from '../features/canvas/components/SkinToggle'
 import { useCanvasStore } from '../features/canvas/store'
 import { loadPlacement } from '../features/canvas/layouts/city/placementSync'
-import { MiniMap } from '../features/minimap'
 import { Navigation, SearchBarModal, useCameraFlight } from '../features/navigation'
 import { usePendingFlyTo } from '../features/navigation/usePendingFlyTo'
 import { LeftPanel, RightPanel } from '../features/panels'
+import { RightColumn } from '../features/panels/RightColumn'
 import { useCollaboration } from '../features/collaboration'
 import { HUD } from '../features/navigation/HUD'
 import {
@@ -61,7 +60,6 @@ export function WorkspacePage() {
   const toggleLeftPanel = useUIStore((state) => state.toggleLeftPanel)
   const toggleRightPanel = useUIStore((state) => state.toggleRightPanel)
   const openLeftPanel = useUIStore((state) => state.openLeftPanel)
-  const [miniMapCollapsed, setMiniMapCollapsed] = useState(false)
 
   // Track if we've loaded parse result for completed status
   const loadedForCompletedRef = useRef(false)
@@ -401,8 +399,8 @@ export function WorkspacePage() {
         {/* HUD (Top Left) */}
         <HUD nodes={parseResult?.graph.nodes ?? []} className="z-20" />
 
-        {/* Node Details Panel (Top Right) */}
-        <NodeDetails nodes={parseResult?.graph.nodes ?? []} className="z-20" />
+        {/* Node details and minimap (right) */}
+        <RightColumn nodes={parseResult?.graph.nodes ?? []} />
 
         {/* Navigation Panel (Top Center) */}
         <nav
@@ -415,38 +413,6 @@ export function WorkspacePage() {
             onNodeSelect={handleSearchNodeSelect}
           />
         </nav>
-
-        {/* Collapsible MiniMap (Bottom Right) */}
-        <div className="absolute bottom-4 right-4 z-20">
-          <div className="bg-white rounded-lg shadow-xl overflow-hidden">
-            <button
-              onClick={() => setMiniMapCollapsed(!miniMapCollapsed)}
-              className="w-full px-3 py-2 flex items-center justify-between bg-gray-100 hover:bg-gray-200 transition-colors border-b border-gray-200 min-h-[44px]"
-              aria-label={miniMapCollapsed ? 'Expand minimap' : 'Collapse minimap'}
-              aria-expanded={!miniMapCollapsed}
-            >
-              <span className="text-xs font-semibold text-gray-900">MiniMap</span>
-              <svg
-                className={`w-4 h-4 transition-transform ${miniMapCollapsed ? 'rotate-180' : ''}`}
-                fill="none"
-                stroke="currentColor"
-                viewBox="0 0 24 24"
-              >
-                <path
-                  strokeLinecap="round"
-                  strokeLinejoin="round"
-                  strokeWidth={2}
-                  d="M19 9l-7 7-7-7"
-                />
-              </svg>
-            </button>
-            {!miniMapCollapsed && (
-              <div className="w-64 h-64">
-                <MiniMap nodes={parseResult?.graph.nodes ?? []} />
-              </div>
-            )}
-          </div>
-        </div>
 
         {/* Overlay backdrop for closing panels — pointer-events: none so canvas clicks pass through */}
         {(leftPanelOpen || rightPanelOpen) && (

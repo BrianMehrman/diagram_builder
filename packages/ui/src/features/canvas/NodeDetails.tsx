@@ -62,13 +62,16 @@ export function NodeDetails({ nodes, className = '' }: NodeDetailsProps) {
 
   return (
     <div
-      className={`absolute top-20 right-4 rounded-lg shadow-xl p-4 max-w-sm text-white backdrop-blur-md ${className}`}
+      className={`rounded-lg shadow-xl p-4 w-full min-h-0 overflow-y-auto text-white backdrop-blur-md ${className}`}
       style={{ backgroundColor: 'rgba(26, 31, 46, 0.95)' }}
+      data-testid="node-details"
     >
-      <div className="flex items-start justify-between mb-3">
-        <div className="flex items-center gap-2">
+      <div className="flex items-start justify-between gap-2 mb-3">
+        <div className="flex items-center gap-2 min-w-0">
           <span className="text-2xl">{getNodeIcon(selectedNode.type)}</span>
-          <h3 className="text-lg font-bold text-white">{selectedNode.metadata.label}</h3>
+          <h3 className="text-lg font-bold text-white min-w-0 break-words">
+            {selectedNode.metadata.label}
+          </h3>
         </div>
         <button
           onClick={handleClose}
@@ -193,9 +196,9 @@ export function NodeDetails({ nodes, className = '' }: NodeDetailsProps) {
             </div>
             <div className="text-sm text-gray-200 mt-1 space-y-1">
               {Object.entries(selectedNode.metadata || {}).map(([key, value]) => (
-                <div key={key} className="flex justify-between">
-                  <span className="text-gray-400">{key}:</span>
-                  <span className="font-medium">
+                <div key={key} className="flex justify-between gap-3">
+                  <span className="text-gray-400 shrink-0">{key}:</span>
+                  <span className="font-medium min-w-0 break-all text-right">
                     {value !== null && typeof value === 'object'
                       ? JSON.stringify(value)
                       : typeof value === 'string'

@@ -23,6 +23,16 @@ export const architectSkin: SceneSkin = {
   icon: '🏙',
   description: 'Show the code as a city',
   texts: {
+    world: 'City',
+    views: { city: 'City', building: 'Building', cell: 'Cell' },
+    levels: [
+      'City (clusters)',
+      'Region (top containers)',
+      'District (all containers)',
+      'Block (structural nodes)',
+      'Street (all nodes)',
+    ],
+    structures: 'buildings',
     structure: 'Building',
     indicators: {
       cranes: { label: 'Cranes', description: 'Construction cranes on high-churn buildings' },
@@ -50,6 +60,16 @@ export const gardenerSkin: SceneSkin = {
   icon: '🌳',
   description: 'Show the code as a garden',
   texts: {
+    world: 'Garden',
+    views: { city: 'Garden', building: 'Plant', cell: 'Inside plant' },
+    levels: [
+      'Garden (clusters)',
+      'Region (top containers)',
+      'Bed (all containers)',
+      'Row (structural nodes)',
+      'Path (all nodes)',
+    ],
+    structures: 'plants',
     structure: 'Plant',
     indicators: {
       cranes: { label: 'New growth', description: 'Yellow leaves on code that changes a lot' },

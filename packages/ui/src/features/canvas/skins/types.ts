@@ -1,7 +1,7 @@
 import type React from 'react'
 import type { IVMGraph, IVMNode } from '../../../shared/types'
 import type { Envelope } from '../hooks/structureEnvelopes'
-import type { AtmosphereOverlayKey } from '../store'
+import type { AtmosphereOverlayKey, ViewMode } from '../store'
 
 /** Registered visual languages. */
 export type SkinId = 'architect' | 'gardener'
@@ -36,6 +36,14 @@ export interface SkinInteriorProps {
 
 /** What the panels say, where the same setting looks different in each skin */
 export interface SkinTexts {
+  /** The whole scene, as the layout switcher names it */
+  world: string
+  /** Where the camera is: over everything, inside a structure, or deep inside one */
+  views: Record<ViewMode, string>
+  /** The levels of detail, from far (1) to near (5) */
+  levels: readonly [string, string, string, string, string]
+  /** What is dimmed in transit map mode */
+  structures: string
   /** What a class is: its height can be chosen */
   structure: string
   /** The switches of the indicators */

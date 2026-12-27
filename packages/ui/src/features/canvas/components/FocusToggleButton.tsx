@@ -6,11 +6,15 @@
  */
 
 import { useCanvasStore } from '../store'
+import { useUIStore } from '../../../shared/stores/uiStore'
 
 export function FocusToggleButton() {
   const selectedNodeId = useCanvasStore((s) => s.selectedNodeId)
   const showRadialOverlay = useCanvasStore((s) => s.showRadialOverlay)
   const toggleRadialOverlay = useCanvasStore((s) => s.toggleRadialOverlay)
+
+  // The Tools panel (320 wide) would lie under the button, with its close button
+  const isToolsOpen = useUIStore((s) => s.isRightPanelOpen)
 
   if (!selectedNodeId) return null
 
@@ -20,7 +24,7 @@ export function FocusToggleButton() {
       style={{
         position: 'absolute',
         top: '16px',
-        right: '16px',
+        right: isToolsOpen ? '336px' : '16px',
         zIndex: 100,
         padding: '8px 16px',
         background: showRadialOverlay ? '#374151' : '#2563eb',

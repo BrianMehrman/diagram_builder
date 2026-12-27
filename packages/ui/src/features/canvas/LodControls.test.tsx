@@ -69,4 +69,11 @@ describe('LodControls', () => {
     // Default level 1 = 'City (clusters)'
     expect(screen.getByText('City (clusters)')).toBeDefined()
   })
+
+  it('names the levels in the words of the skin', () => {
+    render(<LodControls />)
+    act(() => useCanvasStore.getState().setActiveSkin('gardener'))
+    expect(screen.getByText('Garden (clusters)')).toBeDefined()
+    expect(screen.queryByText(/city|district|street/i)).toBeNull()
+  })
 })

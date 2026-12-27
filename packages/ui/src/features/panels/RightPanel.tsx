@@ -16,11 +16,13 @@ import { AtmosphereTogglePanel } from '../canvas/components/AtmosphereTogglePane
 import { EdgeTierControls } from '../canvas/components/EdgeTierControls'
 import { LodControls } from '../canvas/LodControls'
 import { useCanvasStore } from '../canvas/store'
+import { useSkin } from '../canvas/skins'
 
 export function RightPanel() {
   const isOpen = useUIStore((state) => state.isRightPanelOpen)
   const closePanel = useUIStore((state) => state.closeRightPanel)
   const activeLayout = useCanvasStore((state) => state.activeLayout)
+  const { world } = useSkin().texts
   const setActiveLayout = useCanvasStore((state) => state.setActiveLayout)
 
   return (
@@ -68,7 +70,7 @@ export function RightPanel() {
                     : 'bg-gray-700 text-gray-400 hover:bg-gray-600'
                 }`}
               >
-                City
+                {world}
               </button>
               <button
                 onClick={() => setActiveLayout('basic3d')}

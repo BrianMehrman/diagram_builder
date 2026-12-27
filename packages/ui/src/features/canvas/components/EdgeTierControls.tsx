@@ -8,6 +8,7 @@
 
 import { useCanvasStore } from '../store'
 import type { EdgeTierKey } from '../store'
+import { useSkin } from '../skins'
 
 interface EdgeTierOption {
   key: EdgeTierKey
@@ -31,6 +32,7 @@ const EDGE_TIER_OPTIONS: EdgeTierOption[] = [
 export function EdgeTierControls() {
   const edgeTiers = useCanvasStore((s) => s.citySettings.edgeTierVisibility)
   const toggleTier = useCanvasStore((s) => s.toggleEdgeTierVisibility)
+  const { structures } = useSkin().texts
   const transitMapMode = useCanvasStore((s) => s.citySettings.transitMapMode)
   const toggleTransit = useCanvasStore((s) => s.toggleTransitMapMode)
 
@@ -69,7 +71,7 @@ export function EdgeTierControls() {
         data-testid="transit-map-toggle"
         aria-label="Toggle transit map mode"
         aria-pressed={transitMapMode}
-        title="Transit map mode: dims buildings and emphasizes connection lines"
+        title={`Transit map mode: dims ${structures} and emphasizes connection lines`}
       >
         {transitMapMode ? 'Transit Map ON' : 'Transit Map'}
       </button>

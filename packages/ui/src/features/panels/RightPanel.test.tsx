@@ -6,6 +6,7 @@ import { describe, it, expect, vi, beforeEach } from 'vitest'
 import { render, screen, fireEvent } from '@testing-library/react'
 import { RightPanel } from './RightPanel'
 import { useUIStore } from '../../shared/stores/uiStore'
+import { useCanvasStore } from '../canvas/store'
 
 // Mock child components
 vi.mock('../export/ExportButton', () => ({
@@ -52,6 +53,14 @@ describe('RightPanel', () => {
     const closeButton = screen.getByLabelText('Close tools panel')
     fireEvent.click(closeButton)
     expect(useUIStore.getState().isRightPanelOpen).toBe(false)
+  })
+
+  it('should not talk about a city in the garden', () => {
+    useCanvasStore.getState().setActiveSkin('gardener')
+    render(<RightPanel />)
+    expect(screen.getByTestId('layout-switcher-city')).toHaveTextContent('Garden')
+    expect(screen.getByTestId('right-panel').textContent).not.toMatch(/\bcity\b|building/i)
+    useCanvasStore.getState().setActiveSkin('architect')
   })
 
   it('should mark the basic 3D layout as a debug view', () => {

@@ -184,7 +184,9 @@ test.describe('Interiors @P1', () => {
       expect(camera.position.z).toBeGreaterThan(max.z - 0.5)
       expect(camera.position.z).toBeLessThan(max.z)
       expect(camera.target.z).toBeLessThan(camera.position.z - 0.5)
-      await expect(page.getByTestId('view-mode-value')).toHaveText(/^(Building|Cell)$/)
+      await expect(page.getByTestId('view-mode-value')).toHaveText(
+        skin === 'gardener' ? /^(Plant|Inside plant)$/ : /^(Building|Cell)$/
+      )
 
       // Clicking in the middle of the view, where the method is, picks the method
       await page.evaluate(() => window.__canvasStore!().selectNode(null))

@@ -84,6 +84,16 @@ describe('HUD', () => {
     expect(screen.getByText(/Fly/)).toBeInTheDocument()
   })
 
+  it('says where the camera is in the words of the skin, and not in the debug layout', () => {
+    render(<HUD nodes={mockNodes} />)
+    act(() => useCanvasStore.getState().setActiveSkin('gardener'))
+    expect(screen.getByTestId('view-mode-value')).toHaveTextContent('Garden')
+    act(() => useCanvasStore.getState().setDerivedViewMode('building'))
+    expect(screen.getByTestId('view-mode-value')).toHaveTextContent('Plant')
+    act(() => useCanvasStore.getState().setActiveLayout('basic3d'))
+    expect(screen.getByTestId('view-mode-value')).toHaveTextContent('Basic 3D')
+  })
+
   it('shows where the camera is, apart from the control mode', () => {
     render(<HUD nodes={mockNodes} />)
     expect(screen.getByText('View')).toBeInTheDocument()

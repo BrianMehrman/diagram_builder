@@ -8,17 +8,11 @@
  * Rendered inside the RightPanel Layout section.
  */
 
+import { useSkin } from './skins'
 import { useCanvasStore } from './store'
 
-const LOD_LEVELS = [
-  { value: 1, label: 'City (clusters)' },
-  { value: 2, label: 'Region (top containers)' },
-  { value: 3, label: 'District (all containers)' },
-  { value: 4, label: 'Block (structural nodes)' },
-  { value: 5, label: 'Street (all nodes)' },
-]
-
 export function LodControls() {
+  const levels = useSkin().texts.levels.map((label, index) => ({ value: index + 1, label }))
   const lodLevel = useCanvasStore((s) => s.lodLevel)
   const setLodLevel = useCanvasStore((s) => s.setLodLevel)
   const lodManualOverride = useCanvasStore((s) => s.lodManualOverride)
@@ -56,7 +50,7 @@ export function LodControls() {
 
       {/* Level buttons — always visible, clicking auto-enables manual mode */}
       <div className="grid grid-cols-5 gap-1">
-        {LOD_LEVELS.map((level) => (
+        {levels.map((level) => (
           <button
             key={level.value}
             onClick={() => handleSelectLevel(level.value)}
@@ -75,7 +69,7 @@ export function LodControls() {
 
       {/* Level label */}
       <p className="text-gray-500 text-xs">
-        {LOD_LEVELS.find((l) => l.value === lodLevel)?.label ?? ''}
+        {levels.find((l) => l.value === lodLevel)?.label ?? ''}
       </p>
     </div>
   )

@@ -78,7 +78,7 @@ export function MiniMap({ nodes = [], className = '' }: MiniMapProps) {
     <div
       role="region"
       aria-label="Minimap overview"
-      className={`bg-white rounded-lg shadow-lg overflow-hidden flex flex-col ${className}`}
+      className={`bg-white rounded-lg shadow-lg overflow-hidden flex flex-col ${collapsed ? '' : 'h-72'} ${className}`}
     >
       {/* Header with toggle */}
       <div className="bg-gray-100 px-4 py-3 border-b border-gray-200">
