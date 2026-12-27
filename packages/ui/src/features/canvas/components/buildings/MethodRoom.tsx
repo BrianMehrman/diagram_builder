@@ -2,21 +2,24 @@
  * MethodRoom Component
  *
  * One method inside a class building: a shallow room on its own floor, colored by the kind of
- * method, with its name on the front. Clicking it picks the method. The faces show from both
- * sides, so the room is still there when the camera is inside it.
+ * method, with its name on the front. Clicking it picks the method, or the structure when the
+ * method has no node (an interface). The faces show from both sides, so the room is still there
+ * when the camera is inside it.
  */
 
 import { useMemo, useState } from 'react'
 import { Billboard } from '@react-three/drei'
 import * as THREE from 'three'
 import { useCanvasStore } from '../../store'
-import { MARK_COLOR, methodColor, methodName, useIsMarked } from '../../interior/methodLook'
+import type { InsideMethod } from '../../interior/insideMethods'
+import { MARK_COLOR, methodColor, useIsMarked } from '../../interior/methodLook'
 import { LabelText } from '../labels/LabelText'
-import type { IVMNode } from '../../../../shared/types'
 import type { Box } from './roomLayout'
 
 export interface MethodRoomProps {
-  method: IVMNode
+  method: InsideMethod
+  /** What a click, a double-click and the pointer mean: the method's node, else the structure */
+  targetId: string
   /** Local to the middle of the structure's base */
   position: { x: number; y: number; z: number }
   size: Box
@@ -31,12 +34,12 @@ const LABEL_LIFT = 0.04
 /** Names are drawn after everything translucent, so that nothing lies over them */
 const LABEL_ORDER = 5
 
-export function MethodRoom({ method, position, size, fade }: MethodRoomProps) {
+export function MethodRoom({ method, targetId, position, size, fade }: MethodRoomProps) {
   const [hovered, setHovered] = useState(false)
   const selectNode = useCanvasStore((s) => s.selectNode)
   const setHoveredNode = useCanvasStore((s) => s.setHoveredNode)
   const requestFlyToNode = useCanvasStore((s) => s.requestFlyToNode)
-  const isMarked = useIsMarked(method.id)
+  const isMarked = useIsMarked(method.node?.id)
 
   const color = hovered || isMarked ? MARK_COLOR : methodColor(method)
   const scale = useMemo(
@@ -51,16 +54,16 @@ export function MethodRoom({ method, position, size, fade }: MethodRoomProps) {
         geometry={BOX}
         onClick={(e) => {
           e.stopPropagation()
-          selectNode(method.id)
+          selectNode(targetId)
         }}
         onDoubleClick={(e) => {
           e.stopPropagation()
-          requestFlyToNode(method.id)
+          requestFlyToNode(targetId)
         }}
         onPointerOver={(e) => {
           e.stopPropagation()
           setHovered(true)
-          setHoveredNode(method.id)
+          setHoveredNode(targetId)
           document.body.style.cursor = 'pointer'
         }}
         onPointerOut={() => {
@@ -97,7 +100,7 @@ export function MethodRoom({ method, position, size, fade }: MethodRoomProps) {
           fillOpacity={fade}
           outlineOpacity={fade}
         >
-          {methodName(method)}
+          {method.name}
         </LabelText>
       </Billboard>
     </group>

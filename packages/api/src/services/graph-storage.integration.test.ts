@@ -236,6 +236,45 @@ describe.skipIf(process.env.NEO4J_INTEGRATION !== '1')('graph storage (real Neo4
     expect(left?.count).toBe('0')
   })
 
+  it('returns the method names of an interface, and nothing for other nodes or bad data', async () => {
+    const position = { x: 0, y: 0, z: 0 }
+    const named = (id: string, type: 'interface' | 'class', methods: unknown) => ({
+      id,
+      type,
+      position,
+      lod: 4 as const,
+      parentId: FILE,
+      metadata: {
+        label: id,
+        path: '/it/a.ts',
+        properties: { methodCount: 3, methods },
+      },
+    })
+    const graph = sampleGraph()
+    graph.nodes.push(
+      named('interface:/it/a.ts:Shape', 'interface', ['area', 'perimeter', 'area']),
+      named('interface:/it/a.ts:NotAList', 'interface', 'area'),
+      named('interface:/it/a.ts:BadItem', 'interface', ['area', 7]),
+      named('class:/it/a.ts:Other', 'class', ['not', 'for', 'classes'])
+    )
+    await storeGraph(repoA, graph)
+    // A node stored with unreadable metadata text
+    await runQuery(
+      `MATCH (n:Interface {repositoryId: $repoA, id: 'interface:/it/a.ts:NotAList'})
+       SET n.metadata = '{"properties": {'`,
+      { repoA }
+    )
+
+    const byId = new Map(((await getFullGraph(repoA))?.nodes ?? []).map((n) => [n.id, n]))
+    const methodsOf = (id: string) => byId.get(id)?.metadata.properties?.methods
+    expect(methodsOf('interface:/it/a.ts:Shape')).toEqual(['area', 'perimeter', 'area'])
+    expect(methodsOf('interface:/it/a.ts:NotAList')).toBeUndefined()
+    expect(methodsOf('interface:/it/a.ts:BadItem')).toBeUndefined()
+    // Classes have method nodes; their names are not sent along
+    expect(methodsOf('class:/it/a.ts:Other')).toBeUndefined()
+    expect(byId.get('interface:/it/a.ts:Shape')?.metadata.properties?.methodCount).toBe(3)
+  })
+
   it('counts total lines once when classes sit inside files', async () => {
     await storeGraph(repoA, sampleGraph())
     expect((await getFullGraph(repoA))?.metadata.stats.totalLoc).toBe(12)

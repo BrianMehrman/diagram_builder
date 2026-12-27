@@ -20,7 +20,7 @@ vi.mock('../cache/cache-utils', () => ({
   set: (...args: unknown[]) => mockCacheSet(...args),
 }))
 
-import { getParseResult } from './graph-service'
+import { getFullGraph, getParseResult } from './graph-service'
 
 describe('getParseResult', () => {
   beforeEach(() => {
@@ -71,6 +71,49 @@ describe('getParseResult', () => {
     expect(result).toHaveProperty('tiers')
   })
 
+  it('keeps the method names of an interface in the graph and in the tiers that hold it', async () => {
+    const makeRecord = (fields: Record<string, unknown>) => ({
+      keys: Object.keys(fields),
+      get: (key: string) => fields[key],
+      toObject: () => fields,
+    })
+    const node = (id: string, type: string, extra: Record<string, unknown> = {}) =>
+      makeRecord({ id, type, label: id, path: 'a.ts', lod: 4, ...extra })
+    mockRun.mockResolvedValueOnce({
+      records: [
+        makeRecord({
+          id: 'repo-1',
+          name: 'test-repo',
+          rootPath: '/repos/test',
+          parsedAt: new Date().toISOString(),
+        }),
+      ],
+    })
+    mockRun.mockResolvedValueOnce({
+      records: [
+        node('file:a.ts', 'file', { lod: 3 }),
+        node('interface:a.ts:Shape', 'interface', {
+          parentId: 'file:a.ts',
+          methodCount: 2,
+          interfaceMetadata: JSON.stringify({ properties: { methods: ['area', 'area'] } }),
+        }),
+      ],
+    })
+    mockRun.mockResolvedValueOnce({ records: [] })
+
+    const result = await getParseResult('repo-1')
+    const methodsIn = (graph: { nodes: Array<{ id: string; metadata: unknown }> }) =>
+      (
+        graph.nodes.find(({ id }) => id === 'interface:a.ts:Shape')?.metadata as
+          | { properties?: { methods?: string[] } }
+          | undefined
+      )?.properties?.methods
+    expect(methodsIn(result!.graph)).toEqual(['area', 'area'])
+    const holding = Object.values(result!.tiers).filter((tier) => methodsIn(tier) !== undefined)
+    expect(holding.length).toBeGreaterThan(0)
+    for (const tier of holding) expect(methodsIn(tier)).toEqual(['area', 'area'])
+  })
+
   it('returns cached ParseResult without hitting Neo4j', async () => {
     const cachedResult = { graph: {}, hierarchy: {}, tiers: {} }
     mockCacheGet.mockResolvedValueOnce(cachedResult)
@@ -78,5 +121,31 @@ describe('getParseResult', () => {
     const result = await getParseResult('repo-1')
     expect(result).toEqual(cachedResult)
     expect(mockRun).not.toHaveBeenCalled()
+  })
+})
+
+// A graph cached before the interfaces carried their method names has no names. The cache keeps
+// it for REDIS_TTL seconds (300 by default); a new key version makes the API ask Neo4j instead.
+describe('cached graphs from before the method names', () => {
+  const OLD_KEYS = ['diagram-builder:graph:repo-1', 'diagram-builder:parse-result:repo-1']
+
+  beforeEach(() => {
+    vi.clearAllMocks()
+    mockCacheGet.mockImplementation(async (key: string) =>
+      OLD_KEYS.includes(key) ? { graph: {}, hierarchy: {}, tiers: {}, nodes: [] } : null
+    )
+    mockRun.mockResolvedValue({ records: [] })
+  })
+
+  it('does not serve the full graph cached under the old key', async () => {
+    expect(await getFullGraph('repo-1')).toBeNull()
+    expect(mockRun).toHaveBeenCalled()
+    expect(mockCacheGet.mock.calls.map(([key]) => key)).not.toContain(OLD_KEYS[0])
+  })
+
+  it('does not serve the parse result cached under the old key', async () => {
+    expect(await getParseResult('repo-1')).toBeNull()
+    expect(mockRun).toHaveBeenCalled()
+    expect(mockCacheGet.mock.calls.map(([key]) => key)).not.toContain(OLD_KEYS[1])
   })
 })

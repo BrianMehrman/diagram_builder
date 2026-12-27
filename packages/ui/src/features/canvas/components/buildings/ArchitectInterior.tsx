@@ -19,7 +19,7 @@ const OUTLINE = '#94a3b8'
 /** The inner walls never become as solid as the outer ones were */
 const INNER_WALL_OPACITY = 0.45
 
-export function ArchitectInterior({ envelope, methods, crossFade }: SkinInteriorProps) {
+export function ArchitectInterior({ node, envelope, methods, crossFade }: SkinInteriorProps) {
   const { min, max } = envelope
   const width = max.x - min.x
   const height = max.y - min.y
@@ -54,8 +54,9 @@ export function ArchitectInterior({ envelope, methods, crossFade }: SkinInterior
         const method = methods[methodIndex]
         return method ? (
           <MethodRoom
-            key={method.id}
+            key={method.key}
             method={method}
+            targetId={method.node?.id ?? node.id}
             position={position}
             size={size}
             fade={crossFade}

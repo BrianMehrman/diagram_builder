@@ -14,6 +14,8 @@ import * as THREE from 'three'
 import { useCanvasStore } from '../store'
 import { CityView } from '../layouts/city/CityView'
 import { planFlight } from '../../navigation/flightPlan'
+import { layoutRooms } from '../components/buildings/roomLayout'
+import { methodClumps } from './gardener/plantGrowth'
 import { MAX_INTERIORS } from '../interior/interiorSelection'
 import { interiorGraph, toRealisticParseResult } from '../interior/interiorFixtures'
 import { createGraph } from './conformanceFixtures'
@@ -181,23 +183,121 @@ describe.each(Object.values(skins))('interiors: $id', (skin: SceneSkin) => {
   })
 
   describe('an interface with methods', () => {
-    // The parser makes method nodes for classes only: an interface keeps a number and no names
+    // The parser makes method nodes for classes only: an interface keeps the names of its methods
     const single = interiorGraph.nodes.find(({ id }) => id === 'Single')!
-    const shape = {
+    const NAMES = ['area', 'perimeter', 'area']
+    const shapeWith = (properties: Record<string, unknown>) => ({
       ...single,
       id: 'Shape',
       type: 'interface' as const,
-      metadata: { ...single.metadata, label: 'Shape', properties: { methodCount: 3 } },
+      metadata: { ...single.metadata, label: 'Shape', properties },
+    })
+    const shape = shapeWith({ methodCount: 3, methods: NAMES })
+    const withShape = (node = shape) => createGraph([...interiorGraph.nodes, node], [])
+
+    /** What the interior of Shape draws that can be clicked: a room or a cluster of leaves */
+    function clickablesOfShape() {
+      const { min, max } = box('Shape')
+      const [x, z] = [(min.x + max.x) / 2, (min.z + max.z) / 2]
+      const found: THREE.Object3D[] = []
+      scene.traverse((object) => {
+        if (!object.name.endsWith('-interior')) return
+        if (Math.abs(object.position.x - x) > 1e-6 || Math.abs(object.position.z - z) > 1e-6) return
+        object.traverse((child) => {
+          if (handlersOf(child)?.onClick) found.push(child)
+        })
+      })
+      return found
     }
 
-    it('has no interior to draw, inside or in x-ray', async () => {
-      await show(createGraph([...interiorGraph.nodes, shape], []))
+    it('draws one room or cluster for each name, overloads too, near and in x-ray', async () => {
+      await show(withShape())
+      await park(middleOf('Shape'))
+      expect(useMembrane.getState().shown.has('Shape')).toBe(true)
+      expect(clickablesOfShape()).toHaveLength(3)
+      act(() => store().toggleXRay())
+      await frames()
+      expect(clickablesOfShape()).toHaveLength(3)
+    })
+
+    it('draws them where a class with as many methods has them', async () => {
+      await show(withShape())
+      await park(middleOf('Shape'))
+      const { min, max } = box('Shape')
+      const size = { width: max.x - min.x, height: max.y - min.y, depth: max.z - min.z }
+      const expected =
+        skin.id === 'architect'
+          ? layoutRooms(3, size).map(({ position: { x, y, z } }) => [x, y, z])
+          : methodClumps(shape, size, 3, interiorGraph.metadata.rootPath).map(({ center }) => [
+              ...center,
+            ])
+      const places = clickablesOfShape().map((object) => {
+        // A room or a cluster is a mesh in a group at the place of the method
+        const place = object.parent!.position
+        return [place.x, place.y, place.z]
+      })
+      for (const [x, y, z] of expected) {
+        expect(places.some((p) => p[0] === x && p[1] === y && p[2] === z)).toBe(true)
+      }
+    })
+
+    it('gives all of them to the interface: click, double-click and hover name no other id', async () => {
+      await show(withShape())
+      await park(middleOf('Shape'))
+      const rooms = clickablesOfShape()
+      expect(rooms).toHaveLength(3)
+      for (const room of rooms) {
+        const event = { stopPropagation: () => {}, delta: 0 }
+        act(() => handlersOf(room)?.onPointerOver?.(event))
+        expect(store().hoveredNodeId).toBe('Shape')
+        act(() => handlersOf(room)?.onPointerOut?.(event))
+        expect(store().hoveredNodeId).toBeNull()
+        act(() => handlersOf(room)?.onClick?.(event))
+        expect(store().selectedNodeId).toBe('Shape')
+        act(() => store().selectNode(null))
+        act(() => handlersOf(room)?.onDoubleClick?.(event))
+        expect(store().pendingFlyToNodeId).toBe('Shape')
+        act(() => store().requestFlyToNode(null))
+      }
+    })
+
+    it('does not mark any of its rooms when the interface is selected', async () => {
+      await show(withShape())
+      await park(middleOf('Shape'))
+      const before = corners()
+      act(() => store().selectNode('Shape'))
+      await frames()
+      expect(clickablesOfShape()).toHaveLength(3)
+      expect(corners()).toBe(before)
+    })
+
+    it('draws the same number when the count and the names differ, and nothing breaks', async () => {
+      await show(withShape(shapeWith({ methodCount: 5, methods: ['a', 'b'] })))
+      await park(middleOf('Shape'))
+      // Rooms follow the names; leaves can only grow where the tree has clumps
+      expect(clickablesOfShape()).toHaveLength(2)
+      await show(withShape(shapeWith({ methodCount: 1, methods: ['a', 'b', 'c'] })))
+      await park(middleOf('Shape'))
+      expect(clickablesOfShape().length).toBeGreaterThan(0)
+    })
+
+    it('has no interior when the names are missing, inside or in x-ray', async () => {
+      await show(withShape(shapeWith({ methodCount: 3 })))
       await park(middleOf('Shape'))
       expect(useMembrane.getState().shown.has('Shape')).toBe(false)
       act(() => store().toggleXRay())
       await frames()
       expect(useMembrane.getState().shown.has('Shape')).toBe(false)
       expect(corners()).toBeGreaterThan(0)
+    })
+
+    it('does not move or resize the building, whatever the names are', async () => {
+      await show(withShape(shapeWith({ methodCount: 3 })))
+      const without = box('Shape')
+      await show(withShape())
+      expect(box('Shape')).toEqual(without)
+      await show(withShape(shapeWith({ methodCount: 3, methods: ['a'] })))
+      expect(box('Shape')).toEqual(without)
     })
   })
 

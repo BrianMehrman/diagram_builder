@@ -278,10 +278,10 @@ test.describe('Interiors @P1', () => {
       expect(await page.evaluate(() => window.__canvasStore!().pendingFlyToNodeId)).toBeNull()
     })
 
-    test(`[P1] should give an interface with methods no interior, as its names do not reach the page (${skin})`, async ({
+    test(`[P1] should show the methods of an interface inside it, near and in x-ray, and pick the interface (${skin})`, async ({
       page,
       testWorkspace,
-    }) => {
+    }, testInfo) => {
       test.setTimeout(150_000)
       await importRepository(page, testWorkspace.id, skin)
       const shape = await page.evaluate(() => {
@@ -295,25 +295,73 @@ test.describe('Interiors @P1', () => {
           methods: graph.nodes.filter((n) => n.parentId === node.id).length,
         }
       })
-      // The count arrives, the names stay in the database, and no node stands for a method
+      // The API sends the names, in the order of the source; no node stands for a method
       expect(shape.properties?.methodCount).toBe(3)
-      expect(shape.properties?.methods).toBeUndefined()
+      expect(shape.properties?.methods).toEqual(['area', 'perimeter', 'describe'])
       expect(shape.methods).toBe(0)
 
       const { min, max } = await boxOf(page, shape.id)
+      const middle = [(min.x + max.x) / 2, (min.y + max.y) / 2, (min.z + max.z) / 2] as const
+      // Where a flight ends: inside, at the front, looking in
       await page.evaluate(
         ([x, y, z]) => {
           window.__canvasStore!().setCamera({
-            position: { x: x!, y: y!, z: z! },
+            position: { x: x!, y: y!, z: z! - 0.1 },
             target: { x: x!, y: y!, z: z! - 5 },
           })
         },
-        [(min.x + max.x) / 2, (min.y + max.y) / 2, (min.z + max.z) / 2] as const
+        [middle[0], middle[1], max.z] as const
       )
+      await expect.poll(() => interiorOf(page, shape.id)).toBe(1)
       await page.waitForTimeout(800)
-      expect(await interiorOf(page, shape.id)).toBe(0)
-      const invoice = await idOfClass(page, 'Invoice')
-      expect(await interiorOf(page, invoice)).toBe(0)
+      await testInfo.attach(`interface-inside-${skin}`, {
+        body: await page.screenshot(),
+        contentType: 'image/png',
+      })
+
+      // Whatever is clicked inside, the interface is picked, never an id that is not a node
+      const canvas = (await page.locator('canvas').first().boundingBox())!
+      const picked = new Set<string>()
+      for (let row = 1; row <= 7; row++) {
+        for (let column = 1; column <= 7; column++) {
+          await page.evaluate(() => window.__canvasStore!().selectNode(null))
+          await page.mouse.click(
+            canvas.x + (canvas.width * column) / 8,
+            canvas.y + (canvas.height * row) / 8
+          )
+          const id = await page.evaluate(() => window.__canvasStore!().selectedNodeId)
+          if (id) picked.add(id)
+        }
+      }
+      expect(picked.has(shape.id)).toBe(true)
+      const known = await page.evaluate(
+        (ids) =>
+          ids.every((id) =>
+            window.__canvasStore!().parseResult!.graph.nodes.some((node) => node.id === id)
+          ),
+        [...picked]
+      )
+      expect(known).toBe(true)
+
+      // X-ray shows the same interior from outside
+      await page.evaluate(
+        ([x, y, z]) => {
+          const store = window.__canvasStore!()
+          store.selectNode(null)
+          store.setCamera({
+            position: { x: x!, y: y!, z: z! + 25 },
+            target: { x: x!, y: y!, z: z! },
+          })
+          store.toggleXRay()
+        },
+        [middle[0], middle[1], max.z] as const
+      )
+      await expect.poll(() => interiorOf(page, shape.id)).toBe(1)
+      await page.waitForTimeout(800)
+      await testInfo.attach(`interface-xray-${skin}`, {
+        body: await page.screenshot(),
+        contentType: 'image/png',
+      })
     })
 
     test(`[P1] should arrive looking at the method in Fly mode, and switch modes without a jump (${skin})`, async ({

@@ -2,7 +2,8 @@
  * GardenerInterior
  *
  * Inside a tree: each method's cluster of leaves shows in the color of its kind, with the
- * method's name, and picks the method when clicked. The branches and leaves of the tree itself
+ * method's name, and picks the method when clicked (the structure, for the method of an
+ * interface, which has no node). The branches and leaves of the tree itself
  * (drawn by `Plants`) fade to let the clusters show. A cluster sits where the tree grew the
  * leaves of the same method (see `plantGrowth`), so the same leaves carry the name.
  */
@@ -11,12 +12,12 @@ import { useMemo, useState } from 'react'
 import { Billboard } from '@react-three/drei'
 import * as THREE from 'three'
 import { LabelText } from '../../components/labels/LabelText'
-import { MARK_COLOR, methodColor, methodName, useIsMarked } from '../../interior/methodLook'
+import type { InsideMethod } from '../../interior/insideMethods'
+import { MARK_COLOR, methodColor, useIsMarked } from '../../interior/methodLook'
 import { useCanvasStore } from '../../store'
 import { methodClumps, plantMethodCount } from './plantGrowth'
 import type { SkinInteriorProps } from '../types'
 import type { Clump } from './treeGeometry'
-import type { IVMNode } from '../../../../shared/types'
 
 const CLUSTER = new THREE.IcosahedronGeometry(1, 1)
 const CLUSTER_OPACITY = 0.5
@@ -26,17 +27,19 @@ const MARKER_SIZE = 0.6
 const LABEL_ORDER = 5
 
 interface ClusterProps {
-  method: IVMNode
+  method: InsideMethod
+  /** What a click, a double-click and the pointer mean: the method's node, else the structure */
+  targetId: string
   clump: Clump
   fade: number
 }
 
-function Cluster({ method, clump, fade }: ClusterProps) {
+function Cluster({ method, targetId, clump, fade }: ClusterProps) {
   const [hovered, setHovered] = useState(false)
   const selectNode = useCanvasStore((s) => s.selectNode)
   const setHoveredNode = useCanvasStore((s) => s.setHoveredNode)
   const requestFlyToNode = useCanvasStore((s) => s.requestFlyToNode)
-  const isMarked = useIsMarked(method.id)
+  const isMarked = useIsMarked(method.node?.id)
   const color = hovered || isMarked ? MARK_COLOR : methodColor(method)
   const radius = Math.max(...clump.scale) * MARKER_SIZE
 
@@ -47,16 +50,16 @@ function Cluster({ method, clump, fade }: ClusterProps) {
         scale={clump.scale.map((size) => size * MARKER_SIZE) as [number, number, number]}
         onClick={(e) => {
           e.stopPropagation()
-          selectNode(method.id)
+          selectNode(targetId)
         }}
         onDoubleClick={(e) => {
           e.stopPropagation()
-          requestFlyToNode(method.id)
+          requestFlyToNode(targetId)
         }}
         onPointerOver={(e) => {
           e.stopPropagation()
           setHovered(true)
-          setHoveredNode(method.id)
+          setHoveredNode(targetId)
           document.body.style.cursor = 'pointer'
         }}
         onPointerOut={() => {
@@ -90,7 +93,7 @@ function Cluster({ method, clump, fade }: ClusterProps) {
           fillOpacity={fade}
           outlineOpacity={fade}
         >
-          {methodName(method)}
+          {method.name}
         </LabelText>
       </Billboard>
     </group>
@@ -114,7 +117,13 @@ export function GardenerInterior({ node, graph, envelope, methods, crossFade }: 
         const clump = clumps[i]
         // More methods than clumps: the extra ones have no leaves to carry them
         return clump ? (
-          <Cluster key={method.id} method={method} clump={clump} fade={crossFade} />
+          <Cluster
+            key={method.key}
+            method={method}
+            targetId={method.node?.id ?? node.id}
+            clump={clump}
+            fade={crossFade}
+          />
         ) : null
       })}
     </group>

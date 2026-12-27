@@ -1,6 +1,7 @@
 import type React from 'react'
 import type { IVMGraph, IVMNode } from '../../../shared/types'
 import type { Envelope } from '../hooks/structureEnvelopes'
+import type { InsideMethod } from '../interior/insideMethods'
 import type { AtmosphereOverlayKey, ViewMode } from '../store'
 
 /** Registered visual languages. */
@@ -29,7 +30,7 @@ export interface SkinInteriorProps {
   /** The box of the structure in the world: the interior fills it */
   envelope: Envelope
   /** The methods of the structure in the order of the floors, public first; may be empty */
-  methods: readonly IVMNode[]
+  methods: readonly InsideMethod[]
   /** How much of the outer wall is left, as the host decides it (it is also faint in x-ray) */
   wallOpacity: number
 }
