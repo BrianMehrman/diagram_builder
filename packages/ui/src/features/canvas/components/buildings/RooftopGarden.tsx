@@ -8,19 +8,23 @@
  * how many additional nested types are hidden.
  */
 
-import { useMemo } from 'react'
+import { useEffect, useMemo } from 'react'
 import type { IVMNode } from '../../../../shared/types'
 import { collectNestingTiers, countOverflowChildren } from './nestedTypeUtils'
 import { LabelText } from '../labels/LabelText'
+import { useXRayWall } from '../../hooks/useXRayWall'
+import { buildOutlineGeometry, OUTLINE_COLOR } from '../../layouts/city/xrayOutlineGeometry'
 
 /** Scale factors for each tier relative to parent width */
 const TIER_SCALES = [0.6, 0.4, 0.25]
 
 /** Height of each rooftop tier */
-const TIER_HEIGHT = 0.8
+export const TIER_HEIGHT = 0.8
 
 /** Visual gap between building top and first rooftop tier */
 export const ROOFTOP_GAP = 0.15
+
+const NO_HIT = (): void => undefined
 
 /** Color palette for tier levels */
 const TIER_COLORS = ['#60a5fa', '#a78bfa', '#f472b6']
@@ -57,6 +61,25 @@ export function RooftopGarden({
     )
   }, [tiers, nestedMap])
 
+  // In x-ray the tiers are see-through like the structure under them, so they keep an outline
+  const xray = useXRayWall()
+  const outline = useMemo(
+    () =>
+      buildOutlineGeometry(
+        tiers.map((_tierNodes, tierIndex) => {
+          const half = (parentWidth * (TIER_SCALES[tierIndex] ?? 0.25)) / 2
+          const bottom = parentHeight + ROOFTOP_GAP + TIER_HEIGHT * tierIndex
+          return {
+            id: `tier-${tierIndex}`,
+            min: { x: -half, y: bottom, z: -half },
+            max: { x: half, y: bottom + TIER_HEIGHT, z: half },
+          }
+        })
+      ),
+    [tiers, parentWidth, parentHeight]
+  )
+  useEffect(() => () => outline.dispose(), [outline])
+
   if (tiers.length === 0) return null
 
   let cumulativeY = parentHeight + ROOFTOP_GAP
@@ -73,10 +96,24 @@ export function RooftopGarden({
         return (
           <mesh key={`tier-${tierIndex}`} position={[0, y, 0]}>
             <boxGeometry args={[tierWidth, TIER_HEIGHT, tierWidth]} />
-            <meshStandardMaterial color={color} roughness={0.6} metalness={0.2} />
+            <meshStandardMaterial
+              color={color}
+              roughness={0.6}
+              metalness={0.2}
+              opacity={xray}
+              key={String(xray < 1)}
+              transparent={xray < 1}
+              depthWrite={xray >= 1}
+            />
           </mesh>
         )
       })}
+
+      {xray < 1 && (
+        <lineSegments name="xray-tier-outline" geometry={outline} raycast={NO_HIT}>
+          <lineBasicMaterial color={OUTLINE_COLOR} />
+        </lineSegments>
+      )}
 
       {/* Overflow badge when >3 tiers exist */}
       {overflowCount > 0 && (

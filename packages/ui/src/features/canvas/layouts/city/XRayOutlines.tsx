@@ -9,9 +9,8 @@
 import { useEffect, useMemo } from 'react'
 import { useCanvasStore } from '../../store'
 import type { EnvelopeIndex } from '../../hooks/structureEnvelopes'
-import { buildOutlineGeometry } from './xrayOutlineGeometry'
+import { buildOutlineGeometry, OUTLINE_COLOR } from './xrayOutlineGeometry'
 
-const OUTLINE_COLOR = '#64748b'
 const NO_HIT = (): void => undefined
 
 export function XRayOutlines() {

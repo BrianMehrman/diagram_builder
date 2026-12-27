@@ -2,6 +2,8 @@ import * as THREE from 'three'
 import type { Envelope } from '../../hooks/structureEnvelopes'
 import type { Position3D } from '../../../../shared/types'
 
+export const OUTLINE_COLOR = '#64748b'
+
 /** Corners of one box outline: 12 edges, 2 corners each */
 export const OUTLINE_CORNERS = 24
 
