@@ -47,7 +47,8 @@ function depthBand(node: IVMNode): number {
 // Grouping
 // ---------------------------------------------------------------------------
 
-function groupNodes(nodes: IVMNode[]): Map<string, IVMNode[]> {
+/** Also used by the layout, which keeps the nodes of a group together */
+export function groupNodes(nodes: IVMNode[]): Map<string, IVMNode[]> {
   const groups = new Map<string, IVMNode[]>()
 
   const hasModule = nodes.some((n) => typeof n.metadata.properties?.['module'] === 'string')

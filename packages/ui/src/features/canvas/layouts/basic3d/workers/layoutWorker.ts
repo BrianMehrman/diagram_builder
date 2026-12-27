@@ -2,7 +2,7 @@
  * layoutWorker.ts
  *
  * Web Worker entry point for Basic3D layout computation.
- * Runs buildRadialTree + buildClusters off the main thread.
+ * Runs buildFolderLayout + buildClusters off the main thread.
  *
  * Message protocol:
  *   In:  { type: 'COMPUTE_LAYOUT'; graph: IVMGraph; config: RadialTreeOptions }
@@ -13,7 +13,7 @@
  */
 
 import type { IVMGraph, Position3D } from '@diagram-builder/core'
-import { buildRadialTree } from '../radialTree'
+import { buildFolderLayout } from '../folderLayout'
 import type { RadialTreeOptions } from '../radialTree'
 import { buildClusters } from '../clusterBuilder'
 import type { ClusterData } from '../clusterBuilder'
@@ -67,7 +67,7 @@ self.onmessage = (event: MessageEvent<ComputeLayoutMessage>) => {
 
   try {
     // 1. Run layout
-    const result = buildRadialTree(graph, config)
+    const result = buildFolderLayout(graph, config)
 
     // 2. Convert Map → array (Maps are not structuredClone-safe)
     const positionsArray = Array.from(result.positions.entries()).map(([id, position]) => ({

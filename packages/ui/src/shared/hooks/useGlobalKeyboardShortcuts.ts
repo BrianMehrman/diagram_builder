@@ -6,32 +6,37 @@
  * Shortcuts:
  * - ⌘K / Ctrl+K: Open search (handled separately by useGlobalSearchShortcut)
  * - ESC: Close modals, cancel flight, deselect nodes
- * - Home: Fly to root node (first entry point)
+ * - Home: Fly back to the overview of the whole city
  * - C: Toggle Orbit/Fly control mode
+ * - X: Toggle x-ray mode
+ * - U: Toggle underground pipes
+ * - S: Switch between city and garden (not in fly mode, where S moves back)
  * - Ctrl+Shift+S: Copy viewpoint link to clipboard
  * - ? (Shift+/): Open keyboard shortcuts help modal
  */
 
 import { useEffect, useCallback } from 'react'
 import { useSearchStore } from '../../features/navigation/searchStore'
+import { chooseSkin } from '../../features/canvas/skins/skinPreference'
 import { useCanvasStore } from '../../features/canvas/store'
 import { useUIStore } from '../stores/uiStore'
 import { useToastStore } from '../../features/feedback/toastStore'
-import type { IVMNode, Position3D } from '../types'
+import { cityPoints, frameCity, type CameraView } from '../../features/canvas/cityFraming'
+import type { IVMNode } from '../types'
 
 /**
- * Callback for flying to a node
+ * Callback for flying the camera to a view
  */
-type FlyToNodeCallback = (nodeId: string, position: Position3D) => void
+type FlyToViewCallback = (view: CameraView) => void
 
 /**
  * Options for the global keyboard shortcuts hook
  */
 interface UseGlobalKeyboardShortcutsOptions {
-  /** All graph nodes (for finding root node) */
+  /** All graph nodes (their positions frame the city until it has a layout) */
   nodes?: IVMNode[]
-  /** Callback to fly camera to a node */
-  onFlyToNode?: FlyToNodeCallback
+  /** Callback to fly camera to a view of the city */
+  onFlyToView?: FlyToViewCallback
   /** Whether shortcuts are enabled (default: true) */
   enabled?: boolean
 }
@@ -50,9 +55,10 @@ function isTypingInInput(event: KeyboardEvent): boolean {
  * Generate a shareable viewpoint link from current camera state
  */
 function generateViewpointLink(): string {
-  const { camera, selectedNodeId, lodLevel, activeLayout } = useCanvasStore.getState()
+  const { camera, selectedNodeId, lodLevel, activeLayout, activeSkin } = useCanvasStore.getState()
   const params = new URLSearchParams()
   params.set('layout', activeLayout)
+  params.set('skin', activeSkin)
 
   // Camera position
   params.set('cx', camera.position.x.toFixed(2))
@@ -108,7 +114,7 @@ async function copyToClipboard(text: string): Promise<boolean> {
  * Hook to handle all global keyboard shortcuts
  */
 export function useGlobalKeyboardShortcuts(options: UseGlobalKeyboardShortcutsOptions = {}): void {
-  const { nodes = [], onFlyToNode, enabled = true } = options
+  const { nodes = [], onFlyToView, enabled = true } = options
 
   // Store actions
   const closeSearch = useSearchStore((state) => state.closeSearch)
@@ -118,8 +124,8 @@ export function useGlobalKeyboardShortcuts(options: UseGlobalKeyboardShortcutsOp
   const controlMode = useCanvasStore((state) => state.controlMode)
   const toggleXRay = useCanvasStore((state) => state.toggleXRay)
   const isXRayMode = useCanvasStore((state) => state.isXRayMode)
-  const toggleUnderground = useCanvasStore((state) => state.toggleUnderground)
-  const isUndergroundMode = useCanvasStore((state) => state.isUndergroundMode)
+  const toggleUndergroundVisible = useCanvasStore((state) => state.toggleUndergroundVisible)
+  const undergroundVisible = useCanvasStore((state) => state.citySettings.undergroundVisible)
   const isFlying = useCanvasStore((state) => state.isFlying)
   const openHelpModal = useUIStore((state) => state.openHelpModal)
   const closeHelpModal = useUIStore((state) => state.closeHelpModal)
@@ -129,20 +135,6 @@ export function useGlobalKeyboardShortcuts(options: UseGlobalKeyboardShortcutsOp
   const closeAllPanels = useUIStore((state) => state.closeAllPanels)
   const showSuccess = useToastStore((state) => state.showSuccess)
   const showError = useToastStore((state) => state.showError)
-
-  /**
-   * Find root node (first file-level node, or first node)
-   */
-  const findRootNode = useCallback((): IVMNode | null => {
-    if (nodes.length === 0) return null
-
-    // Prefer file-type nodes as root
-    const fileNode = nodes.find((n) => n.type === 'file')
-    if (fileNode) return fileNode
-
-    // Otherwise return first node
-    return nodes[0] ?? null
-  }, [nodes])
 
   /**
    * Handle ESC key - close modals, close panels, cancel flight, deselect
@@ -183,17 +175,13 @@ export function useGlobalKeyboardShortcuts(options: UseGlobalKeyboardShortcutsOp
   ])
 
   /**
-   * Handle Home key - fly to root node
+   * Handle Home key - fly back to the overview of the whole city
    */
   const handleHome = useCallback(() => {
-    const rootNode = findRootNode()
-    if (rootNode && onFlyToNode) {
-      // Prefer layout positions (from CityView), fall back to graph node position
-      const layoutPos = useCanvasStore.getState().layoutPositions.get(rootNode.id)
-      const position: Position3D = layoutPos ?? rootNode.position ?? { x: 0, y: 0, z: 0 }
-      onFlyToNode(rootNode.id, position)
-    }
-  }, [findRootNode, onFlyToNode])
+    if (!onFlyToView) return
+    const { layoutPositions } = useCanvasStore.getState()
+    onFlyToView(frameCity(cityPoints(layoutPositions, { nodes })))
+  }, [nodes, onFlyToView])
 
   /**
    * Handle C key - toggle control mode
@@ -214,13 +202,23 @@ export function useGlobalKeyboardShortcuts(options: UseGlobalKeyboardShortcutsOp
   }, [toggleXRay, isXRayMode, showSuccess])
 
   /**
-   * Handle U key - toggle underground mode
+   * Handle U key - show or hide the underground pipes, like the button in the panel
    */
   const handleToggleUnderground = useCallback(() => {
-    toggleUnderground()
-    const newState = !isUndergroundMode ? 'ON' : 'OFF'
-    showSuccess(`Underground mode ${newState}`, 'Press U to toggle')
-  }, [toggleUnderground, isUndergroundMode, showSuccess])
+    toggleUndergroundVisible()
+    const newState = !undergroundVisible ? 'ON' : 'OFF'
+    showSuccess(`Underground pipes ${newState}`, 'Press U to toggle')
+  }, [toggleUndergroundVisible, undergroundVisible, showSuccess])
+
+  /**
+   * Handle S key - switch between city and garden, like the button in the top bar
+   */
+  const handleToggleSkin = useCallback(() => {
+    const { activeSkin } = useCanvasStore.getState()
+    chooseSkin(activeSkin === 'architect' ? 'gardener' : 'architect')
+    const name = activeSkin === 'architect' ? 'Gardener' : 'Architect'
+    showSuccess(`${name} skin`, 'Press S to switch')
+  }, [showSuccess])
 
   /**
    * Handle Ctrl+Shift+S - copy viewpoint link
@@ -266,7 +264,7 @@ export function useGlobalKeyboardShortcuts(options: UseGlobalKeyboardShortcutsOp
         return
       }
 
-      // Home - Fly to root node
+      // Home - Fly back to the overview of the city
       if (event.key === 'Home') {
         event.preventDefault()
         handleHome()
@@ -287,10 +285,23 @@ export function useGlobalKeyboardShortcuts(options: UseGlobalKeyboardShortcutsOp
         return
       }
 
-      // U - Toggle underground mode (only lowercase u, not Ctrl+U)
+      // U - Toggle underground pipes (only lowercase u, not Ctrl+U)
       if (event.key === 'u' && !event.ctrlKey && !event.metaKey && !event.altKey) {
         event.preventDefault()
         handleToggleUnderground()
+        return
+      }
+
+      // S - Switch the skin. In fly mode the controls use S to move back.
+      // An uppercase S without Shift comes from Caps Lock.
+      const isS = event.key === 's' || (event.key === 'S' && !event.shiftKey)
+      if (isS && !event.ctrlKey && !event.metaKey && !event.altKey) {
+        const { controlMode: mode, activeLayout } = useCanvasStore.getState()
+        if (mode === 'fly' || activeLayout !== 'city') return
+        event.preventDefault()
+        // Each switch builds the scene again: a key held down must not do that over and over
+        if (event.repeat) return
+        handleToggleSkin()
         return
       }
 
@@ -325,6 +336,7 @@ export function useGlobalKeyboardShortcuts(options: UseGlobalKeyboardShortcutsOp
     handleToggleControlMode,
     handleToggleXRay,
     handleToggleUnderground,
+    handleToggleSkin,
     handleShareViewpoint,
     handleOpenHelp,
   ])

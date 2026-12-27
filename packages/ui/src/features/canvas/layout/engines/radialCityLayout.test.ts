@@ -1,7 +1,7 @@
 import { describe, it, expect } from 'vitest'
 import type { IVMGraph, IVMNode } from '../../../../shared/types'
 import { RadialCityLayoutEngine } from './radialCityLayout'
-import type { RadialCityLayoutConfig, InfrastructureZoneMetadata } from './radialCityLayout'
+import type { InfrastructureZoneMetadata } from './radialCityLayout'
 import type { HierarchicalLayoutResult } from '../types'
 
 function makeFileNode(
@@ -90,10 +90,10 @@ describe('RadialCityLayoutEngine', () => {
       }
     })
 
-    it('should place depth-0 nodes closer to center than deeper nodes', () => {
+    it('should place files of the top folder closer to center than files in deeper folders', () => {
       const graph = makeGraph([
         makeFileNode('f1', 'src/index.ts', { depth: 0, path: 'src/index.ts' }),
-        makeFileNode('f2', 'src/deep.ts', { depth: 3, path: 'src/deep.ts' }),
+        makeFileNode('f2', 'src/deep.ts', { path: 'src/a/b/c/deep.ts' }),
       ])
 
       const result = engine.layout(graph)
@@ -110,7 +110,7 @@ describe('RadialCityLayoutEngine', () => {
     it('should position external nodes at outermost ring', () => {
       const graph = makeGraph([
         makeFileNode('f1', 'src/index.ts', { depth: 0, path: 'src/index.ts' }),
-        makeFileNode('f2', 'src/deep.ts', { depth: 2, path: 'src/deep.ts' }),
+        makeFileNode('f2', 'src/deep.ts', { path: 'src/a/b/deep.ts' }),
         makeFileNode('ext1', 'express', { isExternal: true }),
         makeFileNode('ext2', 'react', { isExternal: true }),
       ])
@@ -160,35 +160,6 @@ describe('RadialCityLayoutEngine', () => {
       expect(result.metadata).toBeDefined()
       expect(result.metadata!.districtCount).toBeDefined()
       expect(result.metadata!.ringCount).toBeDefined()
-    })
-
-    it('should apply custom config values', () => {
-      const graph = makeGraph([
-        makeFileNode('f1', 'src/index.ts', { depth: 0, path: 'src/index.ts' }),
-        makeFileNode('f2', 'src/deep.ts', { depth: 1, path: 'src/deep.ts' }),
-      ])
-
-      const smallConfig: RadialCityLayoutConfig = {
-        centerRadius: 5,
-        ringSpacing: 10,
-      }
-      const largeConfig: RadialCityLayoutConfig = {
-        centerRadius: 20,
-        ringSpacing: 40,
-      }
-
-      const smallResult = engine.layout(graph, smallConfig)
-      const largeResult = engine.layout(graph, largeConfig)
-
-      // Larger config should produce positions further from origin
-      const smallDist = Math.sqrt(
-        smallResult.positions.get('f2')!.x ** 2 + smallResult.positions.get('f2')!.z ** 2
-      )
-      const largeDist = Math.sqrt(
-        largeResult.positions.get('f2')!.x ** 2 + largeResult.positions.get('f2')!.z ** 2
-      )
-
-      expect(largeDist).toBeGreaterThan(smallDist)
     })
 
     it('should produce deterministic output', () => {
@@ -296,12 +267,12 @@ describe('RadialCityLayoutEngine', () => {
       expect(() => engine.layout(graph)).not.toThrow()
     })
 
-    it('should work with partial config', () => {
+    it('should work with an empty config', () => {
       const graph = makeGraph([
         makeFileNode('f1', 'src/index.ts', { depth: 0, path: 'src/index.ts' }),
       ])
 
-      expect(() => engine.layout(graph, { ringSpacing: 25 })).not.toThrow()
+      expect(() => engine.layout(graph, {})).not.toThrow()
     })
   })
 
@@ -542,18 +513,18 @@ describe('RadialCityLayoutEngine', () => {
       expect(block!.children.length).toBe(2) // c1 and m1
     })
 
-    it('should create compound blocks for districts with 1-3 files', () => {
+    it('should give each file of a small folder its own plot', () => {
       const graph = makeGraph([
         makeFileNode('f1', 'src/index.ts', { depth: 0, path: 'src/index.ts' }),
         makeFileNode('f2', 'src/a/app.ts', { depth: 1, path: 'src/a/app.ts' }),
+        makeFileNode('f3', 'src/a/util.ts', { path: 'src/a/util.ts' }),
       ])
 
       const result = engine.layout(graph) as HierarchicalLayoutResult
 
-      const compoundDistrict = result.districts.find((d) => d.isCompound)
-      expect(compoundDistrict).toBeDefined()
-      expect(compoundDistrict!.blocks.length).toBe(1)
-      expect(compoundDistrict!.blocks[0]!.isMerged).toBe(true)
+      const small = result.districts.find((d) => d.id === 'a')
+      expect(small?.blocks.map((b) => b.fileId)).toEqual(['f2', 'f3'])
+      expect(small?.blocks[0]?.position).not.toEqual(small?.blocks[1]?.position)
     })
 
     it('should handle orphan nodes without parentId', () => {

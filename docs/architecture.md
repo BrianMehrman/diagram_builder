@@ -1752,6 +1752,7 @@ diagram-builder/
 **REST API Endpoints** (`packages/api/src/routes/`):
 - **Authentication**: `/api/auth/*` - JWT token issuance and validation
 - **Codebases**: `/api/workspaces/:id/codebases` - Import, status, retry, delete (the former `/api/repositories` route was removed in 12.5-9); graph reads are at `/api/graph/:repoId/*`
+- **Placement**: `GET` and `PUT /api/graph/:repoId/placement` - Where the files stand in the city. `GET` answers `{ own, previous }`: of this import, and of the newest earlier import of the same source. `PUT` keeps the first one saved and answers `{ own }` with the stored one. Body limit 1 MB (100 KB elsewhere)
 - **Viewpoints**: `/api/viewpoints` - CRUD operations, sharing, URL generation
 - **Workspaces**: `/api/workspaces` - Multi-codebase configurations, profiles
 - **Exports**: `/api/exports` - Export generation requests, format selection
@@ -1798,7 +1799,23 @@ diagram-builder/
 **Data Boundaries:**
 
 **Neo4j Schema:**
-- **Nodes**: `:Repository`, `:File`, `:Class`, `:Function`, `:Method`
+- **Nodes**: `:Repository`, `:File`, `:Class`, `:Function`, `:Method`, `:Interface`, `:Enum`, `:Variable` (top-level only), `:Module` (an external library: `isExternal`, `packageVersion`, `infrastructureType`; one per package and import)
+- **`:Placement`**: `repositoryId` (unique), `workspaceId`, `source`, `branch`, `importedAt`, `version`, `data` (JSON). Not linked to the repository, so that it survives when an old import is deleted; the newest 5 per source are kept, and deleting the workspace deletes them
+
+**City layout rules** (`packages/ui/src/features/canvas/layout/`):
+- The same repository gives the same city: the layout uses paths relative to the repository, never node ids or the order of the input
+- A folder is a district, a file is one plot, and files that use each other stand close together. Plots never overlap, at any density
+- A new import continues from the stored placement: files that are still there keep their place. With less than half of the files in common, the city is planned again
+- The numbers of a stored placement have limits (`PLACEMENT_LIMITS` in `@diagram-builder/core`), checked by the server and by the UI, because everyone in a workspace loads what one member stores. The server also refuses a `version` it does not know, so deploy the API before or together with a UI that raises `PLACEMENT_VERSION`
+- External libraries stand outside the last ring, are stored with the placement and keep their place when another one is added
+- Kinds with hundreds of nodes (functions, variables, enums, interfaces without methods) are drawn in batches, not one by one
+- An edge inside one district is not drawn, because standing close together already shows it. A selected node shows all of its edges
+- A skin changes how things look, never where they are
+- The city is laid out from the Symbol tier, which has no methods (they are in the Detail tier, with the id of their class as `parentId`). Interiors take the methods from the full graph (`methodsByParent`), so the places of the buildings do not depend on them
+- A skin draws what is inside a structure in its `Interior` slot, and nothing else draws methods. `InteriorHost` (in `layouts/city`) chooses the structures that show it: those within the reach of their membrane (`membraneCrossFade`, a pure function of the distance to the structure's box), nearest first, never more than 12. X-Ray mode shows the same interiors from outside, from further away (range 60), with the same maximum. The maximum limits only the interiors: in X-Ray mode every wall of the city is see-through (`useXRayWall`, in the walls and the batches of every kind), and `XRayOutlines` draws the box of every structure as one `lineSegments` (one draw call, no clicks), so structures stay recognizable at any distance. The camera moving does not draw the city again
+- With a method selected, the dimming and the connections of the city follow the class that holds it (`useFocusNodeId`, one place); the method stays the selected node. An interface shows its methods too, one room or leaf cluster for each name: the parser makes method nodes for classes only, but keeps the names of an interface's methods in its metadata. `getFullGraph` reads them for interfaces only (a `CASE` on the stored metadata text, parsed by `readInterfaceMethods`, which gives nothing for missing, broken or malformed data) and sends them as `metadata.properties.methods`, so existing imports need no new import. The cache keys of the full graph and the parse result carry a version (`GRAPH_SHAPE`), so a graph cached before the names was never served; raise it when the graph gains data. In the UI an interior holds `InsideMethod` entries (`interior/insideMethods.ts`): a class's entries have their method node, an interface's have none, so a click, a double-click and the pointer on them mean the interface itself and no made-up id reaches the store. An overload (a name twice) is two rooms with two keys. An interface without names has no interior, and the number of names may differ from `methodCount` (which alone sizes the building and the tree)
+- A flight tells `flightLook` where it looks; in Fly mode `useFlightLookTurn` turns the camera toward it during the flight and exactly at its end (orbit controls do that by themselves). Nothing turns the camera when no flight runs
+- The camera scales with the structures around it (`interiorCameraParams`, a pure function of the distance to the nearest structure's box; `useInteriorCamera` applies it in the frame loop, on the camera and the active controls, with no render and no store write). Beyond 25 from every structure, and whenever the city layout is not mounted, the values are exactly the old ones (near 0.1, fly speed 50, zoom speed 1; `Canvas3D` takes them from the same constants). Closer they shrink in a logarithmic ramp to near 0.02, fly speed 3 and zoom speed 0.5 at the walls. The distance is read ten times a second (at once after a jump), the values follow it smoothly, and the projection is only updated when the near plane changed by 2 %. Far is untouched: a smaller far plane would not improve depth precision. Both skins share the envelopes, so both behave the same
 - **Relationships**: `:CONTAINS`, `:DEPENDS_ON`, `:CALLS`, `:IMPORTS`, `:EXTENDS`
 - **Properties**: camelCase (`fileName`, `createdAt`, `lineCount`)
 - **Access Pattern**: Repository layer only, services never query directly

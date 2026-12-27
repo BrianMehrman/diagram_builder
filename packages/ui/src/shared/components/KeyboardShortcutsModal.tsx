@@ -40,7 +40,7 @@ const shortcutCategories: ShortcutCategory[] = [
   {
     name: 'Navigation',
     shortcuts: [
-      { keys: ['Home'], description: 'Fly to root node' },
+      { keys: ['Home'], description: 'Fly back to the city overview' },
       { keys: ['Esc'], description: 'Deselect node' },
       { keys: ['Click'], description: 'Select node' },
       { keys: ['Double-click'], description: 'Fly to node' },
@@ -53,6 +53,14 @@ const shortcutCategories: ShortcutCategory[] = [
       { keys: ['Drag'], description: 'Rotate camera (Orbit) / Look around (Fly)' },
       { keys: ['Scroll'], description: 'Zoom in/out' },
       { keys: ['Right-drag'], description: 'Pan camera' },
+    ],
+  },
+  {
+    name: 'View',
+    shortcuts: [
+      { keys: ['S'], description: 'Switch between city and garden (not in Fly mode)' },
+      { keys: ['X'], description: 'Toggle X-ray mode' },
+      { keys: ['U'], description: 'Toggle underground pipes' },
     ],
   },
   {

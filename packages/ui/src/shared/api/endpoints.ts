@@ -22,6 +22,7 @@ import type {
 } from '../types/api'
 import type { ParseResult, IVMGraph, SemanticTier } from '@diagram-builder/core'
 import type { Viewpoint, Workspace } from '../types'
+import type { Placement } from '../../features/canvas/layout/placementMemory'
 
 /**
  * Authentication endpoints
@@ -60,6 +61,14 @@ export const graph = {
 
   getTier: (repoId: string, tier: SemanticTier) =>
     apiClient.get<IVMGraph>(`/api/graph/${repoId}/tier/${tier}`),
+
+  /** Where the files stand in the city: of this repository, and of the import before it */
+  getPlacement: (repoId: string) =>
+    apiClient.get<{ own: unknown; previous: unknown }>(`/api/graph/${repoId}/placement`),
+
+  /** Answers with the stored placement: the first one saved is kept */
+  savePlacement: (repoId: string, placement: Placement) =>
+    apiClient.put<{ own: unknown }>(`/api/graph/${repoId}/placement`, placement),
 
   query: (request: GraphQueryRequest) =>
     apiClient.post<GraphQueryResponse>('/api/graph/query', request),

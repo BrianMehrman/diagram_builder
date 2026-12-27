@@ -5,13 +5,17 @@
  */
 
 import React, { Suspense, useRef } from 'react'
-import { Canvas, useFrame } from '@react-three/fiber'
+import { Canvas, useFrame, useThree } from '@react-three/fiber'
+import type * as THREE from 'three'
 import { withSpan } from '../../lib/telemetry'
 import { OrbitControls, FlyControls, Grid, PerspectiveCamera } from '@react-three/drei'
 import { useCanvasStore } from './store'
 import { ViewModeRenderer } from './views'
-import { TransitionOrchestrator } from './transitions'
-import { DependencyLegend } from './components/DependencyLegend'
+import { cityPoints, frameCity } from './cityFraming'
+import { useFlightLook } from './hooks/flightLook'
+import { useFlightLookTurn } from './hooks/useFlightLook'
+import { DEFAULT_MOVE_SPEED, DEFAULT_NEAR, DEFAULT_ZOOM_SPEED } from './hooks/interiorCameraParams'
+import { useInteriorCamera } from './hooks/useInteriorCamera'
 import { FocusToggleButton } from './components/FocusToggleButton'
 import { RadialOverlay } from './components/RadialOverlay'
 import { useUIStore } from '../../shared/stores/uiStore'
@@ -22,6 +26,8 @@ import './visualization/setup' // register built-in visualization styles
 declare global {
   interface Window {
     __canvasStore?: typeof useCanvasStore.getState
+    /** The camera that draws the scene, for E2E tests that check where it looks */
+    __threeCamera?: THREE.Camera
   }
 }
 
@@ -47,18 +53,21 @@ function CameraController() {
   const layoutPositions = useCanvasStore((state) => state.layoutPositions)
   const parseResult = useCanvasStore((state) => state.parseResult)
 
+  const drawingCamera = useThree((state) => state.camera)
+  React.useEffect(() => {
+    if (!import.meta.env.DEV) return
+    window.__threeCamera = drawingCamera
+    return () => {
+      delete window.__threeCamera
+    }
+  }, [drawingCamera])
+
   const heldForRef = React.useRef<{ graphKey: string; layout: string } | null>(null)
 
   // Auto-fit camera when layout positions are computed
   React.useEffect(() => {
-    // Prefer layout positions (computed by CityView/BuildingView)
-    const positions =
-      layoutPositions.size > 0
-        ? Array.from(layoutPositions.values())
-        : (parseResult?.graph.nodes
-            ?.filter((n) => n.position != null)
-            .map((n) => n.position)
-            .filter((p): p is NonNullable<typeof p> => p != null) ?? [])
+    // Prefer layout positions (computed by CityView), until there are some
+    const positions = cityPoints(layoutPositions, parseResult?.graph ?? null)
 
     if (positions.length === 0) return
 
@@ -84,53 +93,23 @@ function CameraController() {
     }
     heldForRef.current = null
 
-    const xs = positions.map((p) => p.x)
-    const ys = positions.map((p) => p.y)
-    const zs = positions.map((p) => p.z)
-
-    const minX = Math.min(...xs)
-    const maxX = Math.max(...xs)
-    const minY = Math.min(...ys)
-    const maxY = Math.max(...ys)
-    const minZ = Math.min(...zs)
-    const maxZ = Math.max(...zs)
-
-    // Calculate center of bounding box
-    const centerX = (minX + maxX) / 2
-    const centerY = (minY + maxY) / 2
-    const centerZ = (minZ + maxZ) / 2
-
-    // Calculate size of bounding box
-    const sizeX = maxX - minX
-    const sizeY = maxY - minY
-    const sizeZ = maxZ - minZ
-
-    // For radial layouts, use the diagonal of the XZ plane as the spread
-    const xzSpread = Math.sqrt(sizeX * sizeX + sizeZ * sizeZ)
-    const maxSize = Math.max(xzSpread, sizeY)
-
-    // Position camera to see all nodes with padding
-    const distance = Math.max(maxSize * 0.85, 10)
-
-    // Set camera target to center of nodes
-    setCameraTarget({ x: centerX, y: centerY, z: centerZ })
-
-    // Set camera position above and angled for overview
-    setCamera({
-      position: {
-        x: centerX,
-        y: centerY + distance * 0.6,
-        z: centerZ + distance * 0.5,
-      },
-      target: { x: centerX, y: centerY, z: centerZ },
-    })
+    const view = frameCity(positions)
+    setCameraTarget(view.target)
+    setCamera(view)
   }, [layoutPositions, parseResult, setCamera, setCameraTarget])
 
   // Sync FlyControls camera position to store each frame.
   // OrbitControls uses onChange for this; FlyControls has no equivalent event.
   // Only update when position has meaningfully changed to avoid unnecessary re-renders.
+  // A flight turns the camera too (fly mode), and the store is where it is while that lasts
+  useFlightLookTurn(controlMode)
+  // Near plane and speeds follow the distance to the nearest structure (see useInteriorCamera);
+  // the active controls are read each frame, so new ones after a mode switch get the values
+  const orbitRef = React.useRef<React.ComponentRef<typeof OrbitControls>>(null)
+  const flyRef = React.useRef<React.ComponentRef<typeof FlyControls>>(null)
+  useInteriorCamera(() => orbitRef.current ?? flyRef.current)
   useFrame(({ camera: threeCamera }) => {
-    if (controlMode !== 'fly') return
+    if (controlMode !== 'fly' || useFlightLook.getState().target) return
     const current = useCanvasStore.getState().camera.position
     const x = threeCamera.position.x
     const y = threeCamera.position.y
@@ -150,11 +129,13 @@ function CameraController() {
         makeDefault
         position={[cameraPosX, cameraPosY, cameraPosZ]}
         fov={75}
-        near={0.1}
+        near={DEFAULT_NEAR}
         far={10000}
       />
       {controlMode === 'orbit' ? (
         <OrbitControls
+          ref={orbitRef}
+          zoomSpeed={DEFAULT_ZOOM_SPEED}
           target={[cameraTargetX, cameraTargetY, cameraTargetZ]}
           enableDamping
           dampingFactor={0.05}
@@ -168,7 +149,13 @@ function CameraController() {
           }}
         />
       ) : (
-        <FlyControls movementSpeed={50} rollSpeed={0.3} dragToLook={true} autoForward={false} />
+        <FlyControls
+          ref={flyRef}
+          movementSpeed={DEFAULT_MOVE_SPEED}
+          rollSpeed={0.3}
+          dragToLook={true}
+          autoForward={false}
+        />
       )}
     </>
   )
@@ -188,6 +175,26 @@ function DrawCallReporter() {
   return null
 }
 
+/** Grid under everything. The garden has a meadow instead. */
+function GridHelper() {
+  const isGarden = useCanvasStore((s) => s.activeSkin === 'gardener' && s.activeLayout === 'city')
+  if (isGarden) return null
+  return (
+    <Grid
+      args={[50, 50]}
+      cellSize={1}
+      cellThickness={0.5}
+      cellColor="#6b7280"
+      sectionSize={5}
+      sectionThickness={1}
+      sectionColor="#374151"
+      fadeDistance={100}
+      fadeStrength={1}
+      infiniteGrid
+    />
+  )
+}
+
 /**
  * Scene content
  */
@@ -199,23 +206,9 @@ function Scene() {
       <directionalLight position={[10, 10, 5]} intensity={1} />
       <directionalLight position={[-10, -10, -5]} intensity={0.3} />
 
-      {/* Grid helper */}
-      <Grid
-        args={[50, 50]}
-        cellSize={1}
-        cellThickness={0.5}
-        cellColor="#6b7280"
-        sectionSize={5}
-        sectionThickness={1}
-        sectionColor="#374151"
-        fadeDistance={100}
-        fadeStrength={1}
-        infiniteGrid
-      />
+      <GridHelper />
 
-      {/* View mode rendering (city/building/cell) */}
       <ViewModeRenderer />
-      <TransitionOrchestrator />
 
       {/* Other people in the collaboration session */}
       <CollaborationAvatars />
@@ -277,7 +270,6 @@ export function Canvas3D({ className = '' }: Canvas3DProps) {
         style={{ display: 'none' }}
         aria-hidden="true"
       />
-      <DependencyLegend />
       <Canvas
         shadows
         dpr={[1, 2]}

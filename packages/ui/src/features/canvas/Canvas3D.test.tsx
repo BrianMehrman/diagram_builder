@@ -64,7 +64,6 @@ vi.mock('./views', () => ({
   },
 }))
 vi.mock('./transitions', () => ({ TransitionOrchestrator: () => null }))
-vi.mock('./components/DependencyLegend', () => ({ DependencyLegend: () => null }))
 vi.mock('./components/FocusToggleButton', () => ({ FocusToggleButton: () => null }))
 vi.mock('./components/RadialOverlay', () => ({ RadialOverlay: () => null }))
 vi.mock('./visualization/setup', () => ({}))

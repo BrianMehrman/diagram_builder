@@ -32,8 +32,9 @@ export const SEMANTIC_TIER_DESCRIPTIONS: Record<SemanticTier, string> = {
   [SemanticTier.Package]: 'Package level - shows packages and namespaces',
   [SemanticTier.Module]: 'Module level - shows directories and modules',
   [SemanticTier.File]: 'File level - shows individual files',
-  [SemanticTier.Symbol]: 'Symbol level - shows classes, interfaces, functions, and enums',
-  [SemanticTier.Detail]: 'Detail level - shows methods, variables, and types',
+  [SemanticTier.Symbol]:
+    'Symbol level - shows classes, interfaces, functions, enums, and variables',
+  [SemanticTier.Detail]: 'Detail level - shows methods and types',
 }
 
 // =============================================================================
@@ -55,9 +56,9 @@ export const NODE_TYPE_TO_TIER: Record<NodeType, SemanticTier> = {
   interface: SemanticTier.Symbol,
   enum: SemanticTier.Symbol,
   function: SemanticTier.Symbol,
+  variable: SemanticTier.Symbol,
   type: SemanticTier.Detail,
   method: SemanticTier.Detail,
-  variable: SemanticTier.Detail,
 }
 
 // =============================================================================

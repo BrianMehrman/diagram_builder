@@ -12,9 +12,11 @@ import { withSpan } from '../../../../lib/telemetry'
 import { RadialCityLayoutEngine } from '../../layout/engines/radialCityLayout'
 import { flattenHierarchicalLayout } from '../../layout/hierarchicalUtils'
 import { useCanvasStore } from '../../store'
+import { getModuleGroups } from './moduleGroups'
 import { SemanticTier } from '@diagram-builder/core'
-import type { GroupNode, NodeType, EdgeType } from '@diagram-builder/core'
+import type { NodeType, EdgeType } from '@diagram-builder/core'
 import type { IVMGraph, Position3D } from '../../../../shared/types'
+import type { Placement } from '../../layout/placementMemory'
 import type { DistrictArcMetadata } from '../../layout/engines/radialCityLayout'
 import type { BoundingBox, DistrictLayout, ExternalZoneLayout } from '../../layout/types'
 
@@ -52,37 +54,51 @@ export interface CityLayoutResult {
   districts: DistrictLayout[]
   /** External infrastructure zone layouts */
   externalZones: ExternalZoneLayout[]
+  /** The city at density 1, to remember for the next import */
+  placement: Placement | null
 }
 
-function computeLayout(graph: IVMGraph, density: number) {
+function computeLayout(graph: IVMGraph, density: number, memory: Placement | null) {
   return withSpan('ui.layout.compute', { node_count: graph.nodes.length }, () => {
-    const result = new RadialCityLayoutEngine().layout(graph, { density })
+    const result = new RadialCityLayoutEngine().layout(graph, { density, memory })
     return { ...result, flatPositions: flattenHierarchicalLayout(result) }
   })
 }
 
 type ComputedLayout = ReturnType<typeof computeLayout>
-const layoutCache = new WeakMap<IVMGraph, { density: number; layout: ComputedLayout }>()
+interface CachedLayout {
+  density: number
+  memory: Placement | null
+  layout: ComputedLayout
+}
+const layoutCache = new WeakMap<IVMGraph, CachedLayout>()
 
 /** Several components use the layout of the same graph; compute it once for all of them */
-function getSharedLayout(graph: IVMGraph, density: number): ComputedLayout {
+function getSharedLayout(
+  graph: IVMGraph,
+  density: number,
+  memory: Placement | null
+): ComputedLayout {
   const cached = layoutCache.get(graph)
-  if (cached?.density === density) return cached.layout
-  const layout = computeLayout(graph, density)
-  layoutCache.set(graph, { density, layout })
+  if (cached?.density === density && cached.memory === memory) return cached.layout
+  const layout = computeLayout(graph, density, memory)
+  layoutCache.set(graph, { density, memory, layout })
   return layout
 }
 
-/** Recursively collect all Module-tier groups from the hierarchy root */
-function getModuleGroups(root: GroupNode): GroupNode[] {
-  if (root.tier === SemanticTier.Module) return [root]
-  return root.children.flatMap(getModuleGroups)
+function isSamePlaces(a: Map<string, Position3D>, b: Map<string, Position3D>): boolean {
+  if (a.size !== b.size) return false
+  for (const [id, { x, y, z }] of a) {
+    const other = b.get(id)
+    if (!other || other.x !== x || other.y !== y || other.z !== z) return false
+  }
+  return true
 }
 
 /**
  * Computes the radial city layout for a graph.
  *
- * Memoized on `[graph, layoutDensity]`. Publishes positions to the
+ * Memoized on the graph, the density and the remembered placement. Publishes positions to the
  * canvas store so camera flight can use them.
  *
  * Uses flattenHierarchicalLayout() to produce a flat position map from
@@ -91,6 +107,7 @@ function getModuleGroups(root: GroupNode): GroupNode[] {
 export function useCityLayout(): CityLayoutResult & { graph: IVMGraph } {
   const resolver = useCanvasStore((s) => s.resolver)
   const layoutDensity = useCanvasStore((s) => s.layoutDensity)
+  const memory = useCanvasStore((s) => s.placement?.memory ?? null)
   const setLayoutPositions = useCanvasStore((s) => s.setLayoutPositions)
   const lodLevel = useCanvasStore((s) => s.lodLevel)
   const focusedGroupId = useCanvasStore((s) => s.focusedGroupId)
@@ -100,12 +117,12 @@ export function useCityLayout(): CityLayoutResult & { graph: IVMGraph } {
     if (!resolver) return EMPTY_GRAPH
 
     // All LOD levels use the Symbol tier (file + class/function nodes) so that
-    // 3D buildings are always visible in V2 mode. FileBlock ground planes render
+    // 3D buildings are always visible. FileBlock ground planes render
     // for the file nodes; class/function nodes render as buildings inside them.
     //
     // Visual LOD differentiation comes from rendering detail (signs, labels, edge
     // visibility), not from switching to coarser tier graphs. The File and Module
-    // tiers only produce flat FileBlock ground planes in V2 mode with no buildings,
+    // tiers only produce flat FileBlock ground planes with no buildings,
     // making LOD 1/2/3 appear empty.
     if (lodLevel <= 2) return resolver.getTier(SemanticTier.Symbol)
     if (lodLevel === 3) {
@@ -128,10 +145,16 @@ export function useCityLayout(): CityLayoutResult & { graph: IVMGraph } {
     return resolver.getView({ baseTier: SemanticTier.Symbol, focalNodeId: selectedNodeId }).graph
   }, [resolver, lodLevel, focusedGroupId, selectedNodeId])
 
-  const layout = useMemo(() => getSharedLayout(graph, layoutDensity), [graph, layoutDensity])
+  const layout = useMemo(
+    () => getSharedLayout(graph, layoutDensity, memory),
+    [graph, layoutDensity, memory]
+  )
 
-  // Publish flattened layout positions to store so camera flight can use them
+  // Publish flattened layout positions to store so camera flight can use them. New positions make
+  // the canvas frame the whole city, so the same ones are not published again: saving the
+  // placement must not take the camera away from the user.
   useEffect(() => {
+    if (isSamePlaces(layout.flatPositions, useCanvasStore.getState().layoutPositions)) return
     setLayoutPositions(layout.flatPositions)
   }, [layout.flatPositions, setLayoutPositions])
 
@@ -143,7 +166,7 @@ export function useCityLayout(): CityLayoutResult & { graph: IVMGraph } {
   useEffect(() => {
     if (!parseResult || !layout.flatPositions.size) return
 
-    const centroids = getModuleGroups(parseResult.hierarchy.root).flatMap((group) => {
+    const centroids = getModuleGroups(parseResult).flatMap((group) => {
       const points = group.nodeIds.flatMap((id) => layout.flatPositions.get(id) ?? [])
       if (!points.length) return []
       const mean = (axis: 'x' | 'y' | 'z') =>
@@ -190,6 +213,7 @@ export function useCityLayout(): CityLayoutResult & { graph: IVMGraph } {
     groundDepth,
     districts: layout.districts,
     externalZones: layout.externalZones,
+    placement: (layout.metadata?.placement as Placement | undefined) ?? null,
     graph,
   }
 }

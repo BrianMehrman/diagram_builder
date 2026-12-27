@@ -1,11 +1,18 @@
 import { parseContent } from '../parser/file-parser'
-import { analyzeContent } from '../analysis/analyzer'
+import { analyzeContent, type FileAnalysis } from '../analysis/analyzer'
+import {
+  detectExternalImports,
+  extractPackageName,
+  type ExternalImportInfo,
+} from '../analysis/externalDetector'
 import { resolveImports } from './import-resolver'
 import { extractFunctionCalls } from './call-extractor'
 import { buildCallIndex, findCallerNode, resolveCall } from './call-resolver'
 import { extractInheritance } from './inheritance-extractor'
+import { buildTypeIndex, findTypeInFile, resolveType } from './type-resolver'
 import { DependencyGraph, type DependencyNode, type DependencyEdge } from './dependency-graph'
 import type { Language } from '../parser/parser-factory'
+import type { PackageInfo } from '../repository/package-info'
 import { logger } from '../logger'
 import path from 'path'
 
@@ -25,9 +32,13 @@ export interface GraphBuildInput {
  * Builds a dependency graph from source files
  *
  * @param files - Array of files with content
+ * @param packages - What the package.json files say, for the versions of external libraries
  * @returns Dependency graph
  */
-export function buildDependencyGraph(files: GraphBuildInput[]): DependencyGraph {
+export function buildDependencyGraph(
+  files: GraphBuildInput[],
+  packages?: PackageInfo
+): DependencyGraph {
   logger.debug('Building dependency graph', { fileCount: files.length })
 
   const graph = new DependencyGraph()
@@ -191,10 +202,15 @@ export function buildDependencyGraph(files: GraphBuildInput[]): DependencyGraph 
         metadata: {},
       })
     }
+
+    addTopLevelDeclarations(graph, fileNodeId, file.filePath, analysis)
   }
 
   // Second pass: Create edges for dependencies
   const callIndex = buildCallIndex(graph.getNodes())
+  const typeIndex = buildTypeIndex(graph.getNodes())
+  const externalImports: ExternalImportInfo[] = []
+  const isInRepository = createRepositoryCheck(files, packages)
   for (const file of files) {
     // Skip files that failed to parse in first pass
     if (failedFiles.has(file.filePath)) {
@@ -237,14 +253,27 @@ export function buildDependencyGraph(files: GraphBuildInput[]): DependencyGraph 
           }
           graph.addEdge(importEdge)
         }
+      } else if (importInfo.isExternal && !isInRepository(importInfo.source)) {
+        externalImports.push({ sourceNodeId: fileNodeId, importPath: importInfo.source })
       }
     }
 
     // Create inheritance edges
     const inheritance = extractInheritance(parseResult.tree)
     for (const relation of inheritance) {
-      const childNodeId = findNodeIdByName(graph, relation.child, file.filePath)
-      const parentNodeId = findNodeIdByName(graph, relation.parent, file.filePath)
+      const childNodeId = findTypeInFile(typeIndex, file.filePath, relation.child, 'class')
+      const parentKind =
+        relation.type === 'implements' || childNodeId?.startsWith('interface:')
+          ? 'interface'
+          : 'class'
+      const parentNodeId = resolveType(
+        relation.parent,
+        file.filePath,
+        parentKind,
+        typeIndex,
+        callIndex,
+        resolvedImports
+      )
 
       if (childNodeId && parentNodeId) {
         const inheritanceEdge: DependencyEdge = {
@@ -276,6 +305,10 @@ export function buildDependencyGraph(files: GraphBuildInput[]): DependencyGraph 
       })
     }
   }
+
+  const { externalNodes, externalEdges } = detectExternalImports(externalImports, packages)
+  externalNodes.forEach((node) => graph.addNode(node))
+  externalEdges.forEach((edge) => graph.addEdge(edge))
 
   logger.debug('Dependency graph built', {
     nodeCount: graph.getNodes().length,
@@ -327,32 +360,64 @@ function createNodeId(type: string, identifier: string): string {
   return `${type}:${identifier}`
 }
 
-/**
- * Finds a node ID by name and file path
- *
- * @param graph - Dependency graph
- * @param name - Node name to search for
- * @param filePath - File path context
- * @returns Node ID or undefined
- */
-function findNodeIdByName(
+/** Adds the interfaces, enums and variables of a file, with an `exports` edge from the file */
+function addTopLevelDeclarations(
   graph: DependencyGraph,
-  name: string,
-  filePath: string
-): string | undefined {
-  const nodes = graph.getNodes()
-
-  // First try to find in the same file
-  const sameFileNode = nodes.find((n) => n.name === name && n.path === filePath)
-  if (sameFileNode) {
-    return sameFileNode.id
+  fileNodeId: string,
+  filePath: string,
+  { topLevel, declarations }: FileAnalysis
+): void {
+  const add = (
+    type: 'interface' | 'enum' | 'variable',
+    name: string,
+    metadata: Record<string, unknown>
+  ) => {
+    const id = createNodeId(type, `${filePath}:${name}`)
+    graph.addNode({
+      id,
+      type,
+      name,
+      path: filePath,
+      metadata: {
+        ...metadata,
+        isExported: declarations.exportedNames.has(name),
+        isDeprecated: declarations.deprecatedNames.has(name),
+      },
+    })
+    graph.addEdge({ source: fileNodeId, target: id, type: 'exports', metadata: {} })
   }
 
-  // Then try to find in any file
-  const anyNode = nodes.find((n) => n.name === name)
-  if (anyNode) {
-    return anyNode.id
+  for (const { name, methods, ...rest } of topLevel.interfaces) {
+    add('interface', name, { ...rest, methods, methodCount: methods.length })
   }
+  for (const { name, ...rest } of topLevel.enums) add('enum', name, rest)
+  for (const { name, holdsFunction, ...rest } of topLevel.variables) {
+    // Already there as a function, or as the class it holds
+    const isFunction =
+      holdsFunction && graph.getNode(createNodeId('function', `${filePath}:${name}`))
+    if (isFunction || graph.getNode(createNodeId('class', `${filePath}:${name}`))) continue
+    add('variable', name, rest)
+  }
+}
 
-  return undefined
+/**
+ * Tells whether an import that looks like a package means code of the repository: one of its own
+ * packages, or a path from a base folder (`components/Button` for `src/components/Button.tsx`).
+ */
+function createRepositoryCheck(
+  files: GraphBuildInput[],
+  packages: PackageInfo | undefined
+): (source: string) => boolean {
+  const wanted = new Map<string, boolean>()
+  const paths = files.map(({ filePath }) => filePath.replace(/(\/index)?\.[^./]+$/, ''))
+  return (source) => {
+    if (packages?.ownNames.has(extractPackageName(source))) return true
+    if (!source.includes('/') || source.startsWith('@')) return false
+    const known = wanted.get(source)
+    if (known !== undefined) return known
+    const ending = `/${source.replace(/\.[cm]?[jt]sx?$/, '')}`
+    const isFile = paths.some((filePath) => filePath.endsWith(ending))
+    wanted.set(source, isFile)
+    return isFile
+  }
 }

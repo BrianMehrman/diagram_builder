@@ -1,13 +1,14 @@
 /**
  * HeightEncodingSelector Component
  *
- * Dropdown for switching what building height represents in the city view.
+ * Dropdown for switching what the height of a building or plant represents.
  * Options: Method Count, Dependencies, Lines of Code, Complexity, Change Frequency.
  * Rendered inside the RightPanel alongside other layout controls.
  */
 
 import { useCanvasStore } from '../store'
 import type { HeightEncoding } from '../store'
+import { useSkin } from '../skins'
 import { UNAVAILABLE_REASON, useIndicatorAvailability } from './atmosphere/indicatorAvailability'
 
 interface EncodingOption {
@@ -39,23 +40,20 @@ const ENCODING_OPTIONS: EncodingOption[] = [
 export function HeightEncodingSelector() {
   const heightEncoding = useCanvasStore((s) => s.citySettings.heightEncoding)
   const setHeightEncoding = useCanvasStore((s) => s.setHeightEncoding)
-  const viewMode = useCanvasStore((s) => s.viewMode)
+  const { structure } = useSkin().texts
   const { churnHeight } = useIndicatorAvailability()
-
-  // Only show in city view
-  if (viewMode !== 'city') return null
 
   return (
     <div className="space-y-1" data-testid="height-encoding-selector">
       <label htmlFor="height-encoding" className="text-gray-400 text-xs">
-        Building Height
+        {structure} Height
       </label>
       <select
         id="height-encoding"
         value={heightEncoding}
         onChange={(e) => setHeightEncoding(e.target.value as HeightEncoding)}
         className="w-full px-2 py-1.5 rounded text-xs font-medium bg-gray-700 text-gray-200 border border-gray-600 focus:border-blue-500 focus:outline-none cursor-pointer"
-        aria-label="Building height encoding"
+        aria-label={`${structure} height encoding`}
         aria-describedby={churnHeight ? undefined : 'height-encoding-hint'}
       >
         {ENCODING_OPTIONS.map((opt) => {

@@ -1,68 +1,69 @@
 /**
  * MethodRoom Component
  *
- * Box-shaped room geometry representing a method inside a class building.
- * Color indicates method type: instance, static, or constructor.
- * Positioned by the parent building using room layout calculations.
+ * One method inside a class building: a shallow room on its own floor, colored by the kind of
+ * method, with its name on the front. Clicking it picks the method, or the structure when the
+ * method has no node (an interface). The faces show from both sides, so the room is still there
+ * when the camera is inside it.
  */
 
-import { useState } from 'react'
+import { useMemo, useState } from 'react'
+import { Billboard } from '@react-three/drei'
+import * as THREE from 'three'
 import { useCanvasStore } from '../../store'
-import { METHOD_ROOM_COLORS } from '../../views/heightUtils'
-import type { IVMNode } from '../../../../shared/types'
+import type { InsideMethod } from '../../interior/insideMethods'
+import { MARK_COLOR, methodColor, useIsMarked } from '../../interior/methodLook'
 import { LabelText } from '../labels/LabelText'
+import type { Box } from './roomLayout'
 
 export interface MethodRoomProps {
-  method: IVMNode
+  method: InsideMethod
+  /** What a click, a double-click and the pointer mean: the method's node, else the structure */
+  targetId: string
+  /** Local to the middle of the structure's base */
   position: { x: number; y: number; z: number }
-  size: { width: number; height: number; depth: number }
-  /** Opacity multiplier for LOD cross-fade (0–1). Defaults to 1. */
-  opacity?: number
+  size: Box
+  /** How much of the interior shows, 0 to 1 */
+  fade: number
 }
 
-/**
- * Determine room color from method node metadata.
- */
-function getRoomColor(method: IVMNode): string {
-  // Check for constructor
-  const name = (method.metadata.label ?? method.id).split('.').pop() ?? ''
-  if (name === 'constructor' || name === '__init__') {
-    return METHOD_ROOM_COLORS.constructor
-  }
+const BOX = new THREE.BoxGeometry(1, 1, 1)
+const BOX_EDGES = new THREE.EdgesGeometry(BOX)
+/** Names are written on the front, a little in front of the room */
+const LABEL_LIFT = 0.04
+/** Names are drawn after everything translucent, so that nothing lies over them */
+const LABEL_ORDER = 5
 
-  // Check metadata for static flag (static is an overlay, not a visibility tier)
-  if (method.metadata?.properties?.isStatic === true) {
-    return METHOD_ROOM_COLORS.static
-  }
-
-  // Check visibility
-  const vis = method.metadata?.properties?.visibility as string | undefined
-  if (vis && vis in METHOD_ROOM_COLORS) {
-    return METHOD_ROOM_COLORS[vis as keyof typeof METHOD_ROOM_COLORS]
-  }
-
-  return METHOD_ROOM_COLORS.default
-}
-
-export function MethodRoom({ method, position, size, opacity = 1 }: MethodRoomProps) {
+export function MethodRoom({ method, targetId, position, size, fade }: MethodRoomProps) {
   const [hovered, setHovered] = useState(false)
   const selectNode = useCanvasStore((s) => s.selectNode)
   const setHoveredNode = useCanvasStore((s) => s.setHoveredNode)
+  const requestFlyToNode = useCanvasStore((s) => s.requestFlyToNode)
+  const isMarked = useIsMarked(method.node?.id)
 
-  const color = getRoomColor(method)
-  const label = (method.metadata.label ?? method.id).split('/').pop()?.split('.').pop() ?? method.id
+  const color = hovered || isMarked ? MARK_COLOR : methodColor(method)
+  const scale = useMemo(
+    (): [number, number, number] => [size.width, size.height, size.depth],
+    [size]
+  )
 
   return (
     <group position={[position.x, position.y, position.z]}>
       <mesh
+        scale={scale}
+        geometry={BOX}
         onClick={(e) => {
           e.stopPropagation()
-          selectNode(method.id)
+          selectNode(targetId)
+        }}
+        onDoubleClick={(e) => {
+          e.stopPropagation()
+          requestFlyToNode(targetId)
         }}
         onPointerOver={(e) => {
           e.stopPropagation()
           setHovered(true)
-          setHoveredNode(method.id)
+          setHoveredNode(targetId)
           document.body.style.cursor = 'pointer'
         }}
         onPointerOut={() => {
@@ -71,28 +72,37 @@ export function MethodRoom({ method, position, size, opacity = 1 }: MethodRoomPr
           document.body.style.cursor = 'auto'
         }}
       >
-        <boxGeometry args={[size.width, size.height, size.depth]} />
         <meshStandardMaterial
-          color={hovered ? '#fbbf24' : color}
+          color={color}
+          emissive={color}
+          emissiveIntensity={isMarked ? 0.6 : 0.25}
           roughness={0.5}
-          metalness={0.2}
+          metalness={0.1}
+          side={THREE.DoubleSide}
           transparent
-          opacity={0.85 * opacity}
+          depthWrite={false}
+          opacity={(isMarked ? 0.55 : 0.4) * fade}
         />
       </mesh>
-      {hovered && (
+      <lineSegments scale={scale} geometry={BOX_EDGES} raycast={() => null}>
+        <lineBasicMaterial color={color} transparent opacity={fade} />
+      </lineSegments>
+      <Billboard position={[0, 0, size.depth / 2 + LABEL_LIFT]}>
         <LabelText
-          position={[0, size.height / 2 + 0.15, size.depth / 2 + 0.1]}
-          fontSize={0.15}
-          color="#fbbf24"
+          fontSize={isMarked ? 0.2 : 0.15}
+          maxWidth={size.width * 0.95}
+          renderOrder={LABEL_ORDER}
+          color={isMarked || hovered ? MARK_COLOR : '#f8fafc'}
           anchorX="center"
-          anchorY="bottom"
-          outlineWidth={0.01}
+          anchorY="middle"
+          outlineWidth={0.03}
           outlineColor="#000000"
+          fillOpacity={fade}
+          outlineOpacity={fade}
         >
-          {label}
+          {method.name}
         </LabelText>
-      )}
+      </Billboard>
     </group>
   )
 }

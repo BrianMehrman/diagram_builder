@@ -28,8 +28,7 @@ export function ExternalBuilding({ node, position }: ExternalBuildingProps) {
   const transitStyle = useTransitMapStyle()
 
   const isSelected = selectedNodeId === node.id
-  const label = node.metadata.label ?? ''
-  const packageName = label.split('/').pop() ?? label
+  const packageName = node.metadata.label ?? ''
 
   const handleClick = (e: { stopPropagation: () => void }) => {
     e.stopPropagation()

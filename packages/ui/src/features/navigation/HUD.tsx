@@ -4,11 +4,13 @@
  * Heads-up display showing real-time workspace statistics.
  * Uses semantic HTML (dl/dt/dd) with ARIA attributes for accessibility.
  *
- * Stats: Nodes, Files, FPS, Draw Calls, Control Mode, LOD, Camera Coords, Selected/Hovered Node
+ * Stats: Nodes, Files, FPS, Draw Calls, Control Mode, View (city/building/cell), LOD, Camera Coords,
+ * Selected/Hovered Node
  */
 
 import { useEffect, useMemo, useState } from 'react'
 import { useCanvasStore } from '../canvas/store'
+import { useSkin } from '../canvas/skins'
 import type { IVMNode } from '../../shared/types'
 
 interface HUDProps {
@@ -32,6 +34,9 @@ export function HUD({ nodes = [], className = '' }: HUDProps) {
   const controlMode = useCanvasStore((state) => state.controlMode)
   const drawCalls = useCanvasStore((state) => state.drawCalls)
   const lodLevel = useCanvasStore((state) => state.lodLevel)
+  const viewMode = useCanvasStore((state) => state.viewMode)
+  const activeLayout = useCanvasStore((state) => state.activeLayout)
+  const { views } = useSkin().texts
   const layoutPositions = useCanvasStore((state) => state.layoutPositions)
   const [fps, setFps] = useState(0)
 
@@ -109,6 +114,14 @@ export function HUD({ nodes = [], className = '' }: HUDProps) {
         <div className="flex justify-between items-center">
           <dt className="text-gray-400">Mode</dt>
           <dd className="font-semibold">{modeLabel}</dd>
+        </div>
+
+        {/* View: where the camera is, over the city or inside a structure */}
+        <div className="flex justify-between items-center">
+          <dt className="text-gray-400">View</dt>
+          <dd className="font-semibold" data-testid="view-mode-value">
+            {activeLayout === 'city' ? views[viewMode] : 'Basic 3D'}
+          </dd>
         </div>
 
         {/* LOD Level */}

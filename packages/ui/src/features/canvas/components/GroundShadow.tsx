@@ -9,6 +9,7 @@
  */
 
 import { useMemo } from 'react'
+import { useDispose } from '../hooks/useDispose'
 import * as THREE from 'three'
 import type { IVMEdge, Position3D } from '../../../shared/types'
 import { useCanvasStore } from '../store'
@@ -70,6 +71,9 @@ export function GroundShadow({ edge, sourcePosition, targetPosition }: GroundSha
     targetPosition.z,
     transitMapMode,
   ])
+
+  useDispose(lineObject.geometry)
+  useDispose(lineObject.material)
 
   if (!isSkyEdgeVisible(edge.type, lodLevel, edgeTierVisibility)) {
     return null

@@ -6,6 +6,7 @@
  */
 
 import { useMemo } from 'react'
+import { useDispose } from '../hooks/useDispose'
 import * as THREE from 'three'
 
 interface DistrictGroundProps {
@@ -39,8 +40,8 @@ export function DistrictGround({
 }: DistrictGroundProps) {
   const thetaLength = arcEnd - arcStart
 
-  // Build border line geometry as a BufferGeometry
-  const borderGeometry = useMemo(() => {
+  // The border is a primitive, to avoid the conflict with the SVG line type
+  const border = useMemo(() => {
     if (!showBorder || thetaLength <= 0) return null
 
     const points: THREE.Vector3[] = []
@@ -66,9 +67,13 @@ export function DistrictGround({
       new THREE.Vector3(Math.cos(arcStart) * innerRadius, 0.02, Math.sin(arcStart) * innerRadius)
     )
 
-    const geometry = new THREE.BufferGeometry().setFromPoints(points)
-    return geometry
-  }, [arcStart, thetaLength, innerRadius, outerRadius, showBorder])
+    return new THREE.Line(
+      new THREE.BufferGeometry().setFromPoints(points),
+      new THREE.LineBasicMaterial({ color, transparent: true, opacity: 0.2 })
+    )
+  }, [arcStart, thetaLength, innerRadius, outerRadius, showBorder, color])
+  useDispose(border?.geometry)
+  useDispose(border?.material)
 
   if (thetaLength <= 0) return null
 
@@ -87,21 +92,7 @@ export function DistrictGround({
         />
       </mesh>
 
-      {/* Border line using primitive to avoid SVG line type conflict */}
-      {showBorder && borderGeometry && (
-        <primitive
-          object={
-            new THREE.Line(
-              borderGeometry,
-              new THREE.LineBasicMaterial({
-                color,
-                transparent: true,
-                opacity: 0.2,
-              })
-            )
-          }
-        />
-      )}
+      {border && <primitive object={border} />}
     </group>
   )
 }

@@ -2,7 +2,7 @@
  * useBasic3DLayout Hook
  *
  * Wires LOD level → ViewResolver → layout computation (Web Worker) → canvas store.
- * Falls back to synchronous buildRadialTree if the worker fails.
+ * Falls back to synchronous buildFolderLayout if the worker fails.
  */
 
 import { useMemo, useEffect, useRef, useState } from 'react'
@@ -11,7 +11,7 @@ import { SemanticTier } from '@diagram-builder/core'
 import type { IVMGraph } from '@diagram-builder/core'
 import type { NodeType, EdgeType } from '@diagram-builder/core'
 import { useCanvasStore } from '../../store'
-import { buildRadialTree } from './radialTree'
+import { buildFolderLayout } from './folderLayout'
 import { serializeGraph } from './serializeGraph'
 import type { Position3D } from '../../../../shared/types'
 import type { ComputeLayoutMessage, WorkerOutMessage } from './workers/layoutWorker'
@@ -39,7 +39,8 @@ const EMPTY_GRAPH: IVMGraph = {
   bounds: { min: { x: 0, y: 0, z: 0 }, max: { x: 0, y: 0, z: 0 } },
 }
 
-const LAYOUT_CONFIG = { depthSpacing: 30, rootRadius: 5 }
+/** For the nodes of one folder; a folder with many nodes gets a larger middle */
+const LAYOUT_CONFIG = { depthSpacing: 5, rootRadius: 2 }
 
 // ---------------------------------------------------------------------------
 // Return type
@@ -61,7 +62,7 @@ function runSynchronousLayout(
   setLayoutState: (s: 'idle' | 'computing' | 'ready' | 'error') => void
 ) {
   const result = withSpan('ui.layout.compute', { node_count: graph.nodes.length }, () =>
-    buildRadialTree(graph, LAYOUT_CONFIG)
+    buildFolderLayout(graph, LAYOUT_CONFIG)
   )
   if (result.positions.size > 0) setLayoutPositions(result.positions)
   setLayoutState('ready')

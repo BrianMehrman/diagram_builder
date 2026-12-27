@@ -1,5 +1,6 @@
 import { describe, it, expect, vi } from 'vitest'
 import { DependencyGraph } from '../graph/dependency-graph'
+import { buildDependencyGraph } from '../graph/graph-builder'
 import type { RepositoryContext } from '../repository/repository-loader'
 import { convertToIVM } from './ivm-converter'
 import { logger } from '../logger'
@@ -168,6 +169,28 @@ describe('ivm-converter', () => {
       expect(ivm.nodes).toHaveLength(0)
       expect(ivm.edges).toHaveLength(0)
       expect(ivm.metadata.name).toBe('empty')
+    })
+
+    it('makes the file the parent of its classes and functions, and the class of its methods', () => {
+      const filePath = '/repo/src/a.ts'
+      const content = 'export class Foo { run() {} }\nfunction helper() {}\n'
+      const repoContext: RepositoryContext = {
+        path: '/repo',
+        files: [filePath],
+        metadata: { type: 'local', fileCount: 1, scannedAt: new Date() },
+      }
+
+      const ivm = convertToIVM(buildDependencyGraph([{ filePath, content }]), repoContext, {
+        name: 'repo',
+      })
+
+      const parents = Object.fromEntries(ivm.nodes.map((n) => [n.id, n.parentId]))
+      expect(parents).toEqual({
+        [`file:${filePath}`]: undefined,
+        [`class:${filePath}:Foo`]: `file:${filePath}`,
+        [`method:${filePath}:Foo.run`]: `class:${filePath}:Foo`,
+        [`function:${filePath}:helper`]: `file:${filePath}`,
+      })
     })
 
     it('should preserve node IDs from dependency graph', () => {

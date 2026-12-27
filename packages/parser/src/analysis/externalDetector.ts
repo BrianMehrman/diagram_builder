@@ -1,3 +1,4 @@
+import { classifyPackage } from './infrastructureClassifier'
 import type { DependencyNode, DependencyEdge } from '../graph/dependency-graph'
 
 /**
@@ -87,6 +88,16 @@ export function isExternalImport(importPath: string): boolean {
   return !importPath.startsWith('.') && !importPath.startsWith('/')
 }
 
+const PACKAGE_NAME = /^(@[a-z0-9_][\w.-]*\/)?[a-z0-9_][\w.-]*$/i
+
+/**
+ * False for import paths that only a build tool understands, such as `@/store`, `~/store`,
+ * `#store`, `$lib/store` or `virtual:pages`: they are no package.
+ */
+export function isPackageImport(importPath: string): boolean {
+  return isExternalImport(importPath) && PACKAGE_NAME.test(extractPackageName(importPath))
+}
+
 /**
  * Extracts the package name from an import path.
  *
@@ -124,6 +135,10 @@ export function isNodeBuiltin(name: string): boolean {
   return NODE_BUILTINS.has(name.replace(/^node:/, ''))
 }
 
+/** The version a package.json lists. Not a plain lookup: a package can be named `constructor`. */
+const versionIn = (versions: Record<string, string> | undefined, name: string) =>
+  versions && Object.hasOwn(versions, name) ? versions[name] : undefined
+
 /**
  * Detects external imports from a list of import info and creates
  * stub DependencyNodes and import DependencyEdges for each unique
@@ -139,20 +154,19 @@ export function detectExternalImports(
 ): ExternalDetectionResult {
   const externalPackages = new Map<string, DependencyNode>()
   const externalEdges: DependencyEdge[] = []
+  const connected = new Set<string>()
 
   for (const { sourceNodeId, importPath } of imports) {
-    if (!isExternalImport(importPath)) continue
+    if (!isPackageImport(importPath)) continue
 
     const packageName = extractPackageName(importPath)
 
     // Create or reuse external node
     if (!externalPackages.has(packageName)) {
       const builtin = isNodeBuiltin(packageName)
-      const isDevDep = packageJson?.devDependencies?.[packageName] !== undefined
-      const version =
-        packageJson?.dependencies?.[packageName] ??
-        packageJson?.devDependencies?.[packageName] ??
-        'unknown'
+      const devVersion = versionIn(packageJson?.devDependencies, packageName)
+      const isDevDep = devVersion !== undefined
+      const version = versionIn(packageJson?.dependencies, packageName) ?? devVersion ?? 'unknown'
 
       externalPackages.set(packageName, {
         id: `external:${packageName}`,
@@ -162,13 +176,17 @@ export function detectExternalImports(
         metadata: {
           isExternal: true,
           isBuiltin: builtin,
+          infrastructureType: classifyPackage(packageName),
           isDevDependency: isDevDep,
           packageVersion: version,
         },
       })
     }
 
-    // Create import edge from source file to external node
+    // One edge per file, also when it imports `react` and `react/jsx-runtime`
+    const connection = `${sourceNodeId} ${packageName}`
+    if (connected.has(connection)) continue
+    connected.add(connection)
     externalEdges.push({
       source: sourceNodeId,
       target: `external:${packageName}`,

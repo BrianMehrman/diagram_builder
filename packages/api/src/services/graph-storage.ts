@@ -64,6 +64,10 @@ export async function storeGraph(
           n.isDeprecated = $isDeprecated,
           n.changeCount = $changeCount,
           n.testCoverage = $testCoverage,
+          n.isExternal = $isExternal,
+          n.infrastructureType = $infrastructureType,
+          n.packageVersion = $packageVersion,
+          n.isBuiltin = $isBuiltin,
           n.metadata = $metadata
       MERGE (r)-[:CONTAINS]->(n)
       `,
@@ -90,6 +94,10 @@ export async function storeGraph(
         isDeprecated: properties['isDeprecated'] ?? null,
         changeCount: properties['changeCount'] ?? null,
         testCoverage: properties['testCoverage'] ?? null,
+        isExternal: properties['isExternal'] ?? null,
+        infrastructureType: properties['infrastructureType'] ?? null,
+        packageVersion: properties['packageVersion'] ?? null,
+        isBuiltin: properties['isBuiltin'] ?? null,
         metadata: JSON.stringify(metadata),
       }
     )

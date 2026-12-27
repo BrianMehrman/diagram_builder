@@ -170,23 +170,6 @@ describe('useCanvasStore', () => {
         expect(edgeTierVisibility.crossDistrict).toBe(true)
         expect(edgeTierVisibility.inheritance).toBe(true)
       })
-
-      it('has default cityVersion of v2', () => {
-        expect(useCanvasStore.getState().citySettings.cityVersion).toBe('v2')
-      })
-    })
-
-    describe('setCityVersion', () => {
-      it('sets city version to v2', () => {
-        useCanvasStore.getState().setCityVersion('v2')
-        expect(useCanvasStore.getState().citySettings.cityVersion).toBe('v2')
-      })
-
-      it('sets city version back to v1', () => {
-        useCanvasStore.getState().setCityVersion('v2')
-        useCanvasStore.getState().setCityVersion('v1')
-        expect(useCanvasStore.getState().citySettings.cityVersion).toBe('v1')
-      })
     })
 
     describe('setHeightEncoding', () => {
@@ -279,7 +262,6 @@ describe('useCanvasStore', () => {
 
     describe('reset', () => {
       it('resets all citySettings to defaults', () => {
-        useCanvasStore.getState().setCityVersion('v2')
         useCanvasStore.getState().setHeightEncoding('complexity')
         useCanvasStore.getState().toggleTransitMapMode()
         useCanvasStore.getState().toggleAtmosphereOverlay('cranes')
@@ -289,7 +271,6 @@ describe('useCanvasStore', () => {
         useCanvasStore.getState().reset()
 
         const { citySettings } = useCanvasStore.getState()
-        expect(citySettings.cityVersion).toBe('v2')
         expect(citySettings.heightEncoding).toBe('methodCount')
         expect(citySettings.transitMapMode).toBe(false)
         expect(citySettings.atmosphereOverlays).toEqual({
@@ -323,11 +304,9 @@ describe('useCanvasStore', () => {
       })
 
       it('does not affect other citySettings fields', () => {
-        useCanvasStore.getState().setCityVersion('v2')
         useCanvasStore.getState().toggleUndergroundVisible()
         const { citySettings } = useCanvasStore.getState()
         expect(citySettings.undergroundVisible).toBe(true)
-        expect(citySettings.cityVersion).toBe('v2')
         expect(citySettings.externalPipesVisible).toBe(false)
       })
 
@@ -422,9 +401,9 @@ describe('nearestNodeId', () => {
     expect(useCanvasStore.getState().nearestNodeId).toBeNull()
   })
 
-  it('nearestNodeId is independent of focusedNodeId', () => {
+  it('nearestNodeId does not select anything', () => {
     useCanvasStore.getState().setNearestNodeId('node-nearest')
-    expect(useCanvasStore.getState().focusedNodeId).toBeNull()
+    expect(useCanvasStore.getState().selectedNodeId).toBeNull()
   })
 })
 
@@ -520,5 +499,26 @@ describe('store — layout async state', () => {
     expect(useCanvasStore.getState().layoutState).toBe('idle')
     expect(useCanvasStore.getState().layoutProgress).toBe(0)
     expect(useCanvasStore.getState().clusters.size).toBe(0)
+  })
+})
+
+describe('activeSkin', () => {
+  beforeEach(() => {
+    useCanvasStore.getState().reset()
+  })
+
+  it('defaults to architect', () => {
+    expect(useCanvasStore.getState().activeSkin).toBe('architect')
+  })
+
+  it('setActiveSkin switches the skin', () => {
+    useCanvasStore.getState().setActiveSkin('gardener')
+    expect(useCanvasStore.getState().activeSkin).toBe('gardener')
+  })
+
+  it('reset restores architect', () => {
+    useCanvasStore.getState().setActiveSkin('gardener')
+    useCanvasStore.getState().reset()
+    expect(useCanvasStore.getState().activeSkin).toBe('architect')
   })
 })

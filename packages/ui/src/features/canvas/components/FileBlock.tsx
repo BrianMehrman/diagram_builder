@@ -24,7 +24,7 @@ export interface FileBlockProps {
 }
 
 export function FileBlock({ block, districtColor, lodLevel }: FileBlockProps) {
-  const { position, footprint, isMerged, fileId } = block
+  const { position, footprint, fileId } = block
   const { width, depth } = footprint
 
   const [hovered, setHovered] = useState(false)
@@ -53,8 +53,6 @@ export function FileBlock({ block, districtColor, lodLevel }: FileBlockProps) {
 
   // Boundary line geometry — rectangle from 5 vertices (4 corners + close)
   const boundaryGeometry = useMemo(() => {
-    if (isMerged) return null
-
     const hw = width / 2
     const hd = depth / 2
     const y = 0.02 // slightly above ground plane to avoid z-fighting
@@ -68,7 +66,7 @@ export function FileBlock({ block, districtColor, lodLevel }: FileBlockProps) {
     ]
 
     return new THREE.BufferGeometry().setFromPoints(points)
-  }, [width, depth, isMerged])
+  }, [width, depth])
 
   // Extract filename from full path
   const fileName = fileId.split('/').pop() ?? fileId
@@ -95,7 +93,7 @@ export function FileBlock({ block, districtColor, lodLevel }: FileBlockProps) {
       </mesh>
 
       {/* 2. Boundary line (multi-export files only) */}
-      {!isMerged && boundaryGeometry && (
+      {boundaryGeometry && (
         <primitive
           object={
             new THREE.Line(

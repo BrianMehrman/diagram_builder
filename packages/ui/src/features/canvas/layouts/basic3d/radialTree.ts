@@ -155,6 +155,32 @@ export function buildRadialTree(graph: IVMGraph, options: RadialTreeOptions): Ra
     }
   }
 
+  // Nodes that no entry point leads to are entry points too; they all got the same place before
+  const reached = new Set<string>()
+  const targetsOf = new Map<string, string[]>()
+  for (const { source, target } of graph.edges) {
+    targetsOf.set(source, [...(targetsOf.get(source) ?? []), target])
+  }
+  const reach = (startId: string) => {
+    const open = [startId]
+    for (let id = open.pop(); id !== undefined; id = open.pop()) {
+      if (reached.has(id)) continue
+      reached.add(id)
+      open.push(...(targetsOf.get(id) ?? []))
+    }
+  }
+  entryNodeIds.forEach(reach)
+  const isTarget = new Set(graph.edges.map(({ target }) => target))
+  const withoutIncomingFirst = [
+    ...graph.nodes.filter(({ id }) => !isTarget.has(id)),
+    ...graph.nodes.filter(({ id }) => isTarget.has(id)),
+  ]
+  for (const { id } of withoutIncomingFirst) {
+    if (reached.has(id)) continue
+    entryNodeIds.push(id)
+    reach(id)
+  }
+
   // ------------------------------------------------------------------
   // Step 2: Place entry nodes on root sphere using Fibonacci sampling
   // ------------------------------------------------------------------

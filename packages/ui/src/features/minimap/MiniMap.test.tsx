@@ -131,8 +131,8 @@ describe('MiniMap', () => {
       const node = screen.getByText('nopos.ts')
       fireEvent.click(node)
 
-      // Should select node but not fly (no position)
-      expect(mockFlyToNode).not.toHaveBeenCalled()
+      // Should select node; the flight itself finds out that there is nowhere to go
+      expect(mockFlyToNode).toHaveBeenCalledWith('no-pos', undefined)
       expect(useCanvasStore.getState().selectedNodeId).toBe('no-pos')
     })
   })

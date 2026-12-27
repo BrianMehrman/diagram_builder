@@ -1,24 +1,28 @@
+import { QuadraticBezierCurve3, Vector3 } from 'three'
+
 export const SHORT_PIPE_THRESHOLD = 15
 export const SHORT_PIPE_DEPTH = 2
 export const LONG_PIPE_DEPTH = 4
 
+/** Bright, because the tinted ground is drawn over them. Blue and orange also differ for color-blind people. */
 export const PIPE_COLORS: Record<string, string> = {
-  imports: '#475569',
-  depends_on: '#475569',
-  extends: '#92400e',
-  inherits: '#92400e',
-  implements: '#94a3b8',
+  imports: '#38bdf8',
+  depends_on: '#38bdf8',
+  extends: '#fb923c',
+  inherits: '#fb923c',
+  implements: '#d8b4fe',
 }
-export const PIPE_DEFAULT_COLOR = '#475569'
+export const PIPE_DEFAULT_COLOR = '#38bdf8'
 
-export const PIPE_RADIUS: Record<string, number> = {
-  imports: 0.08,
-  depends_on: 0.08,
-  extends: 0.12,
-  inherits: 0.12,
-  implements: 0.1,
+/** In pixels of the screen, so that a pipe is as visible from far away as from nearby */
+export const PIPE_WIDTH: Record<string, number> = {
+  imports: 1.5,
+  depends_on: 1.5,
+  extends: 3.5,
+  inherits: 3.5,
+  implements: 2.5,
 }
-export const PIPE_DEFAULT_RADIUS = 0.08
+export const PIPE_DEFAULT_WIDTH = 1.5
 
 export function getPipeDepth(
   source: { x: number; z: number },
@@ -43,4 +47,33 @@ export function calculatePipeRoute(
     { x: target.x, y: -pipeDepth, z: target.z },
     { x: target.x, y: 0, z: target.z },
   ]
+}
+
+const CORNER_RADIUS = 1
+/** Straight pieces per corner: enough to look round */
+const CORNER_PIECES = 4
+
+/** The route of a pipe with rounded corners, as separate pieces: start, end, start, end, … */
+export function getPipeSegments(
+  source: { x: number; y: number; z: number },
+  target: { x: number; y: number; z: number }
+): Array<[number, number, number]> {
+  const route = calculatePipeRoute(source, target, getPipeDepth(source, target))
+  const corners = route.map(({ x, y, z }) => new Vector3(x, y, z))
+  const points = corners.flatMap((corner, i) => {
+    const before = corners[i - 1]
+    const after = corners[i + 1]
+    if (!before || !after) return [corner]
+    const isStraight = before.y === corner.y && corner.y === after.y
+    if (isStraight) return []
+    const towards = (other: Vector3) => {
+      const reach = Math.min(CORNER_RADIUS, corner.distanceTo(other) / 2)
+      return corner.clone().add(other.clone().sub(corner).setLength(reach))
+    }
+    return new QuadraticBezierCurve3(towards(before), corner, towards(after)).getPoints(
+      CORNER_PIECES
+    )
+  })
+  const flat = points.map(({ x, y, z }): [number, number, number] => [x, y, z])
+  return flat.slice(1).flatMap((point, i) => [flat[i] ?? point, point])
 }

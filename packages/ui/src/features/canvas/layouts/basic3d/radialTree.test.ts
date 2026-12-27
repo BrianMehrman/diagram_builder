@@ -246,4 +246,14 @@ describe('buildRadialTree', () => {
     expect(result.bounds.max.y).toBeCloseTo(maxY, 5)
     expect(result.bounds.max.z).toBeCloseTo(maxZ, 5)
   })
+
+  it('spreads nodes that no entry point leads to', () => {
+    const graph = makeGraph(
+      [makeNode('entry', {}, 0), makeNode('a'), makeNode('b'), makeNode('c')],
+      [makeEdge('b', 'c', 0), makeEdge('c', 'b', 1)]
+    )
+    const { positions } = buildRadialTree(graph, DEFAULT_OPTIONS)
+    const places = new Set([...positions.values()].map(({ x, y, z }) => `${x},${y},${z}`))
+    expect(places.size).toBe(4)
+  })
 })

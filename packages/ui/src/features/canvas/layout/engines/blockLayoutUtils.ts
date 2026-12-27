@@ -1,6 +1,6 @@
 import type { IVMNode, Position3D } from '../../../../shared/types'
-import type { BlockLayout } from '../types'
 import { BUILDING_Y_OFFSET } from '../../views/heightUtils'
+import { compareKeys } from './layoutKeys'
 
 /**
  * Calculate the footprint (width x depth) of a file block based on child count and types.
@@ -29,7 +29,7 @@ export function calculateBlockFootprint(
  * Place child nodes in a grid within the block's footprint.
  *
  * Grid dimensions: ceil(sqrt(n)) x ceil(sqrt(n)).
- * Children are sorted alphabetically by ID for deterministic output.
+ * Children are sorted by ID for deterministic output.
  * Each child's localPosition is relative to the block center, within footprint bounds.
  */
 export function placeChildrenInGrid(
@@ -38,7 +38,7 @@ export function placeChildrenInGrid(
 ): { nodeId: string; localPosition: Position3D }[] {
   if (children.length === 0) return []
 
-  const sorted = [...children].sort((a, b) => a.id.localeCompare(b.id))
+  const sorted = [...children].sort((a, b) => compareKeys(a.id, b.id))
   const gridSize = Math.ceil(Math.sqrt(sorted.length))
 
   const cellW = footprint.width / gridSize
@@ -62,8 +62,10 @@ export function placeChildrenInGrid(
 /**
  * Build file-block hierarchy by separating file nodes from their child nodes.
  *
- * Walks parentId chains with a visited set to detect cycles.
- * Orphans are nodes whose parentId is missing or doesn't reference a file node.
+ * Walks parentId chains with a visited set to detect cycles. When the chain reaches no file,
+ * the node belongs to the file with the same path: imports made before story 13-17 have no
+ * parentId on classes and functions.
+ * Orphans are nodes that no file can be found for.
  */
 export function buildFileBlockHierarchy(nodes: IVMNode[]): {
   fileBlocks: Map<string, IVMNode[]>
@@ -82,9 +84,11 @@ export function buildFileBlockHierarchy(nodes: IVMNode[]): {
 
   // Identify file nodes
   const fileNodeIds = new Set<string>()
+  const fileIdByPath = new Map<string, string>()
   for (const node of nodes) {
     if (node.type === 'file') {
       fileNodeIds.add(node.id)
+      fileIdByPath.set(node.metadata.path, node.id)
       // Initialize empty children arrays for all file nodes
       if (!fileBlocks.has(node.id)) {
         fileBlocks.set(node.id, [])
@@ -95,11 +99,6 @@ export function buildFileBlockHierarchy(nodes: IVMNode[]): {
   // Assign non-file nodes to their parent file blocks
   for (const node of nodes) {
     if (node.type === 'file') continue
-
-    if (!node.parentId) {
-      orphans.push(node)
-      continue
-    }
 
     // Walk parentId chain to find the owning file node
     const visited = new Set<string>()
@@ -123,102 +122,10 @@ export function buildFileBlockHierarchy(nodes: IVMNode[]): {
       currentId = parent?.parentId
     }
 
-    if (foundFileId) {
-      const fileBlock = fileBlocks.get(foundFileId)
-      if (fileBlock) fileBlock.push(node)
-    } else if (!cycleBreaks.includes(node.id)) {
-      orphans.push(node)
-    } else {
-      // Cycle-broken nodes become orphans
-      orphans.push(node)
-    }
+    foundFileId ??= fileIdByPath.get(node.metadata.path)
+    const fileBlock = foundFileId === undefined ? undefined : fileBlocks.get(foundFileId)
+    ;(fileBlock ?? orphans).push(node)
   }
 
   return { fileBlocks, orphans, cycleBreaks }
-}
-
-/**
- * Merge 1-3 file nodes into a single compound block.
- *
- * All children from the constituent files are combined.
- * isMerged is set to true.
- */
-export function createCompoundBlock(
-  files: IVMNode[],
-  childrenByFile: Map<string, IVMNode[]>,
-  position: Position3D
-): BlockLayout {
-  const allChildren: IVMNode[] = []
-  const sortedFiles = [...files].sort((a, b) => a.id.localeCompare(b.id))
-
-  for (const file of sortedFiles) {
-    const children = childrenByFile.get(file.id) ?? []
-    allChildren.push(...children)
-  }
-
-  const childTypes = allChildren.map((c) => c.type)
-  const footprint = calculateBlockFootprint(allChildren.length, childTypes)
-  const placedChildren = placeChildrenInGrid(allChildren, footprint)
-
-  return {
-    fileId: sortedFiles.map((f) => f.id).join('+'),
-    position,
-    footprint,
-    children: placedChildren,
-    isMerged: true,
-  }
-}
-
-/**
- * Position blocks along an arc segment, allocating angular space proportional to footprint width.
- *
- * Wider blocks receive more angular space to prevent overlap.
- */
-export function positionBlocksInArc(
-  blocks: { id: string; footprint: { width: number; depth: number } }[],
-  arcStart: number,
-  arcEnd: number,
-  radius: number
-): { id: string; position: Position3D }[] {
-  if (blocks.length === 0) return []
-
-  const arcSpan = arcEnd - arcStart
-  const totalWidth = blocks.reduce((sum, b) => sum + b.footprint.width, 0)
-
-  // If only one block, center it in the arc
-  if (blocks.length === 1) {
-    const angle = arcStart + arcSpan / 2
-    const effectiveRadius = Math.max(radius, 0.1)
-    const firstBlock = blocks[0]
-    if (!firstBlock) return []
-    return [
-      {
-        id: firstBlock.id,
-        position: {
-          x: Math.cos(angle) * effectiveRadius,
-          y: 0,
-          z: Math.sin(angle) * effectiveRadius,
-        },
-      },
-    ]
-  }
-
-  const effectiveRadius = Math.max(radius, 0.1)
-
-  return blocks.map((block, i) => {
-    // Proportion of arc based on footprint width
-    const widthBefore = blocks.slice(0, i).reduce((s, b) => s + b.footprint.width, 0)
-    const centerOffset = widthBefore + block.footprint.width / 2
-    const proportion = centerOffset / totalWidth
-    const angle = arcStart + proportion * arcSpan
-
-    return {
-      id: block.id,
-      position: {
-        x: Math.cos(angle) * effectiveRadius,
-        y: 0,
-        z: Math.sin(angle) * effectiveRadius,
-      },
-    }
-  })
 }

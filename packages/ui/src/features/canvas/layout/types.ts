@@ -73,7 +73,6 @@ export interface BlockLayout {
   position: Position3D
   footprint: { width: number; depth: number }
   children: { nodeId: string; localPosition: Position3D }[]
-  isMerged: boolean
 }
 
 /** Layout of a district containing file blocks */
@@ -81,7 +80,6 @@ export interface DistrictLayout {
   id: string
   arc: DistrictArcMetadata
   blocks: BlockLayout[]
-  isCompound: boolean
 }
 
 /** Layout of an external infrastructure zone */

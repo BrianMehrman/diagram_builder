@@ -12,15 +12,13 @@ import { useState, useMemo } from 'react'
 import * as THREE from 'three'
 import { BuildingLabel } from './BuildingLabel'
 import { useCanvasStore } from '../../store'
+import { useWall } from '../../interior/useWall'
+import { useDispose } from '../../hooks/useDispose'
 import { getBuildingConfig } from '../buildingGeometry'
 import { BASE_CLASS_COLOR, BASE_CLASS_EMISSIVE } from '../../views/colorUtils'
-import { getLodTransition } from '../../views/heightUtils'
 import { getNodeFocusOpacity } from '../../views/focusUtils'
 import { sortMethodsByVisibility } from '../../views/methodUtils'
 import { getFloorCount, applyFloorBandColors, getMethodCount } from './floorBandUtils'
-import { FloorLabels } from './FloorLabels'
-import { MethodRoom } from './MethodRoom'
-import { calculateRoomLayout } from './roomLayout'
 import { useTransitMapStyle } from '../../hooks/useTransitMapStyle'
 import { useFocusedConnections } from '../../hooks/useFocusedConnections'
 import type { ClassBuildingProps } from './types'
@@ -30,7 +28,6 @@ export function BaseClassBuilding({
   node,
   position,
   methods,
-  lodLevel,
   encodingOptions,
   graph,
 }: ClassBuildingProps) {
@@ -40,9 +37,9 @@ export function BaseClassBuilding({
   const setHoveredNode = useCanvasStore((s) => s.setHoveredNode)
   const requestFlyToNode = useCanvasStore((s) => s.requestFlyToNode)
   const transitStyle = useTransitMapStyle()
-  const { directNodeIds, secondHopNodeIds } = useFocusedConnections(graph)
+  const { focusNodeId, directNodeIds, secondHopNodeIds } = useFocusedConnections(graph)
   const isFocusMode = selectedNodeId !== null
-  const focusOpacity = getNodeFocusOpacity(node.id, selectedNodeId, directNodeIds, secondHopNodeIds)
+  const focusOpacity = getNodeFocusOpacity(node.id, focusNodeId, directNodeIds, secondHopNodeIds)
 
   const isSelected = selectedNodeId === node.id
   // Pass isBaseClass=true so the factory returns the wider footprint + stone material
@@ -77,16 +74,10 @@ export function BaseClassBuilding({
 
     return geo
   }, [width, height, depth, floorCount, methodCount, sortedMethods])
+  useDispose(geometry)
 
   const hasFloorBands = methodCount > 0
-  const currentLod = lodLevel ?? 2
-  const { bandOpacity, roomOpacity, showRooms: lodShowRooms } = getLodTransition(currentLod)
-  const showRooms = lodShowRooms && sortedMethods != null && sortedMethods.length > 0
-
-  const roomPlacements = useMemo(() => {
-    if (!sortedMethods || sortedMethods.length === 0) return []
-    return calculateRoomLayout(sortedMethods.length, width, height, depth)
-  }, [sortedMethods, width, height, depth])
+  const wall = useWall(node.id)
 
   // Warm amber glow always present (even when not selected) — signals "foundational"
   const emissiveColor = hovered ? '#fbbf24' : isSelected ? BASE_CLASS_COLOR : BASE_CLASS_EMISSIVE
@@ -97,6 +88,7 @@ export function BaseClassBuilding({
       <mesh
         position={[0, height / 2, 0]}
         geometry={geometry}
+        raycast={wall.raycast}
         onClick={(e) => {
           e.stopPropagation()
           selectNode(node.id)
@@ -123,35 +115,12 @@ export function BaseClassBuilding({
           emissiveIntensity={emissiveIntensity}
           roughness={config.material.roughness}
           metalness={config.material.metalness}
-          opacity={
-            isFocusMode
-              ? focusOpacity
-              : showRooms
-                ? bandOpacity * transitStyle.opacity + (1 - bandOpacity) * 0.3
-                : transitStyle.opacity
-          }
-          transparent={isFocusMode || showRooms || transitStyle.transparent}
+          opacity={(isFocusMode ? focusOpacity : transitStyle.opacity) * wall.opacity}
+          key={String(wall.isFading)}
+          transparent={isFocusMode || transitStyle.transparent || wall.isFading}
+          depthWrite={!wall.isFading}
         />
       </mesh>
-
-      {/* Method rooms — visible at LOD 3+ */}
-      {showRooms && (
-        <group position={[0, 0, 0]}>
-          {roomPlacements.map((placement) => {
-            const method = sortedMethods[placement.methodIndex]
-            if (!method) return null
-            return (
-              <MethodRoom
-                key={method.id}
-                method={method}
-                position={placement.position}
-                size={placement.size}
-                opacity={roomOpacity}
-              />
-            )
-          })}
-        </group>
-      )}
 
       {hovered && (
         <LabelText
@@ -177,14 +146,6 @@ export function BaseClassBuilding({
       >
         {fileName}
       </BuildingLabel>
-      {sortedMethods && sortedMethods.length > 0 && (
-        <FloorLabels
-          methods={sortedMethods}
-          totalHeight={height}
-          buildingWidth={width}
-          lodLevel={currentLod}
-        />
-      )}
     </group>
   )
 }

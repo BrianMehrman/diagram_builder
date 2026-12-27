@@ -11,9 +11,10 @@ const cityEngine: UILayoutEngine = {
   component: CityView,
 }
 
+// Frozen: kept for debugging only. It gets no new features and no skins.
 const basic3dEngine: UILayoutEngine = {
   id: 'basic3d',
-  label: 'Basic 3D',
+  label: 'Basic 3D (debug)',
   component: Basic3DView,
 }
 

@@ -4,10 +4,9 @@ import {
   calculateBlockFootprint,
   placeChildrenInGrid,
   buildFileBlockHierarchy,
-  createCompoundBlock,
-  positionBlocksInArc,
 } from './blockLayoutUtils'
 import { BUILDING_Y_OFFSET } from '../../views/cityViewUtils'
+import { createRepoGraph } from '../testing/repoGraph'
 
 // ---------------------------------------------------------------------------
 // Helpers
@@ -184,6 +183,37 @@ describe('buildFileBlockHierarchy', () => {
     expect(f1Children.some((n) => n.id === 'm1')).toBe(true)
   })
 
+  it('finds the file by path when there is no parentId', () => {
+    const graph = createRepoGraph({ files: { 'src/a.ts': 2, 'src/b.ts': 1 } })
+
+    const { fileBlocks, orphans } = buildFileBlockHierarchy(graph.nodes)
+
+    expect(fileBlocks.get('file:/repo/src/a.ts')?.map((n) => n.id)).toEqual([
+      'function:/repo/src/a.ts:fn0',
+      'function:/repo/src/a.ts:fn1',
+    ])
+    expect(fileBlocks.get('file:/repo/src/b.ts')).toHaveLength(1)
+    expect(orphans).toEqual([])
+  })
+
+  it('finds the file by path when the parent chain ends at a class', () => {
+    const graph = createRepoGraph({ files: { 'src/a.ts': 0 } })
+    const path = '/repo/src/a.ts'
+    const placed = (id: string, type: 'class' | 'method', parentId?: string): IVMNode => ({
+      ...makeNode(id, type, parentId ? { parentId } : {}),
+      metadata: { label: id, path },
+    })
+
+    const { fileBlocks, orphans } = buildFileBlockHierarchy([
+      ...graph.nodes,
+      placed('c1', 'class'),
+      placed('m1', 'method', 'c1'),
+    ])
+
+    expect(fileBlocks.get(`file:${path}`)?.map((n) => n.id)).toEqual(['c1', 'm1'])
+    expect(orphans).toEqual([])
+  })
+
   it('collects orphans with missing parentId', () => {
     const nodes: IVMNode[] = [makeFileNode('f1'), makeNode('orphan', 'function')]
 
@@ -250,108 +280,5 @@ describe('buildFileBlockHierarchy', () => {
 
     expect(result.fileBlocks.get('f1')!.map((n) => n.id)).toEqual(['c1'])
     expect(result.fileBlocks.get('f2')!.map((n) => n.id)).toEqual(['c2'])
-  })
-})
-
-// ---------------------------------------------------------------------------
-// createCompoundBlock
-// ---------------------------------------------------------------------------
-
-describe('createCompoundBlock', () => {
-  it('merges children from multiple files', () => {
-    const files = [makeFileNode('f1'), makeFileNode('f2')]
-    const childrenByFile = new Map<string, IVMNode[]>([
-      ['f1', [makeNode('c1', 'class')]],
-      ['f2', [makeNode('c2', 'function')]],
-    ])
-    const pos = { x: 10, y: 0, z: 5 }
-
-    const block = createCompoundBlock(files, childrenByFile, pos)
-
-    expect(block.isMerged).toBe(true)
-    expect(block.children).toHaveLength(2)
-    expect(block.position).toEqual(pos)
-  })
-
-  it('creates deterministic fileId from sorted file IDs', () => {
-    const files = [makeFileNode('f2'), makeFileNode('f1')]
-    const childrenByFile = new Map<string, IVMNode[]>()
-
-    const block = createCompoundBlock(files, childrenByFile, { x: 0, y: 0, z: 0 })
-
-    expect(block.fileId).toBe('f1+f2')
-  })
-
-  it('handles files with no children', () => {
-    const files = [makeFileNode('f1')]
-    const childrenByFile = new Map<string, IVMNode[]>()
-    const pos = { x: 0, y: 0, z: 0 }
-
-    const block = createCompoundBlock(files, childrenByFile, pos)
-
-    expect(block.children).toHaveLength(0)
-    expect(block.footprint).toEqual({ width: 4, depth: 4 })
-  })
-})
-
-// ---------------------------------------------------------------------------
-// positionBlocksInArc
-// ---------------------------------------------------------------------------
-
-describe('positionBlocksInArc', () => {
-  it('returns empty array for no blocks', () => {
-    expect(positionBlocksInArc([], 0, Math.PI, 20)).toEqual([])
-  })
-
-  it('centers a single block in the arc', () => {
-    const blocks = [{ id: 'b1', footprint: { width: 4, depth: 4 } }]
-    const result = positionBlocksInArc(blocks, 0, Math.PI, 20)
-
-    expect(result).toHaveLength(1)
-    // Should be at arc midpoint (PI/2)
-    const angle = Math.PI / 2
-    expect(result[0]!.position.x).toBeCloseTo(Math.cos(angle) * 20, 5)
-    expect(result[0]!.position.z).toBeCloseTo(Math.sin(angle) * 20, 5)
-  })
-
-  it('allocates more angular space to wider blocks', () => {
-    const blocks = [
-      { id: 'small', footprint: { width: 4, depth: 4 } },
-      { id: 'large', footprint: { width: 12, depth: 12 } },
-    ]
-    const result = positionBlocksInArc(blocks, 0, Math.PI, 20)
-
-    // Extract angles from positions
-    const angleSmall = Math.atan2(result[0]!.position.z, result[0]!.position.x)
-    const angleLarge = Math.atan2(result[1]!.position.z, result[1]!.position.x)
-
-    // Large block should occupy more of the arc
-    expect(angleLarge).toBeGreaterThan(angleSmall)
-  })
-
-  it('positions all blocks at the specified radius', () => {
-    const blocks = [
-      { id: 'b1', footprint: { width: 6, depth: 6 } },
-      { id: 'b2', footprint: { width: 6, depth: 6 } },
-    ]
-    const radius = 30
-    const result = positionBlocksInArc(blocks, 0, 2 * Math.PI, radius)
-
-    for (const r of result) {
-      const dist = Math.sqrt(r.position.x ** 2 + r.position.z ** 2)
-      expect(dist).toBeCloseTo(radius, 5)
-    }
-  })
-
-  it('sets y=0 for all positions', () => {
-    const blocks = [
-      { id: 'b1', footprint: { width: 4, depth: 4 } },
-      { id: 'b2', footprint: { width: 4, depth: 4 } },
-    ]
-    const result = positionBlocksInArc(blocks, 0, Math.PI, 20)
-
-    for (const r of result) {
-      expect(r.position.y).toBe(0)
-    }
   })
 })

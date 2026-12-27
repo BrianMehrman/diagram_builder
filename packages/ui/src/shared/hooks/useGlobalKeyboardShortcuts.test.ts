@@ -3,10 +3,11 @@
  */
 
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
-import { renderHook } from '@testing-library/react'
+import { act, renderHook } from '@testing-library/react'
 import { useGlobalKeyboardShortcuts } from './useGlobalKeyboardShortcuts'
 import { useSearchStore } from '../../features/navigation/searchStore'
 import { useCanvasStore } from '../../features/canvas/store'
+import { frameCity } from '../../features/canvas/cityFraming'
 import { useUIStore } from '../stores/uiStore'
 import { useToastStore } from '../../features/feedback/toastStore'
 import type { IVMNode } from '../types'
@@ -65,6 +66,7 @@ function simulateKeyDown(
     metaKey?: boolean
     shiftKey?: boolean
     altKey?: boolean
+    repeat?: boolean
     target?: HTMLElement
   } = {}
 ): void {
@@ -74,6 +76,7 @@ function simulateKeyDown(
     metaKey: options.metaKey ?? false,
     shiftKey: options.shiftKey ?? false,
     altKey: options.altKey ?? false,
+    repeat: options.repeat ?? false,
     bubbles: true,
     cancelable: true,
   })
@@ -154,87 +157,71 @@ describe('useGlobalKeyboardShortcuts', () => {
   })
 
   describe('Home key', () => {
-    it('calls onFlyToNode with root node', () => {
-      const onFlyToNode = vi.fn()
-
-      renderHook(() =>
-        useGlobalKeyboardShortcuts({
-          nodes: mockNodes,
-          onFlyToNode,
-        })
+    it('flies to the overview of the city, not to one of its files', () => {
+      const onFlyToView = vi.fn()
+      useCanvasStore.getState().setLayoutPositions(
+        new Map([
+          ['file-1', { x: 0, y: 0, z: 0 }],
+          ['class-1', { x: 100, y: 0, z: 0 }],
+        ])
       )
 
+      renderHook(() => useGlobalKeyboardShortcuts({ nodes: mockNodes, onFlyToView }))
       simulateKeyDown('Home')
 
-      expect(onFlyToNode).toHaveBeenCalledWith('file-1', { x: 0, y: 0, z: 0 })
+      expect(onFlyToView).toHaveBeenCalledTimes(1)
+      expect(onFlyToView).toHaveBeenCalledWith(
+        frameCity([
+          { x: 0, y: 0, z: 0 },
+          { x: 100, y: 0, z: 0 },
+        ])
+      )
+      // The middle of the city, 85 away from it: nowhere near a single file
+      expect(onFlyToView.mock.calls[0]?.[0].target).toEqual({ x: 50, y: 0, z: 0 })
     })
 
-    it('prefers file nodes as root', () => {
-      const onFlyToNode = vi.fn()
-      const nodesWithClassFirst: IVMNode[] = [
-        mockNodes[1]!, // class
-        mockNodes[0]!, // file
-      ]
+    it('uses the positions of the parser until the city has a layout', () => {
+      const onFlyToView = vi.fn()
 
-      renderHook(() =>
-        useGlobalKeyboardShortcuts({
-          nodes: nodesWithClassFirst,
-          onFlyToNode,
-        })
-      )
-
+      renderHook(() => useGlobalKeyboardShortcuts({ nodes: mockNodes, onFlyToView }))
       simulateKeyDown('Home')
 
-      // Should still find the file node
-      expect(onFlyToNode).toHaveBeenCalledWith('file-1', { x: 0, y: 0, z: 0 })
+      expect(onFlyToView).toHaveBeenCalledWith(
+        frameCity([
+          { x: 0, y: 0, z: 0 },
+          { x: 1, y: 1, z: 1 },
+        ])
+      )
     })
 
-    it('does nothing when no nodes provided', () => {
-      const onFlyToNode = vi.fn()
+    it('works when the city is empty', () => {
+      const onFlyToView = vi.fn()
 
-      renderHook(() =>
-        useGlobalKeyboardShortcuts({
-          nodes: [],
-          onFlyToNode,
-        })
-      )
-
+      renderHook(() => useGlobalKeyboardShortcuts({ nodes: [], onFlyToView }))
       simulateKeyDown('Home')
 
-      expect(onFlyToNode).not.toHaveBeenCalled()
+      expect(onFlyToView).toHaveBeenCalledWith(frameCity([]))
     })
 
     it('does not trigger when modal is open', () => {
-      const onFlyToNode = vi.fn()
+      const onFlyToView = vi.fn()
       useSearchStore.getState().openSearch()
 
-      renderHook(() =>
-        useGlobalKeyboardShortcuts({
-          nodes: mockNodes,
-          onFlyToNode,
-        })
-      )
-
+      renderHook(() => useGlobalKeyboardShortcuts({ nodes: mockNodes, onFlyToView }))
       simulateKeyDown('Home')
 
-      expect(onFlyToNode).not.toHaveBeenCalled()
+      expect(onFlyToView).not.toHaveBeenCalled()
     })
 
     it('does not trigger when typing in input', () => {
-      const onFlyToNode = vi.fn()
+      const onFlyToView = vi.fn()
       const input = document.createElement('input')
       document.body.appendChild(input)
 
-      renderHook(() =>
-        useGlobalKeyboardShortcuts({
-          nodes: mockNodes,
-          onFlyToNode,
-        })
-      )
-
+      renderHook(() => useGlobalKeyboardShortcuts({ nodes: mockNodes, onFlyToView }))
       simulateKeyDown('Home', { target: input })
 
-      expect(onFlyToNode).not.toHaveBeenCalled()
+      expect(onFlyToView).not.toHaveBeenCalled()
 
       document.body.removeChild(input)
     })
@@ -288,6 +275,82 @@ describe('useGlobalKeyboardShortcuts', () => {
     })
   })
 
+  describe('U key - underground pipes', () => {
+    const pipesVisible = () => useCanvasStore.getState().citySettings.undergroundVisible
+
+    beforeEach(() => {
+      useCanvasStore.setState((state) => ({
+        citySettings: { ...state.citySettings, undergroundVisible: false },
+      }))
+    })
+
+    it('shows the pipes, and hides them when pressed again', () => {
+      renderHook(() => useGlobalKeyboardShortcuts())
+
+      act(() => simulateKeyDown('u'))
+      expect(pipesVisible()).toBe(true)
+
+      act(() => simulateKeyDown('u'))
+      expect(pipesVisible()).toBe(false)
+    })
+
+    it('says whether the pipes are now on or off', () => {
+      renderHook(() => useGlobalKeyboardShortcuts())
+      const lastTitle = () => useToastStore.getState().toasts.at(-1)?.title
+
+      act(() => simulateKeyDown('u'))
+      expect(lastTitle()).toBe('Underground pipes ON')
+
+      act(() => simulateKeyDown('u'))
+      expect(lastTitle()).toBe('Underground pipes OFF')
+    })
+
+    it('does not trigger with Ctrl+U', () => {
+      renderHook(() => useGlobalKeyboardShortcuts())
+      act(() => simulateKeyDown('u', { ctrlKey: true }))
+      expect(pipesVisible()).toBe(false)
+    })
+  })
+
+  describe('S key - skin', () => {
+    const skin = () => useCanvasStore.getState().activeSkin
+    beforeEach(() => useCanvasStore.getState().reset())
+
+    it('switches the skin and back, and remembers it', () => {
+      renderHook(() => useGlobalKeyboardShortcuts())
+      act(() => simulateKeyDown('s'))
+      expect(skin()).toBe('gardener')
+      expect(localStorage.getItem('diagram-builder:skin')).toBe('gardener')
+      act(() => simulateKeyDown('s'))
+      expect(skin()).toBe('architect')
+      expect(localStorage.getItem('diagram-builder:skin')).toBe('architect')
+    })
+
+    it('switches once while the key is held down', () => {
+      renderHook(() => useGlobalKeyboardShortcuts())
+      act(() => simulateKeyDown('s'))
+      act(() => simulateKeyDown('s', { repeat: true }))
+      expect(skin()).toBe('gardener')
+    })
+
+    it('works with Caps Lock on, but not with Shift', () => {
+      renderHook(() => useGlobalKeyboardShortcuts())
+      act(() => simulateKeyDown('S', { shiftKey: true }))
+      expect(skin()).toBe('architect')
+      act(() => simulateKeyDown('S'))
+      expect(skin()).toBe('gardener')
+    })
+
+    it('does nothing in fly mode, where it moves back, or with Ctrl', () => {
+      renderHook(() => useGlobalKeyboardShortcuts())
+      act(() => simulateKeyDown('s', { ctrlKey: true }))
+      expect(skin()).toBe('architect')
+      act(() => useCanvasStore.getState().toggleControlMode())
+      act(() => simulateKeyDown('s'))
+      expect(skin()).toBe('architect')
+    })
+  })
+
   describe('Ctrl+Shift+S - share viewpoint', () => {
     it('copies viewpoint link to clipboard', async () => {
       renderHook(() => useGlobalKeyboardShortcuts())
@@ -300,6 +363,7 @@ describe('useGlobalKeyboardShortcuts', () => {
 
       const link = mockClipboard.writeText.mock.calls[0]?.[0] as string
       expect(link).toContain('http://localhost:8742/workspace/123')
+      expect(link).toContain('skin=')
       expect(link).toContain('cx=')
       expect(link).toContain('cy=')
       expect(link).toContain('zoom=')

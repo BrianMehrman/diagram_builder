@@ -246,6 +246,14 @@ diagram-builder parse ./my-project -o out.txt --format plantuml
 - **PNG** needs `puppeteer`, which is not installed with the CLI: `npm install puppeteer`.
 - **Failures** print one `Error: ...` line, exit with code 1 and leave no output file (an existing file is not replaced). `--verbose` shows the parser's log lines and, for unexpected errors, the stack trace.
 
+## City or Garden
+
+The same codebase can be shown as a city (Architect) or as a garden (Gardener). Use the buttons in the top bar or press `S`. Everything stays in its place, so you keep your view and your selection. The choice is in the address and is remembered in the browser. In Fly mode `S` moves back instead.
+
+### Inside a class
+
+Fly close to a class (or search for one of its methods) and its walls fade out while its methods come into view: in the city, a room for each method with the method's name on it; in the garden, a cluster of leaves for each method, with its name. Only the structures near the camera show this, so a large codebase costs no more. Click a room or a cluster to select the method, double-click it to fly to it. With a method selected the city is dimmed as if its class were selected. An interface shows a room or a cluster for each method name it has (there are no method nodes behind them, so a click, a double-click or the pointer on one means the interface itself). `X` (X-Ray) makes every structure of the city see-through, at any distance, and draws the outline of each at its real size, so you can still tell them apart; the nearest structures (at most 12, within 60) also show their rooms or leaf clusters from outside. A see-through structure can still be clicked. In the garden the leaves (and the blossoms for nested types) go faint and the branches stay; on the roofs of the city the tiers of nested types go faint and keep an outline.
+
 ## City Indicators
 
 The Atmosphere and Building Height controls need data from the import. A control is disabled, with the reason shown, when the loaded codebase has none:
@@ -256,6 +264,8 @@ The Atmosphere and Building Height controls need data from the import. A control
 | Lighting | An lcov report (`lcov.info`, for example `coverage/lcov.info`, also one per package in a monorepo) inside the imported folder or repository |
 | Deprecated | `@deprecated` tags in TypeScript or JavaScript doc comments (read on every import) |
 | Smog | Nothing extra (complexity) |
+
+In the garden the same controls are called New growth (Cranes), Fireflies (Lighting), Deprecated and Withering (Smog).
 
 A codebase imported before this data existed must be imported again.
 
@@ -275,6 +285,7 @@ Best for examining specific areas of the graph from different angles.
 - **Right Click + Drag**: Pan (move sideways/up/down)
 - **Scroll Wheel**: Zoom in/out
 - **Zoom Range**: 0.1 to 5000 units
+- Near a building the zoom is gentler and the camera does not clip through walls (see Fly Mode)
 
 #### Fly Mode ✈️
 
@@ -287,7 +298,8 @@ Best for navigating through the graph like a flight simulator.
 - **R**: Move up
 - **F**: Move down
 - **Mouse**: Look around
-- **Movement Speed**: 10 units/second
+- A flight (double-click, search, Home) turns the camera toward its target too; after it you steer freely
+- **Speed**: 50 units per second over the city; close to a building the speed (and the near plane) shrink smoothly, down to 3 inside one, so a small room is walkable. Beyond 25 units from every structure the camera is exactly as before
 
 ### HUD (Heads-Up Display)
 

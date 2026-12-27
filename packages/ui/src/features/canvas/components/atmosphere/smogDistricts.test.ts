@@ -102,7 +102,7 @@ describe('groupNodesByDistrict', () => {
     expect(ids(ENTRY_DISTRICT_ID)).toEqual(['top.ts', 'top.ts#C'])
   })
 
-  it('counts the files of a compound district, which are merged into one plot', () => {
+  it('counts the files of a small district, each on its own plot', () => {
     const { districts, nodeMap } = layoutOf([
       'top.ts',
       'tiny/x/a.ts',
@@ -113,8 +113,7 @@ describe('groupNodesByDistrict', () => {
       'big/y/f.ts',
     ])
     const tiny = districts.find((d) => d.arc.id === 'tiny/x')
-    expect(tiny?.isCompound).toBe(true)
-    expect(tiny?.blocks).toHaveLength(1)
+    expect(tiny?.blocks).toHaveLength(2)
     expect(idsOf(groupNodesByDistrict(districts, nodeMap), 'tiny/x')).toEqual([
       'tiny/x/a.ts',
       'tiny/x/a.ts#C',

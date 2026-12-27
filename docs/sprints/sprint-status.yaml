@@ -254,26 +254,32 @@ development_status:
   12.5-20-top-level-files-missing: done  # Top-folder files drawn as plots; rings move out to make room - COMPLETE (2026-12-26)
 
   # Epic 13: One World, Two Skins — single canonical layout, pluggable visual skins
-  epic-13: planned
+  epic-13: in-progress
   # Epic 13-A: Skin Seam (zero visual change)
-  13-1-close-review-backlog: ready-for-dev  # Gate (rescoped): statuses already closed by PR #15; verify CI green + Epic 10-1 regression suite before refactoring on top
-  13-2-sceneskin-interface-registry: not-started  # SceneSkin type, skins registry, useSkin(), activeSkin store field
-  13-3-delete-cityversion-v1: not-started  # Remove cityVersion axis; v2 is the only city; delete UndergroundLayer
-  13-4-cityview-through-skin: not-started  # CityView renders via skin slots; zero visual diff; freeze basic3d
-  13-5-skin-conformance-harness: not-started  # Parameterized suite over Object.values(skins); architect baseline
+  13-1-close-review-backlog: review  # Baseline green; regression suite covers v1 only, so 13-16 added; plan corrected - COMPLETE (2026-12-26)
+  13-16-v2-city-regression-suite: review  # CityView suite runs on v2 and fails when a part goes missing - COMPLETE (2026-12-26)
+  13-2-sceneskin-interface-registry: review  # SceneSkin type, skins registry, useSkin(), activeSkin store field - COMPLETE (2026-12-26)
+  13-3-delete-cityversion-v1: review  # v1 city and its unused parts deleted; U key toggles the underground pipes - COMPLETE (2026-12-26)
+  13-4-cityview-through-skin: review  # CityView draws through the skin slots, 0 pixels changed; basic3d frozen as a debug view - COMPLETE (2026-12-26)
+  13-5-skin-conformance-harness: review  # Every skin must draw each node kind and edge tier; last story of Phase A - COMPLETE (2026-12-26)
   # Epic 13-B: Deterministic Semantic Layout
-  13-6-deterministic-layout-ordering: not-started  # Path-sorted ordering + seeded PRNG; same repo → same city
-  13-7-coupling-proximity-default: not-started  # proximityRefinement becomes a standard pipeline stage
-  13-8-placement-stability-reparse: not-started  # PlacementMemory: unchanged nodes keep positions across re-parses
+  13-17-buildings-on-file-plots: review  # Each building stands on its own file's plot, also in existing imports - COMPLETE (2026-12-26)
+  13-6-deterministic-layout-ordering: review  # Same repository, same city, from any folder; one plot per file - COMPLETE (2026-12-26)
+  13-7-coupling-proximity-default: review  # Plots in coupling order, no overlap at any setting of the density slider - COMPLETE (2026-12-26)
+  13-8-placement-stability-reparse: review  # Files keep their place across imports, same city for everyone, stored on the server - COMPLETE (2026-12-26)
+  13-19-all-node-kinds-in-imports: review  # Interfaces, enums, variables and external libraries in real imports - COMPLETE (2026-12-26)
+  # Between 13-B and 13-C: edges that can be seen
+  13-20-visible-underground-pipes: review  # Pipes that stand out from the ground, also from far away - COMPLETE (2026-12-26)
+  13-18-structural-edges-in-imports: review  # Draw implements edges; leave out edges inside a folder - COMPLETE (2026-12-26)
   # Epic 13-C: Gardener Skin
-  13-9-gardener-node-components: not-started  # Trees/saplings/groves for every node kind; instancing-friendly
-  13-10-gardener-edge-components: not-started  # VineEdge (calls) + RootEdge (imports/inheritance); shared routing
-  13-11-gardener-indicators: not-started  # New growth/bare/fireflies/blight/fruit — parity with city indicators
-  13-12-skin-toggle-ui: not-started  # Toolbar toggle + S shortcut; camera/selection/URL preservation
+  13-9-gardener-node-components: review  # Trees/saplings/groves for every node kind, drawn in batches - COMPLETE (2026-12-27)
+  13-10-gardener-edge-components: review  # Vines (calls), roots (imports/inheritance), meadow; one visibility rule for both skins - COMPLETE (2026-12-27)
+  13-11-gardener-indicators: review  # New growth/bare/fireflies/blight/fruit; one rule for both skins - COMPLETE (2026-12-27)
+  13-12-skin-toggle-ui: review  # Buttons in the top bar + S key; nothing else changes; in the URL and remembered - COMPLETE (2026-12-27)
   # Epic 13-D: Continuous World
-  13-13-derived-viewmode: not-started  # viewMode derived from camera; delete BuildingView/CellView scene swap
-  13-14-membrane-interiors: not-started  # SceneSkin.Interior slot; membrane crossfade; x-ray reuses interiors
-  13-15-interior-camera-scaling: not-started  # Near-plane + move-speed ramp for walkable interiors
+  13-13-derived-viewmode: review  # viewMode derived from the camera; scene swap deleted; search fly-in and Home move the camera - COMPLETE (2026-12-27)
+  13-14-membrane-interiors: review  # Interiors per skin, membrane crossfade, shared InteriorHost, x-ray reuses interiors - COMPLETE (2026-12-27)
+  13-15-interior-camera-scaling: review  # Near plane, fly speed and zoom speed scale with the distance to the nearest structure (log ramp, exact defaults beyond 25) - COMPLETE (2026-12-27)
 
   # Epic 14: Semantic Code Intelligence — signatures, call paths, visibility encoding (follows Epic 13)
   epic-14: planned
@@ -677,14 +683,19 @@ epics:
     stories:
       # 13-A: Skin Seam
       - 13-1-close-review-backlog
+      - 13-16-v2-city-regression-suite  # runs before 13-2
       - 13-2-sceneskin-interface-registry
       - 13-3-delete-cityversion-v1
       - 13-4-cityview-through-skin
       - 13-5-skin-conformance-harness
       # 13-B: Deterministic Semantic Layout
+      - 13-17-buildings-on-file-plots
       - 13-6-deterministic-layout-ordering
       - 13-7-coupling-proximity-default
       - 13-8-placement-stability-reparse
+      - 13-19-all-node-kinds-in-imports  # runs before 13-9
+      - 13-20-visible-underground-pipes
+      - 13-18-structural-edges-in-imports  # after 13-20
       # 13-C: Gardener Skin
       - 13-9-gardener-node-components
       - 13-10-gardener-edge-components
@@ -698,7 +709,8 @@ epics:
       - "Epic 10/11 review backlog closed (Story 13-1 gate)"
     notes:
       - "4 sub-epics: 13-A (Skin Seam, zero visual change), 13-B (Deterministic Layout), 13-C (Gardener Skin), 13-D (Continuous World)"
-      - "Each sub-epic is independently shippable; 13-A is protected by the Epic 10-1 CityView interaction regression suite"
+      - "All stories go on one branch, feat/epic-13-one-world-two-skins, with one PR at the end (decided 2026-12-26)"
+      - "Each sub-epic is independently shippable; 13-A is protected by the CityView regression suite once 13-16 moves it to the v2 city"
       - "basic3d frozen in 13-4: debug-only, no new features; possible future rebirth as a wireframe skin"
       - "Skin-conformance harness (13-5) is the objective definition of done for any skin"
 

@@ -6,12 +6,14 @@
  *
  * - 0.5s ease-out animation
  * - Cancels if user moves camera during tilt
+ * - Not from inside a structure
  * - Gated behind citySettings.cameraTiltAssist preference
  * - Respects prefers-reduced-motion (instant tilt)
  */
 
 import { useEffect, useRef, useCallback } from 'react'
 import { useCanvasStore } from '../store'
+import { deriveViewMode } from './deriveViewMode'
 
 /** Animation duration in milliseconds */
 export const TILT_DURATION_MS = 500
@@ -38,7 +40,6 @@ export function easeOutCubic(t: number): number {
 export function useCameraTiltAssist(): void {
   const selectedNodeId = useCanvasStore((s) => s.selectedNodeId)
   const cameraTiltAssist = useCanvasStore((s) => s.citySettings.cameraTiltAssist)
-  const viewMode = useCanvasStore((s) => s.viewMode)
   const isFlying = useCanvasStore((s) => s.isFlying)
   const layoutPositions = useCanvasStore((s) => s.layoutPositions)
 
@@ -63,8 +64,10 @@ export function useCameraTiltAssist(): void {
     // Gate: preference must be enabled
     if (!cameraTiltAssist) return
 
-    // Gate: only in city view mode
-    if (viewMode !== 'city') return
+    // Gate: not from inside a structure. The mode follows the camera on a timer, so a camera
+    // that has only just arrived inside is checked directly: the tilt must not undo the arrival.
+    const { viewMode, camera, envelopes } = useCanvasStore.getState()
+    if (viewMode !== 'city' || deriveViewMode(camera.position, envelopes) !== 'city') return
 
     // Gate: skip if a camera flight is in progress
     if (isFlying) return
@@ -131,7 +134,7 @@ export function useCameraTiltAssist(): void {
     return () => {
       cancelTilt()
     }
-  }, [selectedNodeId, cameraTiltAssist, viewMode, isFlying, layoutPositions, cancelTilt])
+  }, [selectedNodeId, cameraTiltAssist, isFlying, layoutPositions, cancelTilt])
 
   // Cleanup on unmount
   useEffect(() => {

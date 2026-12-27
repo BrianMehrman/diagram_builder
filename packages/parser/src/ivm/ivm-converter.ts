@@ -55,11 +55,15 @@ export function convertToIVM(
   // Step 2: Convert edges
   const edgeInputs = convertEdges(depGraph.getEdges())
 
-  // Step 2.5: Derive parentId from 'contains' edges
-  const containsEdges = depGraph.getEdges().filter((e) => e.type === 'contains')
+  // Step 2.5: Derive parentId. A method belongs to the class that contains it; a top-level
+  // class or function to its file, which has an 'exports' edge to each of them.
+  const fileIds = new Set(nodeInputs.filter((n) => n.type === 'file').map((n) => n.id))
   const parentIdMap = new Map<string, string>()
-  for (const edge of containsEdges) {
-    parentIdMap.set(edge.target, edge.source)
+  for (const edge of depGraph.getEdges()) {
+    if (edge.type === 'exports' && fileIds.has(edge.source) && !parentIdMap.has(edge.target)) {
+      parentIdMap.set(edge.target, edge.source)
+    }
+    if (edge.type === 'contains') parentIdMap.set(edge.target, edge.source)
   }
   for (const node of nodeInputs) {
     const parentId = parentIdMap.get(node.id)

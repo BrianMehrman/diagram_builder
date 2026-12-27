@@ -10,6 +10,7 @@ import { Edges } from '@react-three/drei'
 import { BuildingLabel } from './BuildingLabel'
 import { useCanvasStore } from '../../store'
 import { getBuildingConfig } from '../buildingGeometry'
+import { useXRayWall } from '../../hooks/useXRayWall'
 import { useTransitMapStyle } from '../../hooks/useTransitMapStyle'
 import type { TypedBuildingProps } from './types'
 
@@ -22,6 +23,7 @@ export function EnumCrate({ node, position, graph: _graph }: TypedBuildingProps)
   const setHoveredNode = useCanvasStore((s) => s.setHoveredNode)
   const requestFlyToNode = useCanvasStore((s) => s.requestFlyToNode)
   const transitStyle = useTransitMapStyle()
+  const xray = useXRayWall()
 
   const isSelected = selectedNodeId === node.id
   const config = useMemo(() => getBuildingConfig(node), [node])
@@ -59,8 +61,10 @@ export function EnumCrate({ node, position, graph: _graph }: TypedBuildingProps)
           emissiveIntensity={isSelected ? 0.3 : 0}
           roughness={config.material.roughness}
           metalness={config.material.metalness}
-          opacity={transitStyle.opacity}
-          transparent={transitStyle.transparent}
+          opacity={transitStyle.opacity * xray}
+          key={String(xray < 1)}
+          transparent={transitStyle.transparent || xray < 1}
+          depthWrite={xray >= 1}
         />
         <Edges threshold={15} color={isSelected ? '#ffffff' : '#a78bfa'} lineWidth={1.5} />
       </mesh>

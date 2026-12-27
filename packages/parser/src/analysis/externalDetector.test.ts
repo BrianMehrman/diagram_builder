@@ -197,8 +197,8 @@ describe('externalDetector', () => {
       expect(result.externalNodes[0].name).toBe('@react-three/fiber')
       expect(result.externalNodes[0].id).toBe('external:@react-three/fiber')
 
-      // Two edges (one per import statement)
-      expect(result.externalEdges).toHaveLength(2)
+      // One edge per file
+      expect(result.externalEdges).toHaveLength(1)
     })
 
     it('should cross-reference package.json for version info', () => {
@@ -234,6 +234,24 @@ describe('externalDetector', () => {
       expect(node.metadata.packageVersion).toBe('unknown')
       expect(node.metadata.isDevDependency).toBe(false)
     })
+
+    it.each(['constructor', 'toString', '__proto__', '@scope/valueOf'])(
+      'should have only texts for a package named like a part of every object: %s',
+      (importPath) => {
+        const imports = [{ sourceNodeId: 'file:src/app.ts', importPath }]
+        const { externalNodes } = detectExternalImports(imports, {
+          dependencies: {},
+          devDependencies: {},
+        })
+        expect(externalNodes[0]?.metadata).toEqual({
+          isExternal: true,
+          isBuiltin: false,
+          infrastructureType: 'general',
+          isDevDependency: false,
+          packageVersion: 'unknown',
+        })
+      }
+    )
 
     it('should return empty result for empty input', () => {
       const result = detectExternalImports([])

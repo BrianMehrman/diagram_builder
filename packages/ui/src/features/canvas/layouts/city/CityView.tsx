@@ -1,35 +1,43 @@
 /**
  * CityView Component
  *
- * Thin composition shell that orchestrates the three sub-orchestrators:
- * - CityBlocks: ground-level rendering (buildings, districts, signs, clusters)
- * - CitySky: sky-level rendering (dependency edges)
- * - CityAtmosphere: atmospheric effects (placeholder)
- *
- * Also manages shell concerns: LodController, GroundPlane, UndergroundLayer,
- * and layer visibility conditionals.
+ * Draws the world through the active skin (see `skins/`). The skin decides how each layer
+ * looks; layout, camera, level of detail and layer visibility are the same for every skin
+ * and stay here.
  */
 
-import { CityBlocks } from './CityBlocks'
-import { CitySky } from './CitySky'
-import { CityAtmosphere } from './CityAtmosphere'
-import { GroundPlane } from '../../views/GroundPlane'
-import { UndergroundLayer } from './UndergroundLayer'
-import { CityUnderground } from '../../components/CityUnderground'
+import { useEffect } from 'react'
 import { LodController } from '../../components/LodController'
 import { useCanvasStore } from '../../store'
+import { useSkin } from '../../skins'
+import { InteriorHost } from './InteriorHost'
+import { XRayOutlines } from './XRayOutlines'
 import { useCityLayout } from './useCityLayout'
+import { useSavePlacement } from './placementSync'
 import { useCameraTiltAssist } from '../../hooks/useCameraTiltAssist'
+import { useDerivedViewMode } from '../../hooks/useDerivedViewMode'
 import { useFocusEscape } from '../../hooks/useFocusEscape'
-import { computeGroundOpacity } from '../../undergroundUtils'
 import { computeUndergroundGroundOpacity } from '../../views/heightUtils'
+
 export function CityView() {
-  const isUndergroundMode = useCanvasStore((s) => s.isUndergroundMode)
   const visibleLayers = useCanvasStore((s) => s.visibleLayers)
-  const cityVersion = useCanvasStore((s) => s.citySettings.cityVersion)
   const undergroundVisible = useCanvasStore((s) => s.citySettings.undergroundVisible)
 
-  const { positions, groundWidth, groundDepth, graph } = useCityLayout()
+  const { groundWidth, groundDepth, graph, placement, districts } = useCityLayout()
+  useSavePlacement(graph, placement)
+  const skin = useSkin()
+
+  // What was under the pointer goes away with the skin, without telling that the pointer left
+  useEffect(
+    () => () => {
+      useCanvasStore.getState().setHoveredNode(null)
+      document.body.style.cursor = 'auto'
+    },
+    [skin]
+  )
+
+  // Where the camera is (over the city or inside a structure), for the HUD and for flights
+  useDerivedViewMode(districts, graph)
 
   // Tilt camera upward on node selection to reveal sky edges
   useCameraTiltAssist()
@@ -37,44 +45,36 @@ export function CityView() {
   // Escape key clears node selection and closes the radial overlay
   useFocusEscape()
 
-  // In v2 mode, ground opacity tracks the new underground toggle.
-  // In v1 mode, keep the existing isUndergroundMode-based opacity.
-  const groundOpacity =
-    cityVersion === 'v2'
-      ? computeUndergroundGroundOpacity(undergroundVisible)
-      : computeGroundOpacity(isUndergroundMode)
+  const groundOpacity = computeUndergroundGroundOpacity(undergroundVisible)
 
   return (
     <group name="city-view">
       {/* LOD level controller — updates lodLevel based on camera distance */}
       <LodController />
 
-      {/* Ground plane — semi-transparent when underground pipes are visible */}
-      <GroundPlane
+      {/* Ground — semi-transparent when underground pipes are visible */}
+      <skin.Ground
         width={Math.max(groundWidth, 20)}
         depth={Math.max(groundDepth, 20)}
         opacity={groundOpacity}
       />
 
-      {/* Above-ground layer: buildings, edges */}
+      {/* Above-ground layer */}
       {visibleLayers.aboveGround && (
         <>
-          <CityBlocks graph={graph} />
-          <CitySky graph={graph} />
-          {/* Atmospheric effects sit on the buildings, so they go with them */}
-          <CityAtmosphere graph={graph} />
+          <skin.Structures graph={graph} />
+          <skin.Overhead graph={graph} />
+          {/* Atmospheric effects sit on the structures, so they go with them */}
+          <skin.Atmosphere graph={graph} />
         </>
       )}
 
-      {/* Underground dependency layer */}
-      {cityVersion !== 'v2' && visibleLayers.underground && (
-        /* v1: tunnel-based underground (legacy) */
-        <UndergroundLayer graph={graph} positions={positions} />
-      )}
-      {cityVersion === 'v2' && (
-        /* v2: pipe-based underground — self-gated by citySettings.undergroundVisible */
-        <CityUnderground graph={graph} />
-      )}
+      {/* Underground: shown by citySettings.undergroundVisible or a selection */}
+      <skin.Underground graph={graph} />
+
+      {/* What is inside the structures near the camera (or all in x-ray mode) */}
+      <InteriorHost graph={graph} />
+      <XRayOutlines />
     </group>
   )
 }

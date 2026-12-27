@@ -7,8 +7,12 @@
 import { create } from 'zustand'
 import { createViewResolver } from '@diagram-builder/core'
 import type { ParseResult, ViewResolver } from '@diagram-builder/core'
-import type { Position3D, IVMNode } from '../../shared/types'
+import type { Position3D } from '../../shared/types'
 import type { ClusterData } from './layouts/basic3d/clusterBuilder'
+import type { CityPlacement } from './layout/placementMemory'
+import type { SkinId } from './skins/types'
+import { latestPlacement, NO_POINTERS, pointersInto } from './openGraph'
+import { EMPTY_ENVELOPES, type EnvelopeIndex } from './hooks/structureEnvelopes'
 
 /**
  * Camera state
@@ -33,32 +37,26 @@ export type LayoutState = 'idle' | 'computing' | 'ready' | 'error'
 export type ControlMode = 'orbit' | 'fly'
 
 /**
- * View mode for city-to-cell navigation
+ * Where the camera is: over the city, inside a structure, or deep inside one
  */
 export type ViewMode = 'city' | 'building' | 'cell'
 
 /**
  * Layer name for visibility toggling
  */
-export type LayerName = 'aboveGround' | 'underground'
+export type LayerName = 'aboveGround'
 
 /**
  * Layer visibility state
  */
 export interface VisibleLayers {
   aboveGround: boolean
-  underground: boolean
 }
 
 /**
  * Height encoding metric for building height
  */
 export type HeightEncoding = 'methodCount' | 'dependencies' | 'loc' | 'complexity' | 'churn'
-
-/**
- * City version feature flag
- */
-export type CityVersion = 'v1' | 'v2'
 
 /**
  * Atmosphere overlay toggles
@@ -86,7 +84,6 @@ export interface CitySettings {
   transitMapMode: boolean
   atmosphereOverlays: AtmosphereOverlays
   edgeTierVisibility: EdgeTierVisibility
-  cityVersion: CityVersion
   cameraTiltAssist: boolean
   /** Whether the underground pipe layer is visible (Story 11-10). Default: false. */
   undergroundVisible: boolean
@@ -164,14 +161,13 @@ interface CanvasState {
   lodManualOverride: boolean
   setLodManualOverride: (manual: boolean) => void
 
-  // View mode (city-to-cell navigation)
+  // Where the camera is: over the city or inside a structure. Read from the camera, never chosen.
   viewMode: ViewMode
-  focusedNodeId: string | null
-  focusHistory: string[]
-  setViewMode: (mode: ViewMode, focusedNodeId?: string) => void
-  enterNode: (nodeId: string, nodeType: IVMNode['type']) => void
-  exitToParent: () => void
-  resetToCity: () => void
+  /** Only `useDerivedViewMode` and a flight that ends inside a structure write this */
+  setDerivedViewMode: (mode: ViewMode) => void
+  /** The box of every structure of the city, to tell where the camera is */
+  envelopes: EnvelopeIndex
+  setEnvelopes: (envelopes: EnvelopeIndex) => void
 
   // Pending camera flight — set by any component, consumed by WorkspacePage
   pendingFlyToNodeId: string | null
@@ -194,14 +190,6 @@ interface CanvasState {
   xrayOpacity: number
   toggleXRay: () => void
 
-  // Underground mode
-  isUndergroundMode: boolean
-  toggleUnderground: () => void
-
-  // Flow animation (underground tunnel particles)
-  showFlowAnimation: boolean
-  toggleFlowAnimation: () => void
-
   // Layout density (radial layout spacing multiplier)
   layoutDensity: number
   setLayoutDensity: (density: number) => void
@@ -212,7 +200,6 @@ interface CanvasState {
 
   // City settings (forward-planned state for Phases 1-4)
   citySettings: CitySettings
-  setCityVersion: (version: CityVersion) => void
   setHeightEncoding: (encoding: HeightEncoding) => void
   toggleTransitMapMode: () => void
   toggleAtmosphereOverlay: (key: AtmosphereOverlayKey) => void
@@ -227,10 +214,17 @@ interface CanvasState {
   parseResult: ParseResult | null
   resolver: ViewResolver | null
   activeLayout: 'city' | 'basic3d'
+  activeSkin: SkinId
   focusedGroupId: string | null
 
-  setParseResult: (result: ParseResult) => void
+  /** Null: not loaded, or loading failed. Nothing is saved then. */
+  placement: CityPlacement | null
+  setPlacement: (placement: CityPlacement | null) => void
+
+  /** Sets the graph and its placement together, so that the city is laid out once */
+  setParseResult: (result: ParseResult, placement?: CityPlacement | null) => void
   setActiveLayout: (layout: 'city' | 'basic3d') => void
+  setActiveSkin: (skin: SkinId) => void
 
   // Draw calls in the last measured frame (shown in the HUD)
   drawCalls: number
@@ -264,7 +258,6 @@ const DEFAULT_CITY_SETTINGS: CitySettings = {
     crossDistrict: true,
     inheritance: true,
   },
-  cityVersion: 'v2',
   cameraTiltAssist: true,
   undergroundVisible: false,
   externalPipesVisible: false,
@@ -350,57 +343,12 @@ export const useCanvasStore = create<CanvasState>((set) => ({
   lodManualOverride: false,
   setLodManualOverride: (manual) => set({ lodManualOverride: manual }),
 
-  // View mode (city-to-cell navigation)
+  // View mode: derived from the camera position
   viewMode: 'city' as ViewMode,
-  focusedNodeId: null,
-  focusHistory: [] as string[],
-
-  setViewMode: (mode, focusedNodeId) =>
-    set({ viewMode: mode, focusedNodeId: focusedNodeId ?? null }),
-
-  enterNode: (nodeId, nodeType) => {
-    let newMode: ViewMode
-    if (nodeType === 'file') {
-      newMode = 'building'
-    } else if (nodeType === 'class') {
-      newMode = 'cell'
-    } else {
-      return // Can't enter this node type
-    }
-
-    set((state) => ({
-      viewMode: newMode,
-      focusedNodeId: nodeId,
-      focusHistory: state.focusedNodeId
-        ? [...state.focusHistory, state.focusedNodeId]
-        : state.focusHistory,
-    }))
-  },
-
-  exitToParent: () =>
-    set((state) => {
-      if (state.focusHistory.length === 0) {
-        return {
-          viewMode: 'city' as ViewMode,
-          focusedNodeId: null,
-          focusHistory: [],
-        }
-      }
-
-      const parentId = state.focusHistory[state.focusHistory.length - 1] ?? null
-      return {
-        viewMode: parentId ? ('building' as ViewMode) : ('city' as ViewMode),
-        focusedNodeId: parentId,
-        focusHistory: state.focusHistory.slice(0, -1),
-      }
-    }),
-
-  resetToCity: () =>
-    set({
-      viewMode: 'city' as ViewMode,
-      focusedNodeId: null,
-      focusHistory: [],
-    }),
+  setDerivedViewMode: (mode) =>
+    set((state) => (state.viewMode === mode ? state : { viewMode: mode })),
+  envelopes: EMPTY_ENVELOPES,
+  setEnvelopes: (envelopes) => set({ envelopes }),
 
   // Pending camera flight
   pendingFlyToNodeId: null,
@@ -423,36 +371,19 @@ export const useCanvasStore = create<CanvasState>((set) => ({
   xrayOpacity: 0.05,
   toggleXRay: () => set((state) => ({ isXRayMode: !state.isXRayMode })),
 
-  // Underground mode
-  isUndergroundMode: false,
-  toggleUnderground: () => set((state) => ({ isUndergroundMode: !state.isUndergroundMode })),
-
-  // Flow animation
-  showFlowAnimation: false,
-  toggleFlowAnimation: () => set((state) => ({ showFlowAnimation: !state.showFlowAnimation })),
-
   // Layout density (radial layout spacing multiplier)
   layoutDensity: 1.0,
   setLayoutDensity: (density) => set({ layoutDensity: density }),
 
   // Layer visibility
-  visibleLayers: { aboveGround: true, underground: true },
+  visibleLayers: { aboveGround: true },
   toggleLayer: (layer) =>
-    set((state) => {
-      const updated = { ...state.visibleLayers, [layer]: !state.visibleLayers[layer] }
-      // Sync underground layer with existing isUndergroundMode for backwards compatibility
-      if (layer === 'underground') {
-        return { visibleLayers: updated, isUndergroundMode: updated.underground }
-      }
-      return { visibleLayers: updated }
-    }),
+    set((state) => ({
+      visibleLayers: { ...state.visibleLayers, [layer]: !state.visibleLayers[layer] },
+    })),
 
   // City settings
   citySettings: { ...DEFAULT_CITY_SETTINGS },
-  setCityVersion: (version) =>
-    set((state) => ({
-      citySettings: { ...state.citySettings, cityVersion: version },
-    })),
   setHeightEncoding: (encoding) =>
     set((state) => ({
       citySettings: { ...state.citySettings, heightEncoding: encoding },
@@ -507,9 +438,19 @@ export const useCanvasStore = create<CanvasState>((set) => ({
   parseResult: null,
   resolver: null,
   activeLayout: 'city',
+  activeSkin: 'architect',
   focusedGroupId: null,
-  setParseResult: (result) => set({ parseResult: result, resolver: createViewResolver(result) }),
+  placement: null,
+  setPlacement: (placement) => set({ placement }),
+  setParseResult: (result, placement = null) =>
+    set((state) => ({
+      parseResult: result,
+      resolver: createViewResolver(result),
+      placement: latestPlacement(state.placement, placement),
+      ...pointersInto(result, state),
+    })),
   setActiveLayout: (layout) => set({ activeLayout: layout }),
+  setActiveSkin: (skin) => set({ activeSkin: skin }),
 
   drawCalls: 0,
   setDrawCalls: (drawCalls) => set({ drawCalls }),
@@ -519,53 +460,41 @@ export const useCanvasStore = create<CanvasState>((set) => ({
     set({
       parseResult: null,
       resolver: null,
+      placement: null,
       layoutPositions: new Map<string, Position3D>(),
       layoutState: 'idle' as LayoutState,
       layoutProgress: 0,
       clusters: new Map<string, ClusterData>(),
-      selectedNodeId: null,
-      hoveredNodeId: null,
-      highlightedNodeId: null,
-      nearestNodeId: null,
+      ...NO_POINTERS,
       showRadialOverlay: false,
-      focusedNodeId: null,
-      focusHistory: [],
-      focusedGroupId: null,
       isFlying: false,
       flightTargetNodeId: null,
-      pendingFlyToNodeId: null,
     }),
 
-  // Reset
   reset: () =>
     set({
       camera: DEFAULT_CAMERA,
       holdCameraForSharedLink: false,
       controlMode: 'orbit',
-      selectedNodeId: null,
-      hoveredNodeId: null,
-      highlightedNodeId: null,
+      ...NO_POINTERS,
       showRadialOverlay: false,
       isFlying: false,
       flightTargetNodeId: null,
-      pendingFlyToNodeId: null,
       lodLevel: 1,
       lodManualOverride: false,
       viewMode: 'city' as ViewMode,
-      focusedNodeId: null,
-      focusHistory: [],
+      envelopes: EMPTY_ENVELOPES,
       layoutPositions: new Map<string, Position3D>(),
       layoutState: 'idle' as LayoutState,
       layoutProgress: 0,
       clusters: new Map<string, ClusterData>(),
       isXRayMode: false,
       xrayOpacity: 0.05,
-      isUndergroundMode: false,
-      showFlowAnimation: false,
       layoutDensity: 1.0,
-      visibleLayers: { aboveGround: true, underground: true },
+      visibleLayers: { aboveGround: true },
       citySettings: { ...DEFAULT_CITY_SETTINGS },
-      nearestNodeId: null,
       activeLayout: 'city',
+      activeSkin: 'architect',
+      placement: null,
     }),
 }))

@@ -72,7 +72,7 @@ describe('NODE_TYPE_TO_TIER', () => {
     expect(NODE_TYPE_TO_TIER.function).toBe(SemanticTier.Symbol)
     expect(NODE_TYPE_TO_TIER.type).toBe(SemanticTier.Detail)
     expect(NODE_TYPE_TO_TIER.method).toBe(SemanticTier.Detail)
-    expect(NODE_TYPE_TO_TIER.variable).toBe(SemanticTier.Detail)
+    expect(NODE_TYPE_TO_TIER.variable).toBe(SemanticTier.Symbol)
   })
 
   it('covers all 13 node types', () => {

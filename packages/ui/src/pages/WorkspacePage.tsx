@@ -12,12 +12,14 @@ import {
   CodebaseStatusIndicator,
   ErrorNotification,
   SuccessNotification,
-  NodeDetails,
 } from '../features/canvas'
+import { SkinToggle } from '../features/canvas/components/SkinToggle'
 import { useCanvasStore } from '../features/canvas/store'
-import { MiniMap } from '../features/minimap'
+import { loadPlacement } from '../features/canvas/layouts/city/placementSync'
 import { Navigation, SearchBarModal, useCameraFlight } from '../features/navigation'
+import { usePendingFlyTo } from '../features/navigation/usePendingFlyTo'
 import { LeftPanel, RightPanel } from '../features/panels'
+import { RightColumn } from '../features/panels/RightColumn'
 import { useCollaboration } from '../features/collaboration'
 import { HUD } from '../features/navigation/HUD'
 import {
@@ -58,10 +60,6 @@ export function WorkspacePage() {
   const toggleLeftPanel = useUIStore((state) => state.toggleLeftPanel)
   const toggleRightPanel = useUIStore((state) => state.toggleRightPanel)
   const openLeftPanel = useUIStore((state) => state.openLeftPanel)
-  const [miniMapCollapsed, setMiniMapCollapsed] = useState(false)
-
-  // Track if we've loaded parse result for completed status
-  const loadedForCompletedRef = useRef(false)
 
   // Global search shortcut (⌘K / Ctrl+K)
   useGlobalSearchShortcut()
@@ -73,43 +71,31 @@ export function WorkspacePage() {
   useSharedViewpointLink()
 
   // Camera flight animation for search results
-  const { flyToNode, cancelFlight } = useCameraFlight()
+  const { flyToNode, flyToView, cancelFlight } = useCameraFlight()
 
   // Live collaboration: connects only while the user is in a session. A session is per codebase:
   // camera positions only mean something in the layout of the codebase they were taken in.
   useCollaboration(workspace?.id ?? null, selectedRepositoryId ?? undefined)
 
-  // Global keyboard shortcuts (ESC, Home, C, ?, Ctrl+Shift+S)
+  // Global keyboard shortcuts (ESC, Home, C, X, U, S, ?, Ctrl+Shift+S)
   useGlobalKeyboardShortcuts({
     nodes: parseResult?.graph.nodes ?? [],
-    onFlyToNode: flyToNode,
+    onFlyToView: flyToView,
   })
 
   // Handle node selection from search modal
   const handleSearchNodeSelect = useCallback(
     (nodeId: string, position?: Position3D) => {
-      // Prefer layout positions (from CityView/BuildingView), fall back to graph node position
+      // Prefer layout positions (from CityView), fall back to graph node position
       const layoutPos = useCanvasStore.getState().layoutPositions.get(nodeId)
-      const targetPos = layoutPos ?? position
-      if (targetPos) {
-        flyToNode(nodeId, targetPos)
-      }
+      // A method may have neither: the flight then goes inside the class that holds it
+      flyToNode(nodeId, layoutPos ?? position)
     },
     [flyToNode]
   )
 
-  // Watch for pending fly-to requests from building double-clicks
-  const pendingFlyToNodeId = useCanvasStore((s) => s.pendingFlyToNodeId)
-  const requestFlyToNode = useCanvasStore((s) => s.requestFlyToNode)
-
-  useEffect(() => {
-    if (!pendingFlyToNodeId) return
-    const layoutPos = useCanvasStore.getState().layoutPositions.get(pendingFlyToNodeId)
-    if (layoutPos) {
-      flyToNode(pendingFlyToNodeId, layoutPos)
-    }
-    requestFlyToNode(null)
-  }, [pendingFlyToNodeId, flyToNode, requestFlyToNode])
+  // A double-click on a building, a room or a cluster asks for a flight
+  usePendingFlyTo(flyToNode)
 
   // Everything that arrives belongs to the workspace it was asked for. Each change of workspace
   // (or leaving the page) starts a new generation, and answers of an older one are dropped.
@@ -130,7 +116,6 @@ export function WorkspacePage() {
       setShowSuccess(false)
       setSelectedCodebaseId(null)
       setSelectedRepositoryId(null)
-      loadedForCompletedRef.current = false
       // The hold belongs to the link's own page; a switch ends it
       useCanvasStore.getState().setHoldCameraForSharedLink(false)
     }
@@ -146,26 +131,21 @@ export function WorkspacePage() {
   useEffect(() => {
     if (!id) return
 
-    // If status just became 'completed' and we haven't loaded yet, load parse result
-    if (processingStatus === 'completed' && !loadedForCompletedRef.current) {
-      loadedForCompletedRef.current = true
-      void loadParseResult(id)
-      return
-    }
-
-    // Reset the ref if status goes back to pending/processing
-    if (processingStatus && processingStatus !== 'completed' && processingStatus !== 'failed') {
-      loadedForCompletedRef.current = false
-    }
-
-    // Stop polling if status is null, completed, or failed
+    // Stop polling if status is null, completed, or failed. The load that found the import
+    // completed has loaded its graph too.
     if (!processingStatus || processingStatus === 'completed' || processingStatus === 'failed') {
       return
     }
 
-    // Poll every 2 seconds while processing
+    // Poll every 2 seconds while processing. The graph of a finished import can take longer than
+    // that: the next poll waits for it, as a second load would only repeat it.
+    let isLoading = false
     const pollInterval = setInterval(() => {
-      void loadParseResult(id)
+      if (isLoading) return
+      isLoading = true
+      void loadParseResult(id).finally(() => {
+        isLoading = false
+      })
     }, 2000)
 
     return () => {
@@ -230,9 +210,12 @@ export function WorkspacePage() {
 
         if (completedCodebase?.repositoryId) {
           // Fetch the parse result for this repository
-          const result = await graph.getParseResult(completedCodebase.repositoryId)
+          const [result, placement] = await Promise.all([
+            graph.getParseResult(completedCodebase.repositoryId),
+            loadPlacement(completedCodebase.repositoryId),
+          ])
           if (stale()) return
-          setParseResult(result)
+          setParseResult(result, placement)
           setExportRepositoryId(completedCodebase.repositoryId)
           setProcessingStatus('completed')
           setImportError(null)
@@ -334,6 +317,8 @@ export function WorkspacePage() {
         </div>
 
         <div className="flex items-center gap-2">
+          <SkinToggle />
+
           {/* Right Panel Toggle */}
           <button
             onClick={toggleRightPanel}
@@ -405,8 +390,8 @@ export function WorkspacePage() {
         {/* HUD (Top Left) */}
         <HUD nodes={parseResult?.graph.nodes ?? []} className="z-20" />
 
-        {/* Node Details Panel (Top Right) */}
-        <NodeDetails nodes={parseResult?.graph.nodes ?? []} className="z-20" />
+        {/* Node details and minimap (right) */}
+        <RightColumn nodes={parseResult?.graph.nodes ?? []} />
 
         {/* Navigation Panel (Top Center) */}
         <nav
@@ -419,38 +404,6 @@ export function WorkspacePage() {
             onNodeSelect={handleSearchNodeSelect}
           />
         </nav>
-
-        {/* Collapsible MiniMap (Bottom Right) */}
-        <div className="absolute bottom-4 right-4 z-20">
-          <div className="bg-white rounded-lg shadow-xl overflow-hidden">
-            <button
-              onClick={() => setMiniMapCollapsed(!miniMapCollapsed)}
-              className="w-full px-3 py-2 flex items-center justify-between bg-gray-100 hover:bg-gray-200 transition-colors border-b border-gray-200 min-h-[44px]"
-              aria-label={miniMapCollapsed ? 'Expand minimap' : 'Collapse minimap'}
-              aria-expanded={!miniMapCollapsed}
-            >
-              <span className="text-xs font-semibold text-gray-900">MiniMap</span>
-              <svg
-                className={`w-4 h-4 transition-transform ${miniMapCollapsed ? 'rotate-180' : ''}`}
-                fill="none"
-                stroke="currentColor"
-                viewBox="0 0 24 24"
-              >
-                <path
-                  strokeLinecap="round"
-                  strokeLinejoin="round"
-                  strokeWidth={2}
-                  d="M19 9l-7 7-7-7"
-                />
-              </svg>
-            </button>
-            {!miniMapCollapsed && (
-              <div className="w-64 h-64">
-                <MiniMap nodes={parseResult?.graph.nodes ?? []} />
-              </div>
-            )}
-          </div>
-        </div>
 
         {/* Overlay backdrop for closing panels — pointer-events: none so canvas clicks pass through */}
         {(leftPanelOpen || rightPanelOpen) && (

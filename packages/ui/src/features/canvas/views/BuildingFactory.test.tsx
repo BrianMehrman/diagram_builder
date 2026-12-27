@@ -27,22 +27,22 @@ const graph = {
 
 describe('createBuildingElement', () => {
   it('returns JSX for class node', () => {
-    const el = createBuildingElement(makeNode('class'), pos, new Map(), new Map(), 1, graph)
+    const el = createBuildingElement(makeNode('class'), pos, new Map(), new Map(), graph)
     expect(el).not.toBeNull()
   })
   it('returns JSX for function node', () => {
-    const el = createBuildingElement(makeNode('function'), pos, new Map(), new Map(), 1, graph)
+    const el = createBuildingElement(makeNode('function'), pos, new Map(), new Map(), graph)
     expect(el).not.toBeNull()
   })
   it('returns JSX for unknown type (fallback)', () => {
-    const el = createBuildingElement(makeNode('file'), pos, new Map(), new Map(), 1, graph)
+    const el = createBuildingElement(makeNode('file'), pos, new Map(), new Map(), graph)
     expect(el).not.toBeNull()
   })
 })
 
 describe('createBuildingElementAtOrigin', () => {
   it('creates element at origin for class', () => {
-    const el = createBuildingElementAtOrigin(makeNode('class'), new Map(), 1, graph)
+    const el = createBuildingElementAtOrigin(makeNode('class'), new Map(), graph)
     expect(el).not.toBeNull()
   })
 })

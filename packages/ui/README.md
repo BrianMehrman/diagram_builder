@@ -209,15 +209,15 @@ function App() {
 | Key | Action |
 |-----|--------|
 | `C` | Toggle Orbit / Fly camera control mode |
-| `X` | Toggle X-Ray mode (see inside buildings) |
-| `U` | Toggle Underground mode (dependency tunnels) |
+| `X` | Toggle X-Ray mode (every wall turns faint and shows its outline; the nearest classes also show their methods from outside) |
+| `U` | Show or hide the underground pipes (imports and inheritance) |
 | `?` | Open keyboard shortcuts help modal |
-| `Home` | Fly camera to root node |
+| `Home` | Fly back to the overview of the whole city |
 | `Esc` | Close modals / panels, cancel flight, deselect node |
 | `Ctrl+Shift+S` / `Cmd+Shift+S` | Copy shareable viewpoint link |
 | `Ctrl+K` / `Cmd+K` | Open search |
 
-**Navigation:** Double-click a building to enter Building view. Double-click a class inside a building to enter Cell view. Press `Esc` or use breadcrumbs to navigate back.
+**Navigation:** The city and the garden are one continuous world; there are no separate scenes to enter. Double-click a building to fly to it, or search for a method to fly inside the class that holds it. The HUD's **View** row says where the camera is: City (over the city), Building (inside a structure) or Cell (deep inside one). Press `Home` to come back to the overview.
 
 ## Development
 

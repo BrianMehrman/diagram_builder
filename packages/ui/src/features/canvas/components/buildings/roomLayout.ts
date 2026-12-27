@@ -1,88 +1,51 @@
 /**
- * Room Layout Utilities
+ * Room layout
  *
- * Calculates positions and sizes for method rooms inside class buildings.
- * Rooms are stacked vertically within the building volume with padding.
+ * Where the method rooms stand inside a structure: one room per floor, the floors the same ones
+ * that the colored bands of the building show, public at the bottom. The rooms lean on the back
+ * wall and are shallow, so the front of the structure is a corridor: the camera can stand in
+ * front of a room and look at it, and not inside it, where its faces would be invisible.
  */
 
-import { METHOD_ROOM_HEIGHT } from '../../views/heightUtils'
-
-/** Padding between room edges and building walls */
+/** Space between the rooms and the walls */
 export const WALL_PADDING = 0.15
 
-/** Padding between adjacent rooms on the same floor */
-export const ROOM_GAP = 0.1
+/** Part of the depth inside the walls that the rooms take, from the back */
+export const ROOM_DEPTH_SHARE = 0.35
 
-/**
- * Describes a single room's position and size within a building.
- * Positions are local to the building group origin (base center).
- */
+/** Part of a floor that a room fills; the rest is the gap between two rooms */
+const ROOM_FILL = 0.8
+
+export interface Box {
+  width: number
+  height: number
+  depth: number
+}
+
+/** A room's place and size, local to the middle of the structure's base */
 export interface RoomPlacement {
-  /** Local position within building (center of room) */
   position: { x: number; y: number; z: number }
-  /** Room dimensions */
-  size: { width: number; height: number; depth: number }
-  /** Index into the methods array */
+  size: Box
+  /** Index into the methods, which are in the order of the floors */
   methodIndex: number
 }
 
-/**
- * Calculate room placements for methods inside a building.
- *
- * Rooms stack vertically, one per floor. If the building is wide enough,
- * multiple rooms can share a floor (grid arrangement).
- *
- * @param methodCount - Number of method rooms to place
- * @param buildingWidth - Building interior width
- * @param buildingHeight - Building total height (from getContainmentHeight)
- * @param buildingDepth - Building interior depth
- * @returns Array of room placements, one per method
- */
-export function calculateRoomLayout(
-  methodCount: number,
-  buildingWidth: number,
-  _buildingHeight: number,
-  buildingDepth: number
-): RoomPlacement[] {
-  if (methodCount <= 0) return []
-
-  const interiorWidth = buildingWidth - WALL_PADDING * 2
-  const interiorDepth = buildingDepth - WALL_PADDING * 2
-
-  // Determine how many rooms fit per floor (side by side along X)
-  const minRoomWidth = 0.6
-  const roomsPerFloor = Math.max(
-    1,
-    Math.floor((interiorWidth + ROOM_GAP) / (minRoomWidth + ROOM_GAP))
-  )
-
-  // Room dimensions
-  const roomWidth =
-    roomsPerFloor > 1
-      ? (interiorWidth - ROOM_GAP * (roomsPerFloor - 1)) / roomsPerFloor
-      : interiorWidth
-  const roomHeight = METHOD_ROOM_HEIGHT * 0.8 // 80% of floor height for visual gap
-  const roomDepth = interiorDepth
-
-  const placements: RoomPlacement[] = []
-
-  for (let i = 0; i < methodCount; i++) {
-    const floorIndex = Math.floor(i / roomsPerFloor)
-    const colIndex = i % roomsPerFloor
-
-    // Y position: stack from bottom, each floor is METHOD_ROOM_HEIGHT tall
-    const y = floorIndex * METHOD_ROOM_HEIGHT + METHOD_ROOM_HEIGHT / 2
-
-    // X position: distribute across floor width
-    const xStart = -interiorWidth / 2 + roomWidth / 2
-    const x = xStart + colIndex * (roomWidth + ROOM_GAP)
-
-    placements.push({
-      position: { x, y, z: 0 },
-      size: { width: roomWidth, height: roomHeight, depth: roomDepth },
-      methodIndex: i,
-    })
-  }
-
-  return placements
+export function layoutRooms(count: number, { width, height, depth }: Box): RoomPlacement[] {
+  if (count <= 0) return []
+  const insideDepth = depth - WALL_PADDING * 2
+  const roomDepth = insideDepth * ROOM_DEPTH_SHARE
+  const floor = height / count
+  return Array.from({ length: count }, (_, methodIndex) => ({
+    position: {
+      x: 0,
+      y: (methodIndex + 0.5) * floor,
+      z: -insideDepth / 2 + roomDepth / 2,
+    },
+    size: { width: width - WALL_PADDING * 2, height: floor * ROOM_FILL, depth: roomDepth },
+    methodIndex,
+  }))
 }
+
+/** Where the corridor in front of the rooms begins, local to the middle of the base */
+export const roomFrontZ = ({ depth }: Box): number =>
+  -(depth - WALL_PADDING * 2) / 2 + (depth - WALL_PADDING * 2) * ROOM_DEPTH_SHARE

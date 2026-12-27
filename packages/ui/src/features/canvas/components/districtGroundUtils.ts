@@ -37,19 +37,17 @@ function hashString(str: string): number {
 }
 
 /**
- * Get a deterministic color for a district.
+ * The color of a folder. It depends on the name only, so a folder keeps its color when others are
+ * added or removed. Two folders can have the same color.
  *
- * When `index` is provided, uses index-based palette cycling (most predictable).
- * Otherwise, hashes the district name to select from the palette.
- *
- * @param districtName - The district identifier (directory path)
- * @param index - Optional index for palette cycling
+ * @param districtName - Folder, relative to the repository
  * @returns A hex color string from the palette
  */
-export function getDistrictColor(districtName: string, index?: number): string {
-  if (index !== undefined) {
-    return districtColorPalette[index % districtColorPalette.length] ?? '#2d4a3e'
-  }
-  const hash = hashString(districtName)
-  return districtColorPalette[hash % districtColorPalette.length] ?? '#2d4a3e'
+export function getDistrictColor(districtName: string): string {
+  return pickColor(districtName, districtColorPalette)
+}
+
+/** Always the same color of the palette for the same name */
+export function pickColor(name: string, palette: readonly string[]): string {
+  return palette[hashString(name) % palette.length] ?? '#2d4a3e'
 }

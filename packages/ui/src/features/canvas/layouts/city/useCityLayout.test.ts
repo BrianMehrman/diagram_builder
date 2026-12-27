@@ -38,7 +38,6 @@ const mockDistricts = [
     id: 'src/features',
     arc: mockDistrictArcs[0],
     blocks: [],
-    isCompound: false,
   },
 ]
 

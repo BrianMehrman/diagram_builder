@@ -101,3 +101,6 @@ export {
   getNodeCountsByLOD,
   getCumulativeNodeCounts,
 } from './lod.js'
+
+// Stored city placements
+export { PLACEMENT_LIMITS, PLACEMENT_VERSION } from './placement.js'

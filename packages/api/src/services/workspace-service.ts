@@ -277,6 +277,7 @@ export async function deleteWorkspace(workspaceId: string, userId: string): Prom
   `
 
   await runQuery(query, { id: workspaceId })
+  await runQuery('MATCH (p:Placement {workspaceId: $id}) DELETE p', { id: workspaceId })
 
   // Invalidate both the workspace cache and the user's list cache
   await cache.invalidate(buildCacheKey('workspace', workspaceId))

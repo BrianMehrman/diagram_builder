@@ -8,6 +8,8 @@ import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
 import { renderHook, act } from '@testing-library/react'
 import { useCameraFlight } from './useCameraFlight'
 import { useCanvasStore } from '../canvas/store'
+import { conformanceGraph, toParseResult } from '../canvas/skins/conformanceFixtures'
+import { buildEnvelopeIndex } from '../canvas/hooks/structureEnvelopes'
 
 // Mock requestAnimationFrame for predictable tests
 const mockRAF = vi.fn()
@@ -104,6 +106,20 @@ describe('useCameraFlight', () => {
 
     // Position should have changed from initial
     expect(currentPosition).not.toEqual(initialPosition)
+  })
+
+  it('ends a flight to a node that a newly opened graph does not have', () => {
+    const { result } = renderHook(() => useCameraFlight())
+    act(() => result.current.flyToNode('node-123', { x: 10, y: 5, z: 20 }))
+    act(() => useCanvasStore.getState().setParseResult(toParseResult(conformanceGraph)))
+    expect(result.current.isFlying).toBe(false)
+  })
+
+  it('goes on with a flight to a node that the newly opened graph has', () => {
+    const { result } = renderHook(() => useCameraFlight())
+    act(() => result.current.flyToNode('ClassB', { x: 10, y: 5, z: 20 }))
+    act(() => useCanvasStore.getState().setParseResult(toParseResult(conformanceGraph)))
+    expect(result.current.isFlying).toBe(true)
   })
 
   it('teleports instantly when prefers-reduced-motion is enabled', () => {
@@ -341,5 +357,81 @@ describe('useCameraFlight', () => {
     expect(currentTarget.x).toBeDefined()
     expect(currentTarget.y).toBeDefined()
     expect(currentTarget.z).toBeDefined()
+  })
+
+  describe('into a structure', () => {
+    const nodes = [
+      { id: 'Tree', type: 'class', metadata: { label: 'Tree', path: 'Tree.ts' }, lod: 1 },
+      {
+        id: 'grow',
+        type: 'method',
+        parentId: 'Tree',
+        metadata: { label: 'grow', path: 'Tree.ts' },
+        lod: 1,
+      },
+    ]
+    const arrive = (): void => {
+      vi.spyOn(performance, 'now').mockReturnValue(1600)
+      act(() => rafCallback?.(1600))
+    }
+
+    beforeEach(() => {
+      useCanvasStore.setState({
+        parseResult: { graph: { nodes, edges: [], metadata: { rootPath: '/' } } } as never,
+      })
+      useCanvasStore
+        .getState()
+        .setEnvelopes(
+          buildEnvelopeIndex([
+            { id: 'Tree', min: { x: 8.75, y: 0, z: 18.75 }, max: { x: 11.25, y: 6, z: 21.25 } },
+          ])
+        )
+    })
+
+    it('ends a flight to a method inside the class that holds it, and says so at once', () => {
+      const { result } = renderHook(() => useCameraFlight())
+      // The parser's position of a method is not in the city
+      act(() => result.current.flyToNode('grow', { x: 500, y: 0, z: 500 }))
+      expect(useCanvasStore.getState().viewMode).toBe('city')
+
+      arrive()
+
+      const { camera, viewMode, selectedNodeId } = useCanvasStore.getState()
+      expect(camera.position.x).toBeCloseTo(10)
+      expect(camera.position.y).toBeGreaterThan(0)
+      expect(camera.position.y).toBeLessThan(6)
+      expect(camera.target.x).toBeCloseTo(10)
+      // At the front of the class, where a room or a cluster of leaves is in view: inside, not deep
+      expect(viewMode).toBe('building')
+      expect(selectedNodeId).toBe('grow')
+    })
+
+    it('ends a flight to the class itself outside, as before', () => {
+      const { result } = renderHook(() => useCameraFlight())
+      act(() => result.current.flyToNode('Tree', { x: 10, y: 0, z: 20 }))
+      arrive()
+
+      const { camera, viewMode } = useCanvasStore.getState()
+      expect(camera.position).toEqual({ x: 10, y: 5, z: 30 })
+      expect(viewMode).toBe('city')
+    })
+
+    it('brings the camera to a view and selects nothing', () => {
+      const { result } = renderHook(() => useCameraFlight())
+      useCanvasStore.getState().setCamera({ position: { x: 10, y: 3, z: 20 } })
+      useCanvasStore.getState().setDerivedViewMode('cell')
+
+      act(() =>
+        result.current.flyToView({ position: { x: 0, y: 60, z: 40 }, target: { x: 0, y: 0, z: 0 } })
+      )
+      expect(useCanvasStore.getState().isFlying).toBe(true)
+      arrive()
+
+      const { camera, viewMode, selectedNodeId, isFlying } = useCanvasStore.getState()
+      expect(camera.position).toEqual({ x: 0, y: 60, z: 40 })
+      expect(viewMode).toBe('city')
+      expect(selectedNodeId).toBeNull()
+      expect(isFlying).toBe(false)
+    })
   })
 })

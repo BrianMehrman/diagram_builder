@@ -119,6 +119,12 @@ function scheduleImport(codebaseId: string, input: CreateCodebaseInput, location
 }
 
 /**
+ * Only a finished import is cached. A read can overlap the last write of an import: it would put
+ * "processing" back after that write has cleared the cache, for as long as the entry lives.
+ */
+const isFinished = ({ status }: Codebase): boolean => status === 'completed' || status === 'failed'
+
+/**
  * List all codebases in a workspace
  */
 export async function listWorkspaceCodebases(workspaceId: string): Promise<Codebase[]> {
@@ -199,8 +205,7 @@ export async function listWorkspaceCodebases(workspaceId: string): Promise<Codeb
     return codebase
   })
 
-  // Cache results (5-minute TTL)
-  await cache.set(cacheKey, codebases)
+  if (codebases.every(isFinished)) await cache.set(cacheKey, codebases)
 
   return codebases
 }
@@ -303,8 +308,7 @@ export async function getCodebaseById(workspaceId: string, codebaseId: string): 
     }
   }
 
-  // Cache result (5-minute TTL)
-  await cache.set(cacheKey, codebase)
+  if (isFinished(codebase)) await cache.set(cacheKey, codebase)
 
   return codebase
 }

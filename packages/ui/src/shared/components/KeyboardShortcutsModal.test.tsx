@@ -56,7 +56,7 @@ describe('KeyboardShortcutsModal', () => {
 
     render(<KeyboardShortcutsModal />)
 
-    expect(screen.getByText('Fly to root node')).toBeInTheDocument()
+    expect(screen.getByText('Fly back to the city overview')).toBeInTheDocument()
     expect(screen.getByText('Deselect node')).toBeInTheDocument()
     expect(screen.getByText('Select node')).toBeInTheDocument()
     expect(screen.getByText('Fly to node')).toBeInTheDocument()

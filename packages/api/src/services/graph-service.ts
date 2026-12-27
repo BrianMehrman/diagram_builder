@@ -8,6 +8,7 @@
 import { logger } from '../logger'
 import { runQuery } from '../database/query-utils'
 import { buildCacheKey } from '../cache/cache-keys'
+import { readInterfaceMethods } from './interface-methods'
 import * as cache from '../cache/cache-utils'
 import { withSpan, dbQueryDuration } from '../observability/instrumentation'
 import { buildParseResult } from '@diagram-builder/parser'
@@ -55,7 +56,12 @@ interface Neo4jNode {
   isExported?: boolean
   changeCount?: number
   testCoverage?: number
+  infrastructureType?: string
+  packageVersion?: string
+  isBuiltin?: boolean
   properties?: Record<string, unknown>
+  /** The stored metadata as JSON text: asked for interfaces only, for their method names */
+  interfaceMetadata?: string
 }
 
 /**
@@ -89,6 +95,14 @@ function edgeProperties(edge: Neo4jEdge): Record<string, unknown> | undefined {
     return undefined
   }
 }
+
+/**
+ * Version of what the full graph holds, in the key of the cached graph and parse result. Raise
+ * it when the graph gains data: what an older API cached under the old key (it lives for
+ * REDIS_TTL seconds, 5 minutes by default) is then never served.
+ * v2: interfaces carry their method names in `properties.methods`.
+ */
+const GRAPH_SHAPE = 'v2'
 
 /**
  * Runs a Neo4j query wrapped in an OTEL span, recording duration to dbQueryDuration histogram.
@@ -138,7 +152,7 @@ export async function getFullGraph(repoId: string): Promise<IVMGraph | null> {
   logger.debug('getFullGraph start', { repoId })
   try {
     // Check cache first
-    const cacheKey = buildCacheKey('graph', repoId)
+    const cacheKey = buildCacheKey('graph', `${repoId}:${GRAPH_SHAPE}`)
     const cached = await cache.get<IVMGraph>(cacheKey)
     if (cached) {
       logger.debug('getFullGraph cache hit', { repoId, durationMs: Date.now() - start })
@@ -178,7 +192,10 @@ export async function getFullGraph(repoId: string): Promise<IVMGraph | null> {
            n.isAbstract as isAbstract, n.hasNestedTypes as hasNestedTypes,
            n.isDeprecated as isDeprecated, n.isExported as isExported,
            n.changeCount as changeCount, n.testCoverage as testCoverage,
-           n.properties as properties
+           n.infrastructureType as infrastructureType,
+           n.packageVersion as packageVersion, n.isBuiltin as isBuiltin,
+           n.properties as properties,
+           CASE WHEN n.type = 'interface' THEN n.metadata END as interfaceMetadata
   `
     const nodeResults = await tracedRunQuery<Neo4jNode>('getFullGraph.nodes', nodesQuery, {
       repoId,
@@ -203,6 +220,7 @@ export async function getFullGraph(repoId: string): Promise<IVMGraph | null> {
     const nodes = nodeResults.map(withoutNulls).map((node) => {
       const nodeType = node.type === 'abstract_class' ? 'class' : node.type
       const isAbstract = node.isAbstract || node.type === 'abstract_class' || undefined
+      const methods = readInterfaceMethods(node.interfaceMetadata)
 
       return {
         id: node.id,
@@ -231,6 +249,7 @@ export async function getFullGraph(repoId: string): Promise<IVMGraph | null> {
             ...(node.isExternal !== undefined && { isExternal: node.isExternal }),
             ...(node.depth !== undefined && { depth: node.depth }),
             ...(node.methodCount !== undefined && { methodCount: node.methodCount }),
+            ...(methods && { methods }),
             ...(isAbstract !== undefined && { isAbstract }),
             ...(node.hasNestedTypes !== undefined && { hasNestedTypes: node.hasNestedTypes }),
             ...(node.visibility !== undefined && { visibility: node.visibility }),
@@ -238,6 +257,11 @@ export async function getFullGraph(repoId: string): Promise<IVMGraph | null> {
             ...(node.isExported !== undefined && { isExported: node.isExported }),
             ...(node.changeCount !== undefined && { changeCount: node.changeCount }),
             ...(node.testCoverage !== undefined && { testCoverage: node.testCoverage }),
+            ...(node.infrastructureType !== undefined && {
+              infrastructureType: node.infrastructureType,
+            }),
+            ...(node.packageVersion !== undefined && { packageVersion: node.packageVersion }),
+            ...(node.isBuiltin !== undefined && { isBuiltin: node.isBuiltin }),
             ...(node.properties ?? {}),
           },
         },
@@ -322,7 +346,7 @@ export async function getParseResult(repoId: string): Promise<ParseResult | null
   const start = Date.now()
   logger.debug('getParseResult start', { repoId })
   try {
-    const cacheKey = buildCacheKey('parse-result', repoId)
+    const cacheKey = buildCacheKey('parse-result', `${repoId}:${GRAPH_SHAPE}`)
     const cached = await cache.get<ParseResult>(cacheKey)
     if (cached) {
       logger.debug('getParseResult cache hit', { repoId, durationMs: Date.now() - start })

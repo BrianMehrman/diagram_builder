@@ -56,10 +56,8 @@ export function MiniMap({ nodes = [], className = '' }: MiniMapProps) {
       // Prefer layout positions (from CityView), fall back to graph node position
       const layoutPos = useCanvasStore.getState().layoutPositions.get(nodeId)
       const node = nodes.find((n) => n.id === nodeId)
-      const targetPos = layoutPos ?? node?.position
-      if (targetPos) {
-        flyToNode(nodeId, targetPos)
-      }
+      // A method may have neither: the flight then goes inside the class that holds it
+      flyToNode(nodeId, layoutPos ?? node?.position)
     },
     [nodes, selectNode, flyToNode]
   )
@@ -80,7 +78,7 @@ export function MiniMap({ nodes = [], className = '' }: MiniMapProps) {
     <div
       role="region"
       aria-label="Minimap overview"
-      className={`bg-white rounded-lg shadow-lg overflow-hidden flex flex-col ${className}`}
+      className={`bg-white rounded-lg shadow-lg overflow-hidden flex flex-col ${collapsed ? '' : 'h-72'} ${className}`}
     >
       {/* Header with toggle */}
       <div className="bg-gray-100 px-4 py-3 border-b border-gray-200">

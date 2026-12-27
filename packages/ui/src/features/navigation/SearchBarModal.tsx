@@ -112,12 +112,14 @@ export function SearchBarModal({
           event.preventDefault()
           selectPrevious()
           break
-        case 'Enter':
+        case 'Enter': {
           event.preventDefault()
-          if (results[selectedIndex]) {
-            handleNodeSelect(results[selectedIndex])
-          }
+          // Right after typing the results are not there yet: search now, do not lose the key
+          const isWaiting = query !== debouncedQuery && query.trim() !== ''
+          const node = results[selectedIndex] ?? (isWaiting ? searchNodes(query)[0] : undefined)
+          if (node) handleNodeSelect(node)
           break
+        }
         case 'Home':
           event.preventDefault()
           selectFirst()
@@ -129,7 +131,17 @@ export function SearchBarModal({
         // Escape is handled by Radix Dialog
       }
     },
-    [results, selectedIndex, selectNext, selectPrevious, selectFirst, selectLast, handleNodeSelect]
+    [
+      query,
+      debouncedQuery,
+      results,
+      selectedIndex,
+      selectNext,
+      selectPrevious,
+      selectFirst,
+      selectLast,
+      handleNodeSelect,
+    ]
   )
 
   // Handle input change
