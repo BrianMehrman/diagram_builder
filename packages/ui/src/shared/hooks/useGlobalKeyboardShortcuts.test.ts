@@ -66,6 +66,7 @@ function simulateKeyDown(
     metaKey?: boolean
     shiftKey?: boolean
     altKey?: boolean
+    repeat?: boolean
     target?: HTMLElement
   } = {}
 ): void {
@@ -75,6 +76,7 @@ function simulateKeyDown(
     metaKey: options.metaKey ?? false,
     shiftKey: options.shiftKey ?? false,
     altKey: options.altKey ?? false,
+    repeat: options.repeat ?? false,
     bubbles: true,
     cancelable: true,
   })
@@ -322,6 +324,21 @@ describe('useGlobalKeyboardShortcuts', () => {
       act(() => simulateKeyDown('s'))
       expect(skin()).toBe('architect')
       expect(localStorage.getItem('diagram-builder:skin')).toBe('architect')
+    })
+
+    it('switches once while the key is held down', () => {
+      renderHook(() => useGlobalKeyboardShortcuts())
+      act(() => simulateKeyDown('s'))
+      act(() => simulateKeyDown('s', { repeat: true }))
+      expect(skin()).toBe('gardener')
+    })
+
+    it('works with Caps Lock on, but not with Shift', () => {
+      renderHook(() => useGlobalKeyboardShortcuts())
+      act(() => simulateKeyDown('S', { shiftKey: true }))
+      expect(skin()).toBe('architect')
+      act(() => simulateKeyDown('S'))
+      expect(skin()).toBe('gardener')
     })
 
     it('does nothing in fly mode, where it moves back, or with Ctrl', () => {

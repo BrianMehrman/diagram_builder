@@ -292,11 +292,15 @@ export function useGlobalKeyboardShortcuts(options: UseGlobalKeyboardShortcutsOp
         return
       }
 
-      // S - Switch the skin (only lowercase s). In fly mode the controls use S to move back.
-      if (event.key === 's' && !event.ctrlKey && !event.metaKey && !event.altKey) {
+      // S - Switch the skin. In fly mode the controls use S to move back.
+      // An uppercase S without Shift comes from Caps Lock.
+      const isS = event.key === 's' || (event.key === 'S' && !event.shiftKey)
+      if (isS && !event.ctrlKey && !event.metaKey && !event.altKey) {
         const { controlMode: mode, activeLayout } = useCanvasStore.getState()
         if (mode === 'fly' || activeLayout !== 'city') return
         event.preventDefault()
+        // Each switch builds the scene again: a key held down must not do that over and over
+        if (event.repeat) return
         handleToggleSkin()
         return
       }
