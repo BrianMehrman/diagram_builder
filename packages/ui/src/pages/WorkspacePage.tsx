@@ -19,6 +19,7 @@ import { useCanvasStore } from '../features/canvas/store'
 import { loadPlacement } from '../features/canvas/layouts/city/placementSync'
 import { MiniMap } from '../features/minimap'
 import { Navigation, SearchBarModal, useCameraFlight } from '../features/navigation'
+import { usePendingFlyTo } from '../features/navigation/usePendingFlyTo'
 import { LeftPanel, RightPanel } from '../features/panels'
 import { useCollaboration } from '../features/collaboration'
 import { HUD } from '../features/navigation/HUD'
@@ -98,18 +99,8 @@ export function WorkspacePage() {
     [flyToNode]
   )
 
-  // Watch for pending fly-to requests from building double-clicks
-  const pendingFlyToNodeId = useCanvasStore((s) => s.pendingFlyToNodeId)
-  const requestFlyToNode = useCanvasStore((s) => s.requestFlyToNode)
-
-  useEffect(() => {
-    if (!pendingFlyToNodeId) return
-    const layoutPos = useCanvasStore.getState().layoutPositions.get(pendingFlyToNodeId)
-    if (layoutPos) {
-      flyToNode(pendingFlyToNodeId, layoutPos)
-    }
-    requestFlyToNode(null)
-  }, [pendingFlyToNodeId, flyToNode, requestFlyToNode])
+  // A double-click on a building, a room or a cluster asks for a flight
+  usePendingFlyTo(flyToNode)
 
   // Everything that arrives belongs to the workspace it was asked for. Each change of workspace
   // (or leaving the page) starts a new generation, and answers of an older one are dropped.
