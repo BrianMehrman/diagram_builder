@@ -1,8 +1,8 @@
 /**
- * Shared fixtures for the v2 CityView suites.
+ * Shared fixtures for the CityView suites.
  *
  * The city has two districts with one file each, so edges between them are drawn:
- * v2 skips edges inside one district. Positions come from the districts, as in the app.
+ * edges inside one district are skipped. Positions come from the districts, as in the app.
  */
 
 import { SemanticTier } from '@diagram-builder/core'
@@ -200,7 +200,7 @@ export function buildParseResult(): ParseResult {
   return { graph: GRAPH, hierarchy, tiers }
 }
 
-/** Default (v2) store with the parse result that gives the city its districts */
+/** Default store with the parse result that gives the city its districts */
 export function resetCityStore(): void {
   useCanvasStore.getState().reset()
   useCanvasStore.setState({ parseResult: null, resolver: null })

@@ -118,8 +118,8 @@ export function useGlobalKeyboardShortcuts(options: UseGlobalKeyboardShortcutsOp
   const controlMode = useCanvasStore((state) => state.controlMode)
   const toggleXRay = useCanvasStore((state) => state.toggleXRay)
   const isXRayMode = useCanvasStore((state) => state.isXRayMode)
-  const toggleUnderground = useCanvasStore((state) => state.toggleUnderground)
-  const isUndergroundMode = useCanvasStore((state) => state.isUndergroundMode)
+  const toggleUndergroundVisible = useCanvasStore((state) => state.toggleUndergroundVisible)
+  const undergroundVisible = useCanvasStore((state) => state.citySettings.undergroundVisible)
   const isFlying = useCanvasStore((state) => state.isFlying)
   const openHelpModal = useUIStore((state) => state.openHelpModal)
   const closeHelpModal = useUIStore((state) => state.closeHelpModal)
@@ -214,13 +214,13 @@ export function useGlobalKeyboardShortcuts(options: UseGlobalKeyboardShortcutsOp
   }, [toggleXRay, isXRayMode, showSuccess])
 
   /**
-   * Handle U key - toggle underground mode
+   * Handle U key - show or hide the underground pipes, like the button in the panel
    */
   const handleToggleUnderground = useCallback(() => {
-    toggleUnderground()
-    const newState = !isUndergroundMode ? 'ON' : 'OFF'
-    showSuccess(`Underground mode ${newState}`, 'Press U to toggle')
-  }, [toggleUnderground, isUndergroundMode, showSuccess])
+    toggleUndergroundVisible()
+    const newState = !undergroundVisible ? 'ON' : 'OFF'
+    showSuccess(`Underground pipes ${newState}`, 'Press U to toggle')
+  }, [toggleUndergroundVisible, undergroundVisible, showSuccess])
 
   /**
    * Handle Ctrl+Shift+S - copy viewpoint link
@@ -287,7 +287,7 @@ export function useGlobalKeyboardShortcuts(options: UseGlobalKeyboardShortcutsOp
         return
       }
 
-      // U - Toggle underground mode (only lowercase u, not Ctrl+U)
+      // U - Toggle underground pipes (only lowercase u, not Ctrl+U)
       if (event.key === 'u' && !event.ctrlKey && !event.metaKey && !event.altKey) {
         event.preventDefault()
         handleToggleUnderground()

@@ -11,7 +11,6 @@ import type { LayoutEngine, LayoutResult, HierarchicalLayoutResult } from '../la
  */
 export interface VisualizationSettings {
   heightEncoding: 'methodCount' | 'dependencies' | 'loc' | 'complexity' | 'churn'
-  cityVersion: 'v1' | 'v2'
   transitMapMode: boolean
   undergroundVisible: boolean
   externalPipesVisible: boolean

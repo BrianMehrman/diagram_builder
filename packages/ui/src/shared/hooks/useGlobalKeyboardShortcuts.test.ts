@@ -3,7 +3,7 @@
  */
 
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
-import { renderHook } from '@testing-library/react'
+import { act, renderHook } from '@testing-library/react'
 import { useGlobalKeyboardShortcuts } from './useGlobalKeyboardShortcuts'
 import { useSearchStore } from '../../features/navigation/searchStore'
 import { useCanvasStore } from '../../features/canvas/store'
@@ -285,6 +285,43 @@ describe('useGlobalKeyboardShortcuts', () => {
       simulateKeyDown('c')
 
       expect(useCanvasStore.getState().controlMode).toBe('orbit')
+    })
+  })
+
+  describe('U key - underground pipes', () => {
+    const pipesVisible = () => useCanvasStore.getState().citySettings.undergroundVisible
+
+    beforeEach(() => {
+      useCanvasStore.setState((state) => ({
+        citySettings: { ...state.citySettings, undergroundVisible: false },
+      }))
+    })
+
+    it('shows the pipes, and hides them when pressed again', () => {
+      renderHook(() => useGlobalKeyboardShortcuts())
+
+      act(() => simulateKeyDown('u'))
+      expect(pipesVisible()).toBe(true)
+
+      act(() => simulateKeyDown('u'))
+      expect(pipesVisible()).toBe(false)
+    })
+
+    it('says whether the pipes are now on or off', () => {
+      renderHook(() => useGlobalKeyboardShortcuts())
+      const lastTitle = () => useToastStore.getState().toasts.at(-1)?.title
+
+      act(() => simulateKeyDown('u'))
+      expect(lastTitle()).toBe('Underground pipes ON')
+
+      act(() => simulateKeyDown('u'))
+      expect(lastTitle()).toBe('Underground pipes OFF')
+    })
+
+    it('does not trigger with Ctrl+U', () => {
+      renderHook(() => useGlobalKeyboardShortcuts())
+      act(() => simulateKeyDown('u', { ctrlKey: true }))
+      expect(pipesVisible()).toBe(false)
     })
   })
 

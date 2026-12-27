@@ -1,6 +1,6 @@
 /**
  * CityView building tests: plots, class/function/interface buildings, external buildings,
- * x-ray, and the signs and labels that depend on the level of detail. Default city (v2).
+ * x-ray, and the signs and labels that depend on the level of detail.
  */
 
 import { describe, it, expect, vi, beforeEach } from 'vitest'

@@ -1,5 +1,5 @@
 /**
- * Stand-ins for the leaf components the v2 city draws, used by the CityView suites.
+ * Stand-ins for the leaf components the city draws, used by the CityView suites.
  *
  * Each suite names the leaf's own module path in vi.mock, so the suites keep working when
  * CityView reaches the same modules through a skin registry.

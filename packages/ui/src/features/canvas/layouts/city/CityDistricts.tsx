@@ -1,7 +1,7 @@
 /**
  * CityDistricts Component
  *
- * Renders the hierarchical (v2) city: files as land plots, with classes and functions as
+ * Renders the hierarchical city: files as land plots, with classes and functions as
  * buildings on them. Plots and function kiosks are drawn in batches; labels and signs are
  * shown only near the camera.
  */

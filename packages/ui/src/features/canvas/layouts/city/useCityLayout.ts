@@ -100,12 +100,12 @@ export function useCityLayout(): CityLayoutResult & { graph: IVMGraph } {
     if (!resolver) return EMPTY_GRAPH
 
     // All LOD levels use the Symbol tier (file + class/function nodes) so that
-    // 3D buildings are always visible in V2 mode. FileBlock ground planes render
+    // 3D buildings are always visible. FileBlock ground planes render
     // for the file nodes; class/function nodes render as buildings inside them.
     //
     // Visual LOD differentiation comes from rendering detail (signs, labels, edge
     // visibility), not from switching to coarser tier graphs. The File and Module
-    // tiers only produce flat FileBlock ground planes in V2 mode with no buildings,
+    // tiers only produce flat FileBlock ground planes with no buildings,
     // making LOD 1/2/3 appear empty.
     if (lodLevel <= 2) return resolver.getTier(SemanticTier.Symbol)
     if (lodLevel === 3) {

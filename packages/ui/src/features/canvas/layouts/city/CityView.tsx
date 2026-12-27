@@ -14,22 +14,18 @@ import { CityBlocks } from './CityBlocks'
 import { CitySky } from './CitySky'
 import { CityAtmosphere } from './CityAtmosphere'
 import { GroundPlane } from '../../views/GroundPlane'
-import { UndergroundLayer } from './UndergroundLayer'
 import { CityUnderground } from '../../components/CityUnderground'
 import { LodController } from '../../components/LodController'
 import { useCanvasStore } from '../../store'
 import { useCityLayout } from './useCityLayout'
 import { useCameraTiltAssist } from '../../hooks/useCameraTiltAssist'
 import { useFocusEscape } from '../../hooks/useFocusEscape'
-import { computeGroundOpacity } from '../../undergroundUtils'
 import { computeUndergroundGroundOpacity } from '../../views/heightUtils'
 export function CityView() {
-  const isUndergroundMode = useCanvasStore((s) => s.isUndergroundMode)
   const visibleLayers = useCanvasStore((s) => s.visibleLayers)
-  const cityVersion = useCanvasStore((s) => s.citySettings.cityVersion)
   const undergroundVisible = useCanvasStore((s) => s.citySettings.undergroundVisible)
 
-  const { positions, groundWidth, groundDepth, graph } = useCityLayout()
+  const { groundWidth, groundDepth, graph } = useCityLayout()
 
   // Tilt camera upward on node selection to reveal sky edges
   useCameraTiltAssist()
@@ -37,12 +33,7 @@ export function CityView() {
   // Escape key clears node selection and closes the radial overlay
   useFocusEscape()
 
-  // In v2 mode, ground opacity tracks the new underground toggle.
-  // In v1 mode, keep the existing isUndergroundMode-based opacity.
-  const groundOpacity =
-    cityVersion === 'v2'
-      ? computeUndergroundGroundOpacity(undergroundVisible)
-      : computeGroundOpacity(isUndergroundMode)
+  const groundOpacity = computeUndergroundGroundOpacity(undergroundVisible)
 
   return (
     <group name="city-view">
@@ -66,15 +57,8 @@ export function CityView() {
         </>
       )}
 
-      {/* Underground dependency layer */}
-      {cityVersion !== 'v2' && visibleLayers.underground && (
-        /* v1: tunnel-based underground (legacy) */
-        <UndergroundLayer graph={graph} positions={positions} />
-      )}
-      {cityVersion === 'v2' && (
-        /* v2: pipe-based underground — self-gated by citySettings.undergroundVisible */
-        <CityUnderground graph={graph} />
-      )}
+      {/* Underground pipes: shown by citySettings.undergroundVisible or a selection */}
+      <CityUnderground graph={graph} />
     </group>
   )
 }

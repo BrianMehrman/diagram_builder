@@ -1,6 +1,6 @@
 /**
  * CityView edge tests: overhead wires (calls) and underground pipes (imports, inheritance).
- * Default city (v2). Edges inside one district are not drawn, so the fixture has two.
+ * Edges inside one district are not drawn, so the fixture has two.
  */
 
 import { describe, it, expect, vi, beforeEach } from 'vitest'

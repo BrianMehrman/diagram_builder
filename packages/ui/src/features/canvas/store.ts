@@ -41,25 +41,19 @@ export type ViewMode = 'city' | 'building' | 'cell'
 /**
  * Layer name for visibility toggling
  */
-export type LayerName = 'aboveGround' | 'underground'
+export type LayerName = 'aboveGround'
 
 /**
  * Layer visibility state
  */
 export interface VisibleLayers {
   aboveGround: boolean
-  underground: boolean
 }
 
 /**
  * Height encoding metric for building height
  */
 export type HeightEncoding = 'methodCount' | 'dependencies' | 'loc' | 'complexity' | 'churn'
-
-/**
- * City version feature flag
- */
-export type CityVersion = 'v1' | 'v2'
 
 /**
  * Atmosphere overlay toggles
@@ -87,7 +81,6 @@ export interface CitySettings {
   transitMapMode: boolean
   atmosphereOverlays: AtmosphereOverlays
   edgeTierVisibility: EdgeTierVisibility
-  cityVersion: CityVersion
   cameraTiltAssist: boolean
   /** Whether the underground pipe layer is visible (Story 11-10). Default: false. */
   undergroundVisible: boolean
@@ -195,14 +188,6 @@ interface CanvasState {
   xrayOpacity: number
   toggleXRay: () => void
 
-  // Underground mode
-  isUndergroundMode: boolean
-  toggleUnderground: () => void
-
-  // Flow animation (underground tunnel particles)
-  showFlowAnimation: boolean
-  toggleFlowAnimation: () => void
-
   // Layout density (radial layout spacing multiplier)
   layoutDensity: number
   setLayoutDensity: (density: number) => void
@@ -213,7 +198,6 @@ interface CanvasState {
 
   // City settings (forward-planned state for Phases 1-4)
   citySettings: CitySettings
-  setCityVersion: (version: CityVersion) => void
   setHeightEncoding: (encoding: HeightEncoding) => void
   toggleTransitMapMode: () => void
   toggleAtmosphereOverlay: (key: AtmosphereOverlayKey) => void
@@ -267,7 +251,6 @@ const DEFAULT_CITY_SETTINGS: CitySettings = {
     crossDistrict: true,
     inheritance: true,
   },
-  cityVersion: 'v2',
   cameraTiltAssist: true,
   undergroundVisible: false,
   externalPipesVisible: false,
@@ -426,36 +409,19 @@ export const useCanvasStore = create<CanvasState>((set) => ({
   xrayOpacity: 0.05,
   toggleXRay: () => set((state) => ({ isXRayMode: !state.isXRayMode })),
 
-  // Underground mode
-  isUndergroundMode: false,
-  toggleUnderground: () => set((state) => ({ isUndergroundMode: !state.isUndergroundMode })),
-
-  // Flow animation
-  showFlowAnimation: false,
-  toggleFlowAnimation: () => set((state) => ({ showFlowAnimation: !state.showFlowAnimation })),
-
   // Layout density (radial layout spacing multiplier)
   layoutDensity: 1.0,
   setLayoutDensity: (density) => set({ layoutDensity: density }),
 
   // Layer visibility
-  visibleLayers: { aboveGround: true, underground: true },
+  visibleLayers: { aboveGround: true },
   toggleLayer: (layer) =>
-    set((state) => {
-      const updated = { ...state.visibleLayers, [layer]: !state.visibleLayers[layer] }
-      // Sync underground layer with existing isUndergroundMode for backwards compatibility
-      if (layer === 'underground') {
-        return { visibleLayers: updated, isUndergroundMode: updated.underground }
-      }
-      return { visibleLayers: updated }
-    }),
+    set((state) => ({
+      visibleLayers: { ...state.visibleLayers, [layer]: !state.visibleLayers[layer] },
+    })),
 
   // City settings
   citySettings: { ...DEFAULT_CITY_SETTINGS },
-  setCityVersion: (version) =>
-    set((state) => ({
-      citySettings: { ...state.citySettings, cityVersion: version },
-    })),
   setHeightEncoding: (encoding) =>
     set((state) => ({
       citySettings: { ...state.citySettings, heightEncoding: encoding },
@@ -565,10 +531,8 @@ export const useCanvasStore = create<CanvasState>((set) => ({
       clusters: new Map<string, ClusterData>(),
       isXRayMode: false,
       xrayOpacity: 0.05,
-      isUndergroundMode: false,
-      showFlowAnimation: false,
       layoutDensity: 1.0,
-      visibleLayers: { aboveGround: true, underground: true },
+      visibleLayers: { aboveGround: true },
       citySettings: { ...DEFAULT_CITY_SETTINGS },
       nearestNodeId: null,
       activeLayout: 'city',

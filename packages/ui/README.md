@@ -210,7 +210,7 @@ function App() {
 |-----|--------|
 | `C` | Toggle Orbit / Fly camera control mode |
 | `X` | Toggle X-Ray mode (see inside buildings) |
-| `U` | Toggle Underground mode (dependency tunnels) |
+| `U` | Show or hide the underground pipes (imports and inheritance) |
 | `?` | Open keyboard shortcuts help modal |
 | `Home` | Fly camera to root node |
 | `Esc` | Close modals / panels, cancel flight, deselect node |

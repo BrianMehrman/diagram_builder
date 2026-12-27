@@ -11,7 +11,6 @@ import { OrbitControls, FlyControls, Grid, PerspectiveCamera } from '@react-thre
 import { useCanvasStore } from './store'
 import { ViewModeRenderer } from './views'
 import { TransitionOrchestrator } from './transitions'
-import { DependencyLegend } from './components/DependencyLegend'
 import { FocusToggleButton } from './components/FocusToggleButton'
 import { RadialOverlay } from './components/RadialOverlay'
 import { useUIStore } from '../../shared/stores/uiStore'
@@ -277,7 +276,6 @@ export function Canvas3D({ className = '' }: Canvas3DProps) {
         style={{ display: 'none' }}
         aria-hidden="true"
       />
-      <DependencyLegend />
       <Canvas
         shadows
         dpr={[1, 2]}

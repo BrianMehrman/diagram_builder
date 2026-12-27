@@ -1,7 +1,6 @@
 /**
  * CityView shell tests: ground, district grounds, ground fade, camera, above-ground gate.
  * Buildings are in CityView.buildings.test.tsx, wires and pipes in CityView.edges.test.tsx.
- * All run against the default city (v2).
  */
 
 import { describe, it, expect, vi, beforeEach } from 'vitest'
@@ -116,12 +115,6 @@ describe('CityView shell', () => {
       expect(getByTestId('ground-plane').dataset.opacity).toBe('0.35')
 
       act(() => store().toggleUndergroundVisible())
-      expect(getByTestId('ground-plane').dataset.opacity).toBe('1')
-    })
-
-    it('ignores the old underground mode flag', () => {
-      const { getByTestId } = render(<CityView />)
-      act(() => store().toggleUnderground())
       expect(getByTestId('ground-plane').dataset.opacity).toBe('1')
     })
   })
