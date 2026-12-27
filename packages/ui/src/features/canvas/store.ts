@@ -9,6 +9,7 @@ import { createViewResolver } from '@diagram-builder/core'
 import type { ParseResult, ViewResolver } from '@diagram-builder/core'
 import type { Position3D, IVMNode } from '../../shared/types'
 import type { ClusterData } from './layouts/basic3d/clusterBuilder'
+import type { SkinId } from './skins/types'
 
 /**
  * Camera state
@@ -227,10 +228,12 @@ interface CanvasState {
   parseResult: ParseResult | null
   resolver: ViewResolver | null
   activeLayout: 'city' | 'basic3d'
+  activeSkin: SkinId
   focusedGroupId: string | null
 
   setParseResult: (result: ParseResult) => void
   setActiveLayout: (layout: 'city' | 'basic3d') => void
+  setActiveSkin: (skin: SkinId) => void
 
   // Draw calls in the last measured frame (shown in the HUD)
   drawCalls: number
@@ -507,9 +510,11 @@ export const useCanvasStore = create<CanvasState>((set) => ({
   parseResult: null,
   resolver: null,
   activeLayout: 'city',
+  activeSkin: 'architect',
   focusedGroupId: null,
   setParseResult: (result) => set({ parseResult: result, resolver: createViewResolver(result) }),
   setActiveLayout: (layout) => set({ activeLayout: layout }),
+  setActiveSkin: (skin) => set({ activeSkin: skin }),
 
   drawCalls: 0,
   setDrawCalls: (drawCalls) => set({ drawCalls }),
@@ -567,5 +572,6 @@ export const useCanvasStore = create<CanvasState>((set) => ({
       citySettings: { ...DEFAULT_CITY_SETTINGS },
       nearestNodeId: null,
       activeLayout: 'city',
+      activeSkin: 'architect',
     }),
 }))
