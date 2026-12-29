@@ -695,7 +695,7 @@ npm run dev
 
 **Installation Requirements:**
 - Docker & Docker Compose installed
-- Node.js 18+ (for CLI and development)
+- Node.js 22.12+ (for CLI and development)
 - 8GB RAM minimum (Neo4j + application services)
 - Modern browser with WebGL support
 

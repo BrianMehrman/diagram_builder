@@ -28,7 +28,7 @@ _This file contains critical rules and patterns that AI agents must follow when 
 - **Testing Library**: Latest (@testing-library/react)
 
 ### Backend Stack
-- **Node.js**: 20.19+ or 22.12+ (LTS versions)
+- **Node.js**: 22.12+ or 24 (LTS versions); CI tests both, so code and tests may only use what Node 22 has
 - **TypeScript**: Latest stable
 - **Express**: Latest (REST API server)
 - **Neo4j**: Latest (graph database)

@@ -5,7 +5,7 @@
 # Install all dependencies including devDeps (needed for TypeScript compilation)
 # and native build tools (needed for tree-sitter bindings).
 # =============================================================================
-FROM node:22.12-alpine3.21 AS deps
+FROM node:22.24.0-alpine3.25 AS deps
 
 WORKDIR /app
 
@@ -56,7 +56,7 @@ RUN mkdir -p packages/core/node_modules packages/parser/node_modules packages/ap
 # Stage 3: runtime
 # Minimal image containing only compiled output and production node_modules.
 # =============================================================================
-FROM node:22.12-alpine3.21 AS runtime
+FROM node:22.24.0-alpine3.25 AS runtime
 
 # git: imports from a Git URL clone into the container's temp folder (/tmp, writable by the
 # non-root node user). Without it every Git import fails.

@@ -4,7 +4,7 @@
 # Stage 1: deps
 # Install all dependencies including devDeps (needed for Vite + TypeScript).
 # =============================================================================
-FROM node:22.12-alpine3.21 AS deps
+FROM node:22.24.0-alpine3.25 AS deps
 
 WORKDIR /app
 
