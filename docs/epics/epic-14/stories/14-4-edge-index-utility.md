@@ -1,6 +1,6 @@
 # Story 14.4: Edge Index Utility
 
-Status: ready-for-dev
+Status: review
 
 ## Story
 
@@ -67,16 +67,16 @@ export function getNodeEdges(index: EdgeIndex, nodeId: string, type?: EdgeType):
 
 ## Acceptance Criteria
 
-- **AC-1:** `buildEdgeIndex(edges)` builds the index in one pass over the edges
-- **AC-2:** `getNodeEdges(index, nodeId, type?)` returns `{ outgoing, incoming }` with one map lookup (plus a filter when `type` is given)
-- **AC-3:** A node with no edges gives `{ outgoing: [], incoming: [] }`; never throws, never `undefined`
-- **AC-4:** With `type`, only edges of that type are returned, on both sides
-- **AC-5:** `getEdgeIndex(graph)` builds once per graph object: the same graph gives the same index (`toBe`), a new graph object gives a new one
-- **AC-6:** `useEdgeIndex()` returns `null` when no graph is loaded and the index of `parseResult.graph` otherwise; it does not rebuild when unrelated store state changes
-- **AC-7:** `store.ts` is **not** changed and stays at 500 lines or fewer; nothing is added to `reset` or `clearWorkspaceData` (a new graph is a new object, so the cache cannot be stale)
-- **AC-8:** The module has no React, Three.js or store import (`edgeIndex.ts`); the hook is the only part that reads the store
-- **AC-9:** Both skins use the same index (14-5 for the panel, 14-6 for highlighting); nothing here draws, so no per-skin test is needed
-- **AC-10:** Tests next to the source; 1000+ edges case; no `any`
+- [x] **AC-1:** `buildEdgeIndex(edges)` builds the index in one pass over the edges
+- [x] **AC-2:** `getNodeEdges(index, nodeId, type?)` returns `{ outgoing, incoming }` with one map lookup (plus a filter when `type` is given)
+- [x] **AC-3:** A node with no edges gives `{ outgoing: [], incoming: [] }`; never throws, never `undefined`
+- [x] **AC-4:** With `type`, only edges of that type are returned, on both sides
+- [x] **AC-5:** `getEdgeIndex(graph)` builds once per graph object: the same graph gives the same index (`toBe`), a new graph object gives a new one
+- [x] **AC-6:** `useEdgeIndex()` returns `null` when no graph is loaded and the index of `parseResult.graph` otherwise; it does not rebuild when unrelated store state changes
+- [x] **AC-7:** `store.ts` is **not** changed and stays at 500 lines or fewer; nothing is added to `reset` or `clearWorkspaceData` (a new graph is a new object, so the cache cannot be stale)
+- [x] **AC-8:** The module has no React, Three.js or store import (`edgeIndex.ts`); the hook is the only part that reads the store
+- [x] **AC-9:** Both skins use the same index (14-5 for the panel, 14-6 for highlighting); nothing here draws, so no per-skin test is needed
+- [x] **AC-10:** Tests next to the source; 1000+ edges case; no `any`
 
 ---
 
@@ -96,3 +96,25 @@ Test with the real store: no graph → `null`; after `setParseResult` → an ind
 
 - If a later story wants the index to survive for several graphs at once, `WeakMap` already does it.
 - The same pattern with the same justification is used in `interior/methodIndex.ts`; copy its layout.
+
+
+---
+
+## Dev Agent Record
+
+### Completion Notes (2026-12-29)
+
+- `edgeIndex.ts`: `buildEdgeIndex` (one pass, a `Map`, so ids like `__proto__` and `constructor` are safe), `getEdgeIndex` (`WeakMap` per graph), `getNodeEdges` (one lookup, filter only with `type`). No React, Three.js or store import.
+- Beyond the story: `NodeEdges` uses `readonly IVMEdge[]` arrays; the shared empty value for unknown nodes is frozen (object and both arrays), so a caller cannot change it and the type says so. An edge from a node to itself is listed once in `outgoing` and once in `incoming`.
+- `hooks/useEdgeIndex.ts`: selects `getEdgeIndex(parseResult.graph)` or `null`; the cache gives the same object across re-renders and unrelated store changes. `store.ts` untouched.
+- Tests written first; both files failed first because the modules did not exist. Two test mistakes then fixed (a `ts-expect-error` line that threw at runtime on the frozen array; `reset()` does not clear `parseResult`, so the "cleared" test uses `clearWorkspaceData()`).
+- Not tested: a graph whose `edges` array is changed in place after the first `getEdgeIndex` (the cache is per object, as designed, and would be stale); no performance timing.
+- Note: `getNodeEdges` with a `type` returns new arrays on each call (not cached).
+
+### File List
+
+- packages/ui/src/features/canvas/edgeIndex.ts (new)
+- packages/ui/src/features/canvas/edgeIndex.test.ts (new)
+- packages/ui/src/features/canvas/hooks/useEdgeIndex.ts (new)
+- packages/ui/src/features/canvas/hooks/useEdgeIndex.test.ts (new)
+- docs/epics/epic-14/stories/14-4-edge-index-utility.md (this file)
