@@ -3,7 +3,7 @@
  */
 
 import { describe, it, expect, beforeEach } from 'vitest'
-import { render, screen, fireEvent } from '@testing-library/react'
+import { render, screen, fireEvent, cleanup } from '@testing-library/react'
 import { act } from 'react'
 import { NodeDetails } from './NodeDetails'
 import { useCanvasStore } from './store'
@@ -333,6 +333,69 @@ describe('NodeDetails', () => {
       expect(dumpText()).toContain('loc:')
       expect(dumpText()).toContain('path:')
       expect(dumpText()).toContain('metrics')
+    })
+  })
+
+  describe('call relationships', () => {
+    const at = (id: string, type: IVMNode['type'], parentId?: string): IVMNode => ({
+      id,
+      type,
+      lod: 4,
+      position: { x: 0, y: 0, z: 0 },
+      metadata: { label: id, path: 'a.ts' },
+      ...(parentId !== undefined && { parentId }),
+    })
+    const graphNodes = [
+      at('f', 'file'),
+      at('A', 'class'),
+      at('A.run', 'method', 'A'),
+      at('helper', 'function'),
+    ]
+    const callEdge = {
+      id: 'A.run--calls--helper',
+      source: 'A.run',
+      target: 'helper',
+      type: 'calls' as const,
+      lod: 4,
+      metadata: {},
+    }
+
+    const open = (id: string) => {
+      useCanvasStore.getState().clearWorkspaceData()
+      useCanvasStore.getState().setParseResult(toParseResult(createGraph(graphNodes, [callEdge])))
+      useCanvasStore.getState().selectNode(id)
+      render(<NodeDetails nodes={graphNodes} />)
+    }
+
+    it('shows the section for a method and for a class', () => {
+      open('A.run')
+      expect(screen.getByTestId('call-relationships')).toBeDefined()
+      cleanup()
+      open('A')
+      expect(screen.getByTestId('call-relationships')).toBeDefined()
+    })
+
+    it('shows no section for a file or a function', () => {
+      open('f')
+      expect(screen.queryByTestId('call-relationships')).toBeNull()
+      cleanup()
+      open('helper')
+      expect(screen.queryByTestId('call-relationships')).toBeNull()
+    })
+
+    it('puts the section ahead of the ID', () => {
+      open('A.run')
+      const section = screen.getByTestId('call-relationships')
+      const id = screen.getByText('ID')
+      expect(
+        section.compareDocumentPosition(id) & window.Node.DOCUMENT_POSITION_FOLLOWING
+      ).toBeTruthy()
+    })
+
+    it('selects the clicked entry', () => {
+      open('A.run')
+      fireEvent.click(screen.getByRole('button', { name: /helper/ }))
+      expect(useCanvasStore.getState().selectedNodeId).toBe('helper')
     })
   })
 })

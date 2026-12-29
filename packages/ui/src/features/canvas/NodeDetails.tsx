@@ -6,6 +6,8 @@
 
 import { useCanvasStore } from './store'
 import { FileMetrics } from './components/FileMetrics'
+import { CallRelationships } from './components/CallRelationships'
+import { getNodeIcon } from './components/nodeIcon'
 import { MethodList } from './components/MethodList'
 import { MethodSignature } from './components/MethodSignature'
 import type { IVMNode } from '../../shared/types'
@@ -13,32 +15,6 @@ import type { IVMNode } from '../../shared/types'
 interface NodeDetailsProps {
   nodes: IVMNode[]
   className?: string
-}
-
-/**
- * Get node type icon
- */
-function getNodeIcon(type: IVMNode['type']): string {
-  switch (type) {
-    case 'file':
-      return '📄'
-    case 'class':
-      return '🏛️'
-    case 'function':
-      return '⚡'
-    case 'method':
-      return '🔧'
-    case 'variable':
-      return '📦'
-    case 'interface':
-      return '🔗'
-    case 'enum':
-      return '📋'
-    case 'namespace':
-      return '🏗️'
-    default:
-      return '❓'
-  }
 }
 
 /** The method list replaces these entries, so the raw dump leaves them out */
@@ -165,6 +141,10 @@ export function NodeDetails({ nodes, className = '' }: NodeDetailsProps) {
         {/* Ahead of the ID and the rest, so that it shows without scrolling */}
         {graph && (selectedNode.type === 'class' || selectedNode.type === 'interface') && (
           <MethodList structure={selectedNode} graph={graph} />
+        )}
+
+        {(selectedNode.type === 'method' || selectedNode.type === 'class') && (
+          <CallRelationships node={selectedNode} nodes={nodes} />
         )}
 
         <div>

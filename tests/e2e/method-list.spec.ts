@@ -4,7 +4,8 @@
  * Priority: P1 - The details come from the parser, through the database and the API, to the panel
  * Coverage: with a real import, a selected class lists its methods with parameters, return types
  * and tags, in the colors of the palette, and the list is the same in both skins. A selected
- * method shows its signature, and a selected file its metrics.
+ * method shows its signature, and a selected file its metrics. A method and a class list their
+ * calls, which can be followed.
  */
 
 import path from 'node:path'
@@ -80,6 +81,24 @@ test.describe('Method list @P1', () => {
     await expect(page.getByRole('list', { name: 'Methods (9)' })).toBeVisible()
     await expect(page.getByTestId('method-signature')).toHaveCount(0)
     await expect(list.getByRole('listitem').first()).toBeInViewport()
+
+    // The calls (story 14-5): badge() makes a Circle; the class shows it as a call of its method
+    const calls = page.getByTestId('call-relationships')
+    await expect(calls.getByRole('button', { name: /^badge calls Circle/ }).first()).toBeVisible()
+    await selectMethod('Invoice.badge')
+    await calls
+      .getByRole('button', { name: /^Circle$/ })
+      .first()
+      .click()
+    await expect(page.getByTestId('node-details').getByRole('heading', { level: 3 })).toHaveText(
+      'Circle'
+    )
+    await calls
+      .getByRole('button', { name: /Invoice\.badge/ })
+      .first()
+      .click()
+    await expect(page.getByTestId('method-signature')).toContainText('badge()')
+    await page.getByRole('button', { name: 'Go to parent class Invoice' }).click()
 
     const inCity = await list.innerText()
     await page.keyboard.press('s')
