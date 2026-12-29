@@ -13,6 +13,7 @@ import {
   cellOf,
   farthestCorner,
   fitRing,
+  inCouplingOrder,
   MAX_FOLDER_GAP,
   placeFolder,
   RING_GAP,
@@ -391,7 +392,7 @@ export function planFromMemory(
   }
 
   for (const members of outside) {
-    const { ring, arcStart } = ringFor(members, districts)
+    const { ring, arcStart } = ringFor(members, coupling, districts)
     const { plots, area } = placeFolder(members, coupling, { ...ring, arcStart })
     districts.set(members[0]?.district ?? '', area)
     for (const [key, plot] of plots) placed.set(key, plot)
@@ -399,8 +400,12 @@ export function planFromMemory(
   return { plots: placed, districts }
 }
 
-/** Where a new folder goes: behind the last folder of the outermost ring, or on a new ring */
-function ringFor(files: PlotInput[], districts: Map<string, DistrictArea>) {
+/**
+ * Where a new folder goes: behind the last folder of the outermost ring, or on a new ring.
+ * It is measured as it is placed, with the real coupling: the order of the files makes the
+ * columns, and so the length of the arc.
+ */
+function ringFor(files: PlotInput[], coupling: Coupling, districts: Map<string, DistrictArea>) {
   const areas = [...districts].filter(([id]) => id !== TOP_FOLDER).map(([, area]) => area)
   const innerRadius = Math.max(0, ...areas.map((area) => area.innerRadius))
   const outermost = areas.filter((area) => area.innerRadius === innerRadius)
@@ -411,7 +416,7 @@ function ringFor(files: PlotInput[], districts: Map<string, DistrictArea>) {
   if (last) {
     const width = last.outerRadius - last.innerRadius
     const arcStart = last.arcEnd + MAX_FOLDER_GAP
-    const { area } = placeFolder(files, new Map(), { arcStart, innerRadius, width })
+    const { area } = placeFolder(files, coupling, { arcStart, innerRadius, width })
     const isNarrower = files.every(({ size }) => cellOf(size) <= width)
     if (isNarrower && area.arcEnd <= 2 * Math.PI - MAX_FOLDER_GAP) {
       return { ring: { innerRadius, width }, arcStart }
@@ -419,6 +424,10 @@ function ringFor(files: PlotInput[], districts: Map<string, DistrictArea>) {
   }
   const edge = Math.max(...[...districts.values()].map((area) => area.outerRadius)) + RING_GAP
   const usableAngle = 2 * Math.PI - MAX_FOLDER_GAP
-  const { innerRadius: newRadius, width } = fitRing([files], edge, usableAngle)
+  const { innerRadius: newRadius, width } = fitRing(
+    [inCouplingOrder(files, coupling)],
+    edge,
+    usableAngle
+  )
   return { ring: { innerRadius: newRadius, width }, arcStart: 0 }
 }

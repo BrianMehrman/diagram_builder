@@ -12,10 +12,9 @@ import { graph as graphApi } from '../../../../shared/api/endpoints'
 import { ApiClientError } from '../../../../shared/utils/api-client'
 import type { IVMGraph } from '../../../../shared/types'
 import { parsePlacement, type CityPlacement, type Placement } from '../../layout/placementMemory'
+import { useToastStore } from '../../../feedback/toastStore'
 import { useCanvasStore } from '../../store'
-
-/** The server accepts 1 MB. A city of about 11,000 files is larger than this. */
-const MAX_BYTES = 900_000
+import { findStoreProblem } from './placementLimits'
 
 /** Null when it cannot be loaded. Never throws: the city can be drawn without it. */
 export async function loadPlacement(repositoryId: string): Promise<CityPlacement | null> {
@@ -83,9 +82,16 @@ export function useSavePlacement(graph: IVMGraph, city: Placement | null): void 
     if (savedForRef.current === repositoryId || tries.timer) return
     savedForRef.current = repositoryId
 
-    const bytes = new TextEncoder().encode(JSON.stringify(city)).length
-    if (bytes > MAX_BYTES) {
-      console.warn(`The city is too large to remember (${bytes} bytes)`)
+    // Once per repository, as `savedForRef` is set: the same city is not told again
+    const tooLarge = findStoreProblem(city)
+    if (tooLarge) {
+      console.warn(`The city is too large to remember (${tooLarge})`)
+      useToastStore.getState().showToast({
+        type: 'warning',
+        title: 'This city is too large to remember',
+        message: 'The next import of this codebase will plan its city again.',
+        duration: 8000,
+      })
       return
     }
 

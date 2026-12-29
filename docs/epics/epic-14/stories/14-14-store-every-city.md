@@ -1,6 +1,6 @@
 # Story 14.14: Every City Can Be Stored
 
-Status: ready-for-dev
+Status: review
 
 ## Story
 
@@ -45,16 +45,16 @@ Status: ready-for-dev
 ## Tasks/Subtasks
 
 ### Task 1: Failing test first (AC: 1, 5)
-- [ ] `packages/ui/src/features/canvas/layout/placementMemory.test.ts` is 100+ lines already: put the 2,000-city test in a new file `layout/placementMemory.limits.test.ts`. Print the failing seeds. It must fail on the current code. If it finds none (0 of 2,000), say so in the story: the finding is then different from the review text, and stop and report.
+- [x] `packages/ui/src/features/canvas/layout/placementMemory.test.ts` is 100+ lines already: put the 2,000-city test in a new file `layout/placementMemory.limits.test.ts`. Print the failing seeds. It must fail on the current code. If it finds none (0 of 2,000), say so in the story: the finding is then different from the review text, and stop and report.
 
 ### Task 2: Measure as you place (AC: 1, 2)
-- [ ] In `ringFor` pass the real `coupling` to the measuring `placeFolder` call (and give `fitRing` the ordered files), or place first and move the folder to a new ring when the placed arc does not fit (simplest, correct by construction). Keep `ringFor` returning what `planFromMemory` expects (lines 427-431).
+- [x] In `ringFor` pass the real `coupling` to the measuring `placeFolder` call (and give `fitRing` the ordered files), or place first and move the folder to a new ring when the placed arc does not fit (simplest, correct by construction). Keep `ringFor` returning what `planFromMemory` expects (lines 427-431).
 
 ### Task 3: Large cities (AC: 3, 4)
-- [ ] Show the notice (option A below).
+- [x] Show the notice (option A below).
 
 ### Task 4: Verify (AC: 5, 6)
-- [ ] Round-trip test; the existing 13-8 tests; all four CI checks.
+- [x] Round-trip test; the existing 13-8 tests; all four CI checks.
 
 ---
 
@@ -83,3 +83,33 @@ A: UI only. B: API (and core) first, then UI. C: both, same order, and the one-t
 
 ## Dependencies
 - After 14-12 if B is chosen. Do not run in parallel with 14-13 (same file).
+
+---
+
+## Dev Agent Record
+
+### Completion Notes (2026-12-29)
+
+- **Test first.** `layout/placementMemory.limits.test.ts`: 2,000 seeded cities (`seededRandom`, key `limits-<seed>`): 0-20 top files, 2-14 folders on rings 1-3, 1-60 files each, sizes 4-20, random coupling (80% inside a folder, 20% across), then 1-3 new folders of 1-200 files (never more new files than old, or it is another city) with coupling to old files. On the unchanged code: **236 of 2,000 fail** (205: `arcEnd` above 6.3, refused by `parsePlacement` and the schema; 31: a district ends between 2π and 6.3, accepted but past the circle). Seeds begin 2, 10, 12, 16, 19, 23, 24, 35, 41, 46, ... (all ids of the failing districts are new folders `new*`). The reviewer's 4 of 2,000 used a milder generator; this one is harsher (large new folders).
+- **Cause confirmed:** `ringFor` measured a new folder with an empty coupling (behind the last folder) and, on a new ring, `fitRing` measured it in key order, while `placeFolder` places it in coupling order. Other columns, another arc length. No other cause: after the fix 0 of 2,000 fail on all five checks, so no failing seed had another cause.
+- **Fix:** `ringFor` takes the real `coupling`, measures with it, and `fitRing` gets `inCouplingOrder(files, coupling)` (now exported). Measuring and placing are the same call, so the arc is the one that was checked.
+- **Notice (option A):** `placementSync.ts` now asks `findStoreProblem` (new `placementLimits.ts`: rows above 20,000, distance/angle/shape by the shared core check, bytes above 900,000). If it finds a problem: one `console.warn` with the reason, and one warning toast through the existing `useToastStore` (shown by the `ToastProvider` in `App.tsx`). Once per repository, as the save is attempted once (`savedForRef`). Nothing in `store.ts`. No API change, no `PLACEMENT_VERSION` change, stored numbers mean the same.
+- **AC-4:** a test pins that a 400 is reported once in the console with its reason and not tried again (the retry rule is 14-12's, unchanged).
+- **API check without a package dependency:** the UI cannot import the API. `placementSchema` uses `findPlacementProblem` of `@diagram-builder/core` for ranges, so the test uses it too; the row limit (`MAX_ROWS` 20,000, API only) is repeated in `placementLimits.ts` with a comment. If the API changes `MAX_ROWS`, that copy must change. The zod schema itself is not run from the UI test.
+- **Run time:** the 2,000-city file takes about 1.3 s (generation + 5 checks); the full UI suite about 25 s.
+
+### Checks
+
+`npm run type-check` and `npm run lint` pass; `npm test` passes (237 files, 3,022 tests). `npm run format:check` lists only untracked files that are not part of this story (`.obsidian/*`, `tests/e2e/tmp-probe.spec.ts`); all changed files are formatted.
+
+### File List
+
+- `packages/ui/src/features/canvas/layout/placementMemory.ts`
+- `packages/ui/src/features/canvas/layout/engines/districtPlacement.ts` (exports `inCouplingOrder`)
+- `packages/ui/src/features/canvas/layout/placementMemory.limits.test.ts` (new)
+- `packages/ui/src/features/canvas/layouts/city/placementLimits.ts` (new)
+- `packages/ui/src/features/canvas/layouts/city/placementLimits.test.ts` (new)
+- `packages/ui/src/features/canvas/layouts/city/placementSync.ts`
+- `packages/ui/src/features/canvas/layouts/city/placementSync.test.ts`
+- `docs/epics/epic-14/stories/14-14-store-every-city.md`
+- `docs/sprints/sprint-status.yaml`

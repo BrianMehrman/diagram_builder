@@ -6,6 +6,7 @@ import { RadialCityLayoutEngine } from '../../layout/engines/radialCityLayout'
 import type { Placement } from '../../layout/placementMemory'
 import { createRepoGraph } from '../../layout/testing/repoGraph'
 import { toParseResult } from '../../skins/conformanceFixtures'
+import { useToastStore } from '../../../feedback/toastStore'
 import { useCanvasStore } from '../../store'
 import { ApiClientError } from '../../../../shared/utils/api-client'
 import { loadPlacement, RETRY_DELAYS_MS, useSavePlacement } from './placementSync'
@@ -164,6 +165,23 @@ describe('useSavePlacement', () => {
     expect(console.warn).toHaveBeenCalledWith(expect.stringContaining('too large'))
   })
 
+  it('says once that a city above 900 KB is too large to remember', async () => {
+    useToastStore.getState().clearAllToasts()
+    const long = 'x'.repeat(500)
+    const files = Array.from({ length: 2000 }, (_, i) => [`src/${long}${i}.ts`, 0] as const)
+    open(createRepoGraph({ files: Object.fromEntries(files) }), firstImport)
+    const { rerender } = renderHook(useCity)
+    await act(async () => {})
+    rerender()
+    const { toasts } = useToastStore.getState()
+    expect(toasts).toHaveLength(1)
+    expect(toasts[0]).toMatchObject({
+      type: 'warning',
+      title: expect.stringContaining('too large'),
+    })
+    useToastStore.getState().clearAllToasts()
+  })
+
   it('drops an answer that arrives after another codebase was opened', async () => {
     let answer: (value: { own: unknown }) => void = () => {}
     savePlacement.mockReturnValueOnce(new Promise((resolve) => (answer = resolve)))
@@ -233,6 +251,18 @@ describe('useSavePlacement: a failed save', () => {
     renderHook(useCity)
     await tick(60_000)
     expect(calls()).toBe(1)
+  })
+
+  it('reports a 400 once, with its reason, and does not try again', async () => {
+    savePlacement.mockRejectedValue(failure(400))
+    open(GRAPH, firstImport)
+    renderHook(useCity)
+    await tick(60_000)
+    const reports = vi
+      .mocked(console.warn)
+      .mock.calls.filter(([m]) => /save the placement/.test(String(m)))
+    expect(reports).toHaveLength(1)
+    expect(String(reports[0]?.[1])).toContain('error 400')
   })
 
   it('is tried again after a 500 answer', async () => {
