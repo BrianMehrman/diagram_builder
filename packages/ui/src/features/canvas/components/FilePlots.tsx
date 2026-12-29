@@ -2,12 +2,13 @@
  * FilePlots Component
  *
  * Draws the ground plot and outline of every file in the city with a few draw calls.
- * Labels come from NearbyLabels.
+ * Labels come from NearbyLabels, except the count of what is not drawn of a very large file.
  */
 
 import { useEffect, useMemo, useState } from 'react'
 import * as THREE from 'three'
 import { useCanvasStore } from '../store'
+import { MoreLabel } from './labels/MoreLabel'
 import { InstancedBatch, type BatchInstance } from './InstancedBatch'
 import type { BlockLayout } from '../layout/types'
 
@@ -15,6 +16,9 @@ const PLANE = new THREE.PlaneGeometry(1, 1).rotateX(-Math.PI / 2)
 const PLOT_Y = 0.01
 const HIGHLIGHT_Y = 0.015
 const OUTLINE_Y = 0.02
+/** The count stands at the front edge, over the buildings, and can be read from far away */
+const MORE_HEIGHT = 3
+const MORE_SIZE = 4
 
 export interface FilePlot {
   block: BlockLayout
@@ -101,6 +105,17 @@ export function FilePlots({ plots }: { plots: FilePlot[] }) {
       <lineSegments geometry={outlines}>
         <lineBasicMaterial vertexColors transparent opacity={0.3} />
       </lineSegments>
+      {plots.map(({ block: { fileId, position, footprint, hiddenCount = 0 } }) =>
+        hiddenCount > 0 ? (
+          <MoreLabel
+            key={fileId}
+            count={hiddenCount}
+            what="more in this file"
+            position={[position.x, position.y + MORE_HEIGHT, position.z + footprint.depth / 2]}
+            fontSize={MORE_SIZE}
+          />
+        ) : null
+      )}
     </group>
   )
 }

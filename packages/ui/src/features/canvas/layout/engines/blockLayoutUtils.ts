@@ -1,12 +1,22 @@
 import type { IVMNode, Position3D } from '../../../../shared/types'
-import { BUILDING_Y_OFFSET } from '../../views/heightUtils'
+import { BUILDING_WIDTH, BUILDING_Y_OFFSET } from '../../views/heightUtils'
 import { compareKeys } from './layoutKeys'
+
+/** Up to this many children a plot has the size it always had, so stored cities stay as they are */
+const MAX_CROWDED_CHILDREN = 100
+/** Above it each child gets a cell this wide: a building of the usual width and a gap */
+const ROOMY_CELL = BUILDING_WIDTH + 0.5
+/** Width of the largest plot. A larger one would make the ring of its folder very wide. */
+const MAX_FOOTPRINT = 130
+/** As many children as the largest plot has cells for: 52 by 52 */
+export const MAX_DRAWN_CHILDREN = Math.floor(MAX_FOOTPRINT / ROOMY_CELL) ** 2
 
 /**
  * Calculate the footprint (width x depth) of a file block based on child count and types.
  *
  * Classes and interfaces weight 1.5x, all other types weight 1.0x.
  * Footprint formula: clamp(ceil(sqrt(weightedCount)) * 2 + 2, 4, 20)
+ * With more than 100 children the grid of `placeChildrenInGrid` gets cells of 2.5, up to 130.
  */
 export function calculateBlockFootprint(
   childCount: number,
@@ -16,6 +26,11 @@ export function calculateBlockFootprint(
     return { width: 4, depth: 4 }
   }
 
+  if (childCount > MAX_CROWDED_CHILDREN) {
+    const roomy = Math.min(MAX_FOOTPRINT, Math.ceil(Math.sqrt(childCount)) * ROOMY_CELL)
+    return { width: roomy, depth: roomy }
+  }
+
   let weightedCount = 0
   for (const t of childTypes) {
     weightedCount += t === 'class' || t === 'interface' ? 1.5 : 1.0
@@ -23,6 +38,22 @@ export function calculateBlockFootprint(
 
   const size = Math.min(20, Math.max(4, Math.ceil(Math.sqrt(weightedCount)) * 2 + 2))
   return { width: size, depth: size }
+}
+
+/**
+ * The children that are drawn, and those that a file has too many of. Constants are left out
+ * before anything else; of equal ones the last by ID.
+ */
+export function chooseDrawnChildren(children: IVMNode[]): { drawn: IVMNode[]; hidden: IVMNode[] } {
+  if (children.length <= MAX_DRAWN_CHILDREN) return { drawn: children, hidden: [] }
+  const isConstant = ({ type }: IVMNode) => (type === 'variable' ? 1 : 0)
+  const sorted = [...children].sort(
+    (a, b) => isConstant(a) - isConstant(b) || compareKeys(a.id, b.id)
+  )
+  return {
+    drawn: sorted.slice(0, MAX_DRAWN_CHILDREN),
+    hidden: sorted.slice(MAX_DRAWN_CHILDREN),
+  }
 }
 
 /**

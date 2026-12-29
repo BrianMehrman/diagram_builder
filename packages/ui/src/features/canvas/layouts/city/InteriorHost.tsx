@@ -126,6 +126,7 @@ function InteriorSlot({ id, structure, skin, graph }: InteriorSlotProps) {
       crossFade={fade.interior}
       envelope={envelope}
       methods={structure.methods}
+      hiddenCount={structure.hiddenCount}
       wallOpacity={fade.wall}
     />
   )

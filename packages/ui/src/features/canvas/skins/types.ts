@@ -29,8 +29,10 @@ export interface SkinInteriorProps {
   crossFade: number
   /** The box of the structure in the world: the interior fills it */
   envelope: Envelope
-  /** The methods of the structure in the order of the floors, public first; may be empty */
+  /** The methods to draw in the order of the floors, public first; may be empty */
   methods: readonly InsideMethod[]
+  /** How many more the structure has, on the floors above: they are counted and not drawn */
+  hiddenCount: number
   /** How much of the outer wall is left, as the host decides it (it is also faint in x-ray) */
   wallOpacity: number
 }

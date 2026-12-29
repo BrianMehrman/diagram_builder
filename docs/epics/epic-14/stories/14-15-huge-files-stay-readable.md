@@ -1,6 +1,6 @@
 # Story 14.15: Files With Thousands of Things Stay Readable
 
-Status: ready-for-dev
+Status: review
 
 ## Story
 
@@ -49,19 +49,19 @@ Status: ready-for-dev
 ## Tasks/Subtasks
 
 ### Task 1: Failing tests first (AC: 1, 4)
-- [ ] `layout/engines/blockLayoutUtils.test.ts`: 2,000 constants, no overlap (fails now).
-- [ ] `interior/interiorStructures.test.ts`: a class with 5,000 methods gives at most 100 entries and a count of the rest (fails now: 5,000). Also `skins/skinInterior.test.tsx`: the count of rooms drawn in each skin.
+- [x] `layout/engines/blockLayoutUtils.test.ts`: 2,000 constants, no overlap (fails now).
+- [x] `interior/interiorStructures.test.ts`: a class with 5,000 methods gives at most 100 entries and a count of the rest (fails now: 5,000). Also `skins/skinInterior.test.tsx`: the count of rooms drawn in each skin.
 
 ### Task 2: Plot size for many children (AC: 1-3)
-- [ ] `blockLayoutUtils.ts:24`: keep the formula up to the old cap; above 100 children let the footprint grow so that each cell is at least `BUILDING_WIDTH` plus a gap, up to 130 units. Keep the file under 500 lines (it is 131).
-- [ ] Check `planFromMemory`: a file whose plot grows is treated as grown (`hasGrown`, `placementMemory.ts` around line 380) and gets a new place; with the change that is true only for files above 100 children. Note it in the PR.
+- [x] `blockLayoutUtils.ts:24`: keep the formula up to the old cap; above 100 children let the footprint grow so that each cell is at least `BUILDING_WIDTH` plus a gap, up to 130 units. Keep the file under 500 lines (it is 131).
+- [x] Check `planFromMemory`: a file whose plot grows is treated as grown (`hasGrown`, `placementMemory.ts` around line 380) and gets a new place; with the change that is true only for files above 100 children. Note it in the PR.
 
 ### Task 3: Rooms per interior (AC: 4-7)
-- [ ] Put the limit in one place, `interior/interiorStructures.ts:33-41` (or `insideMethods.ts`), so both skins get it: `methods` is cut at 100, and the structure gets a `hiddenCount`. Add the field to `InteriorStructure` and to `SkinInteriorProps` (`skins/types.ts`) and draw the marker in both skins. Do not touch `store.ts` (500 lines).
-- [ ] Measure draw calls (AC-5).
+- [x] Put the limit in one place, `interior/interiorStructures.ts:33-41` (or `insideMethods.ts`), so both skins get it: `methods` is cut at 100, and the structure gets a `hiddenCount`. Add the field to `InteriorStructure` and to `SkinInteriorProps` (`skins/types.ts`) and draw the marker in both skins. Do not touch `store.ts` (500 lines).
+- [x] Measure draw calls (AC-5).
 
 ### Task 4: Verify (AC: 8)
-- [ ] The 13-14 interior and conformance tests; the E2E `tests/e2e/interiors.spec.ts`; all four CI checks.
+- [x] The 13-14 interior and conformance tests; the E2E `tests/e2e/interiors.spec.ts`; all four CI checks.
 
 ---
 
@@ -83,6 +83,36 @@ How big may a file's plot become?
 - **A (recommended):** grow the plot with the number of children up to 130 units wide (about 2,700 constants without overlap, derived: 52 by 52 cells of 2.5). Above that, draw only the first 2,700 and show a count marker, as for rooms. Normal files do not change.
 - **B:** keep the cap of 20 and draw only the first 100 children, with a count marker. Nothing grows, but constants are hidden.
 - **C:** grow without a cap. Rings would become very wide for one generated file.
+
+## Dev Agent Record
+
+### Completion Notes (2026-12-29)
+
+**Plots (AC-1 to AC-3).** Up to 100 children nothing changes (golden sizes and places in a test that passed on the old code). Above 100 the plot gets cells of 2.5, up to 130 wide: 52 by 52 = 2,704 children. A file with more draws 2,704 and shows a marker, for example "+296 more in this file". Constants are left out before classes and functions. What is not drawn has the place of its file, so edges, search and the mini map lead there; indicators do not mark it. A city with a file of 10,000 children is laid out in well under a second (limit in the test).
+- **A constant is drawn 1 wide** (`CRATE_SIZE`), not 2 as the story says, so they overlapped above 400, not 100. The rule of the decision (2.5 above 100) is kept.
+- **Not in the story:** `Ground.isFree` (`placementMemory.ts`) compared a plot only with those in the next grid cells of 30, enough for plots of 20. A new file could be put on top of a large plot (seen in a failing test). It now looks as far as the widest cell on that ground reaches. The test helper `overlapsIn` had the same limit of 20.
+- **Stored cities:** a file above 100 children counts as grown at the next plan and gets a new place, once. When its folder has no room, the whole folder goes outside, as for any folder that is too full. **Say this in the PR.**
+
+**Rooms (AC-4 to AC-7).** `interiorStructures` keeps the first 100 methods, public first, and a `hiddenCount`; both skins draw a marker above the last one ("+4,900 methods"). Rooms stay on the floor of their own band (the floors are those of all methods), so the flight to a method still ends at the right height. A flight to a method above the first 100 ends where its room would be, and there is no room. The details panel and the method list read the full index and are unchanged.
+
+**Draw calls (AC-5)**, the draw counter of the app in Chromium with software rendering, a class with 5,000 methods, looking up along it ("before" is the same code with the limit off). `tests/e2e/huge-files.spec.ts` keeps a smaller version, with 1,000 methods, so that it also passes in a busy run:
+
+| Skin | Before | After |
+| --- | --- | --- |
+| Architect | 25,001 | 503 |
+| Gardener | 20,004 | 406 |
+
+The new tests failed before the change. Seen on screen in both skins: the constants, the rooms and both markers.
+
+**Limits:** the building or tree itself still has a floor or a clump of leaves for each of the 5,000 methods (instanced, so few draw calls), and is 10,000 high.
+
+**Checks:** type-check and lint pass; `format:check` lists only five untracked files that are not part of this story. Unit tests: ui 3,077, api 692, parser 668, core 507, cli 65. All 147 Chromium tests pass (without the untracked `tmp-probe.spec.ts`).
+
+### File List
+
+New: `components/labels/MoreLabel.tsx`, `layout/engines/radialCityLayout.huge.test.ts`, `skins/skinHugeFile.test.tsx` (all in `packages/ui/src/features/canvas`), `tests/e2e/huge-files.spec.ts`
+Changed, in `packages/ui/src/features/canvas`: `layout/engines/blockLayoutUtils.ts` and its test, `layout/engines/radialCityLayout.ts`, `layout/placementMemory.ts`, `layout/types.ts`, `layout/testing/plotInputs.ts`, `interior/interiorStructures.ts` and its test, `skins/types.ts`, `skins/skinInterior.test.tsx`, `skins/gardener/GardenerInterior.tsx`, `skins/gardener/plantGrowth.ts`, `components/buildings/ArchitectInterior.tsx`, `components/FilePlots.tsx`, `layouts/city/InteriorHost.tsx`, `layouts/city/useIndicators.ts`
+Changed: `docs/sprints/sprint-status.yaml`, this file
 
 ## Deployment
 

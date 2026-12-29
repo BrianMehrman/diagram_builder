@@ -9,6 +9,7 @@
 import { useMemo } from 'react'
 import * as THREE from 'three'
 import type { SkinInteriorProps } from '../../skins/types'
+import { MoreLabel } from '../labels/MoreLabel'
 import { MethodRoom } from './MethodRoom'
 import { layoutRooms } from './roomLayout'
 
@@ -19,15 +20,24 @@ const OUTLINE = '#94a3b8'
 /** The inner walls never become as solid as the outer ones were */
 const INNER_WALL_OPACITY = 0.45
 
-export function ArchitectInterior({ node, envelope, methods, crossFade }: SkinInteriorProps) {
+export function ArchitectInterior({
+  node,
+  envelope,
+  methods,
+  hiddenCount,
+  crossFade,
+}: SkinInteriorProps) {
   const { min, max } = envelope
   const width = max.x - min.x
   const height = max.y - min.y
   const depth = max.z - min.z
   const rooms = useMemo(
-    () => layoutRooms(methods.length, { width, height, depth }),
-    [methods.length, width, height, depth]
+    // The floors are those of all methods, as the bands of the building show them
+    () =>
+      layoutRooms(methods.length + hiddenCount, { width, height, depth }).slice(0, methods.length),
+    [methods.length, hiddenCount, width, height, depth]
   )
+  const top = rooms.at(-1)
   const scale: [number, number, number] = [width, height, depth]
 
   return (
@@ -63,6 +73,15 @@ export function ArchitectInterior({ node, envelope, methods, crossFade }: SkinIn
           />
         ) : null
       })}
+      {top && (
+        <MoreLabel
+          count={hiddenCount}
+          what="methods"
+          position={[0, top.position.y + top.size.height, top.position.z + top.size.depth / 2]}
+          fontSize={0.25}
+          opacity={crossFade}
+        />
+      )}
     </group>
   )
 }

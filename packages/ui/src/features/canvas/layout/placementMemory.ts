@@ -58,7 +58,7 @@ const stepFor = (width: number, depth: number) =>
   Math.max(STEP, Math.sqrt(width * depth) / MAX_STEPS)
 /** Stored positions are rounded, so neighbors can be this much closer than planned */
 const TOLERANCE = 0.05
-/** No two cells of the largest size reach farther than this */
+/** About the cell of a plot of size 20, the largest that a file has up to 100 children */
 const GRID = 30
 /** For so many sizes the center remembers where they do not fit */
 const MAX_BLOCKED_SIZES = 16
@@ -119,6 +119,8 @@ class Ground {
   private readonly grid = new Map<number, PlacedPlot[]>()
   /** Per size, the grid points of the center where such a plot does not fit; see `findInCenter` */
   private readonly blocked = new Map<number, Uint8Array>()
+  /** The widest cell on this ground: plots this far away can still be too close */
+  private widestCell = 0
 
   constructor(
     private readonly id: string,
@@ -131,6 +133,7 @@ class Ground {
 
   add(key: string, plot: PlacedPlot) {
     this.plots.set(key, plot)
+    this.widestCell = Math.max(this.widestCell, cellOf(plot.size))
     const cell = cellKey(Math.floor(plot.x / GRID), Math.floor(plot.z / GRID))
     const others = this.grid.get(cell)
     if (others) others.push(plot)
@@ -143,8 +146,9 @@ class Ground {
    */
   private isFree(plot: PlacedPlot): boolean {
     const [column, row] = [Math.floor(plot.x / GRID), Math.floor(plot.z / GRID)]
-    for (let i = column - 1; i <= column + 1; i++) {
-      for (let j = row - 1; j <= row + 1; j++) {
+    const reach = Math.ceil((cellOf(plot.size) + this.widestCell) / 2 / GRID)
+    for (let i = column - reach; i <= column + reach; i++) {
+      for (let j = row - reach; j <= row + reach; j++) {
         for (const other of this.grid.get(cellKey(i, j)) ?? []) {
           const [dx, dz] = [Math.abs(plot.x - other.x), Math.abs(plot.z - other.z)]
           const distance = this.isCenter ? Math.max(dx, dz) : Math.hypot(dx, dz)

@@ -14,7 +14,7 @@ import type { IVMNode } from '../../../../shared/types'
  * A tree has one clump of leaves for each method, and at least one. What the class says of
  * itself counts first, as it always did: a tree must not change when the method nodes arrive.
  */
-export function plantMethodCount(node: IVMNode, methods: readonly unknown[] | undefined): number {
+export function plantMethodCount(node: IVMNode, methods: { length: number } | undefined): number {
   return getMethodCount(node) || (methods?.length ?? 0)
 }
 

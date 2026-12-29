@@ -37,7 +37,7 @@ extend(THREE as unknown as Parameters<typeof extend>[0])
 // Text needs a font worker in a real browser
 vi.mock('@react-three/drei', async (importActual) => ({
   ...(await importActual<typeof import('@react-three/drei')>()),
-  Text: () => <group name="text" />,
+  Text: ({ children }: { children?: ReactNode }) => <group name={`text ${String(children)}`} />,
   Html: () => <group name="html" />,
 }))
 
@@ -185,6 +185,52 @@ describe.each(Object.values(skins))('interiors: $id', (skin: SceneSkin) => {
       await park(middleOf('Empty'))
       expect(useMembrane.getState().shown.has('Empty')).toBe(true)
       expect(corners()).toBeGreaterThanOrEqual(far)
+    })
+  })
+
+  describe('a class with thousands of methods', () => {
+    /** What can be clicked inside the interior, and what its texts say */
+    async function insideOf(count: number) {
+      const many = Array.from({ length: count }, (_, i) => ({ name: `m${i}` }))
+      await show(createGraph([...interiorNodes, ...classWithMethods('Huge', many)], []))
+      const { min, max } = box('Huge')
+      await park({ x: (min.x + max.x) / 2, y: min.y + 1, z: (min.z + max.z) / 2 })
+      let clickable = 0
+      const texts: string[] = []
+      const tops: number[] = []
+      scene.updateMatrixWorld(true)
+      scene.traverse((object) => {
+        if (!object.name.endsWith('-interior')) return
+        if (Math.abs(object.position.x - (min.x + max.x) / 2) > 1e-6) return
+        if (Math.abs(object.position.z - (min.z + max.z) / 2) > 1e-6) return
+        object.traverse((child) => {
+          if (handlersOf(child)?.onClick) {
+            clickable++
+            tops.push(child.getWorldPosition(new THREE.Vector3()).y)
+          }
+          if (child.name.startsWith('text +')) {
+            texts.push(child.name)
+            expect(child.getWorldPosition(new THREE.Vector3()).y).toBeGreaterThan(Math.max(...tops))
+          }
+        })
+      })
+      return { clickable, texts, tops, height: max.y - min.y }
+    }
+
+    it('draws 100 rooms or clusters, and one marker for the rest', async () => {
+      const { clickable, texts, tops, height } = await insideOf(5000)
+      expect(clickable).toBe(100)
+      expect(texts).toEqual(['text +4,900 methods'])
+      if (skin.id === 'architect') {
+        // Each room is on the floor of its own band, not spread over the building
+        expect(Math.max(...tops)).toBeLessThan((height / 5000) * 101)
+      }
+    })
+
+    it('draws all of 100 methods, and no marker', async () => {
+      const { clickable, texts } = await insideOf(100)
+      expect(clickable).toBe(100)
+      expect(texts).toEqual([])
     })
   })
 

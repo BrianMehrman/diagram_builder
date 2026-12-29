@@ -3,6 +3,7 @@ import type { IVMGraph, IVMNode, Position3D } from '../../../../shared/types'
 import { boundsFromPositions } from '../bounds'
 import {
   calculateBlockFootprint,
+  chooseDrawnChildren,
   placeChildrenInGrid,
   buildFileBlockHierarchy,
 } from './blockLayoutUtils'
@@ -105,7 +106,10 @@ export class RadialCityLayoutEngine implements LayoutEngine {
 
       const position = { x: plot.x, y: 0, z: plot.z }
       const footprint = { width: plot.size, depth: plot.size }
-      const placed = placeChildrenInGrid(children, footprint)
+      const { drawn, hidden } = chooseDrawnChildren(children)
+      const placed = placeChildrenInGrid(drawn, footprint)
+      // Edges, search and the mini map find what is not drawn at its file
+      for (const { id } of hidden) positions.set(id, position)
       if (!fileId.endsWith(ORPHANS)) positions.set(fileId, position)
       for (const { nodeId, localPosition } of placed) {
         positions.set(nodeId, {
@@ -120,7 +124,13 @@ export class RadialCityLayoutEngine implements LayoutEngine {
         arc: { id: district, ...area, ringDepth: depth, nodeCount: 0 },
         blocks: [],
       }
-      layout.blocks.push({ fileId, position, footprint, children: placed })
+      layout.blocks.push({
+        fileId,
+        position,
+        footprint,
+        children: placed,
+        ...(hidden.length > 0 && { hiddenCount: hidden.length }),
+      })
       layout.arc.nodeCount = layout.blocks.length
       districts.set(district, layout)
     }
