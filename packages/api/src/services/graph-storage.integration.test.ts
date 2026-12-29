@@ -275,6 +275,63 @@ describe.skipIf(process.env.NEO4J_INTEGRATION !== '1')('graph storage (real Neo4
     expect(byId.get('interface:/it/a.ts:Shape')?.metadata.properties?.methodCount).toBe(3)
   })
 
+  it('returns the stored parameters, return type and flags of methods, functions and files', async () => {
+    const position = { x: 0, y: 0, z: 0 }
+    const metrics = {
+      loc: 12,
+      classCount: 1,
+      functionCount: 1,
+      averageComplexity: 1.5,
+      maxComplexity: 3,
+      maxNestingDepth: 2,
+    }
+    const graph = sampleGraph()
+    const run = graph.nodes.find((n) => n.id === METHOD)!
+    run.metadata.properties = {
+      visibility: 'public',
+      parameters: 2,
+      returnType: 'Promise<void>',
+      isStatic: true,
+      isAsync: true,
+      isGenerator: false,
+      isConstructor: false,
+      secret: 'not whitelisted',
+    }
+    graph.nodes.find((n) => n.id === FILE)!.metadata.properties = { metrics, parseError: 'boom' }
+    graph.nodes.push({
+      id: 'function:/it/a.ts:go',
+      type: 'function',
+      position,
+      lod: 3,
+      parentId: FILE,
+      metadata: {
+        label: 'go',
+        path: '/it/a.ts',
+        properties: { parameters: 0, isAsync: false, isGenerator: true },
+      },
+    })
+    await storeGraph(repoA, graph)
+
+    const byId = new Map(((await getFullGraph(repoA))?.nodes ?? []).map((n) => [n.id, n]))
+    expect(byId.get(METHOD)?.metadata.properties).toEqual({
+      visibility: 'public',
+      parameters: 2,
+      returnType: 'Promise<void>',
+      isStatic: true,
+      isAsync: true,
+      isGenerator: false,
+      isConstructor: false,
+    })
+    expect(byId.get('function:/it/a.ts:go')?.metadata.properties).toEqual({
+      parameters: 0,
+      isAsync: false,
+      isGenerator: true,
+    })
+    expect(byId.get(FILE)?.metadata.properties).toEqual({ metrics, parseError: 'boom' })
+    // A class sends no stored text
+    expect(byId.get(CLASS)?.metadata.properties).not.toHaveProperty('secret')
+  })
+
   it('counts total lines once when classes sit inside files', async () => {
     await storeGraph(repoA, sampleGraph())
     expect((await getFullGraph(repoA))?.metadata.stats.totalLoc).toBe(12)

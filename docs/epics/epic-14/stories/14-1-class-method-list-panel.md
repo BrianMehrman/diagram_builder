@@ -1,6 +1,6 @@
 # Story 14.1: Class Method List in Detail Panel
 
-Status: in-progress
+Status: review
 
 ## Story
 
@@ -71,19 +71,19 @@ Nodes imported before the storage change that wrote `n.metadata` have no stored 
 
 ## Acceptance Criteria
 
-- **AC-1:** Selecting a class shows a "Methods (N)" section, N = number of method nodes of that class
-- **AC-2:** One line per method: colour dot, short name, then `(N params)` when N > 0, then `→ ReturnType` when there is one. No `(0 params)`, no `→ undefined`. Format: `● parse  (2 params)  → ParseResult`
-- **AC-3:** The dot colour is `methodColor(...)` — the same colours as the rooms (architect) and leaf clusters (garden): public, protected, private, constructor, static
-- **AC-4:** Small tags after the name: `async`, `static`, `gen`. A constructor shows the tag `ctor`
-- **AC-5:** Order is the order of `methodsByParent` (public, protected, private; stable inside a group)
-- **AC-6:** A class with no method nodes shows "No methods", no crash
-- **AC-7:** The list scrolls (`max-h-48 overflow-y-auto`) when there are more than 6 entries
-- **AC-8:** An interface shows its method names (from `insideMethods`), names only, no dot colour tiers, no tags
-- **AC-9:** When `parameters`, `returnType` or flags are absent (older import, or a language without them) the line shows just the dot, name and tags that are known — no crash, no `undefined` text
-- **AC-10:** For `class` nodes the "Methods" count row and the `methods`/`methodCount` entries in the raw dump are gone, because the list replaces them
-- **AC-11:** The same panel is shown in both skins; a test checks the dot colours equal `methodColor` for the same entries, which both interiors use (so garden and city cannot differ)
-- **AC-12:** API: a method node from `getFullGraph` has `parameters`, `returnType`, `isStatic`, `isAsync`, `isGenerator`, `isConstructor` in `metadata.properties` when stored; a function has `parameters`, `isAsync`, `isGenerator`; a file has `metrics`. A value of the wrong type is dropped
-- **AC-13:** Tests next to the source; no `any`; each file ≤ 500 lines
+- [x] **AC-1:** Selecting a class shows a "Methods (N)" section, N = number of method nodes of that class
+- [x] **AC-2:** One line per method: colour dot, short name, then `(N params)` when N > 0 (`(1 param)` for one), then `→ ReturnType` when there is one. No `(0 params)`, no `→ undefined`. Format: `● parse  (2 params)  → ParseResult`
+- [x] **AC-3:** The dot colour is `methodColor(...)` — the same colours as the rooms (architect) and leaf clusters (garden): public, protected, private, constructor, static
+- [x] **AC-4:** Small tags after the name: `async`, `static`, `gen`. A constructor shows the tag `ctor`
+- [x] **AC-5:** Order is the order of `methodsByParent` (public, protected, private; stable inside a group)
+- [x] **AC-6:** A class with no method nodes shows "No methods", no crash
+- [x] **AC-7:** The list scrolls (`max-h-48 overflow-y-auto`) when there are more than 6 entries
+- [x] **AC-8:** An interface shows its method names (from `insideMethods`), names only, no dot colour tiers, no tags
+- [x] **AC-9:** When `parameters`, `returnType` or flags are absent (older import, or a language without them) the line shows just the dot, name and tags that are known — no crash, no `undefined` text
+- [x] **AC-10:** For `class` nodes the "Methods" count row and the `methods`/`methodCount` entries in the raw dump are gone, because the list replaces them
+- [x] **AC-11:** The same panel is shown in both skins; a test checks the dot colours equal `methodColor` for the same entries, which both interiors use (so garden and city cannot differ)
+- [x] **AC-12:** API: a method node from `getFullGraph` has `parameters`, `returnType`, `isStatic`, `isAsync`, `isGenerator`, `isConstructor` in `metadata.properties` when stored; a function has `parameters`, `isAsync`, `isGenerator`; a file has `metrics`. A value of the wrong type is dropped
+- [x] **AC-13:** Tests next to the source; no `any`; each file ≤ 500 lines
 
 ---
 
@@ -92,17 +92,17 @@ Nodes imported before the storage change that wrote `n.metadata` have no stored 
 Each task starts with the failing test.
 
 ### Task 1: API returns the detail properties (AC: 12)
-1. Test `node-detail-properties.test.ts`: whitelisted keys pass; unknown keys, wrong types, broken JSON and `null` give nothing.
-2. Test in `graph-service.test.ts` with a mocked row that has the stored text.
-3. Implement the reader; extend the node query with `CASE WHEN n.type IN ['method','function','file'] THEN n.metadata END` (like `interfaceMetadata`); spread the result into `properties` before `...(node.properties ?? {})`; raise `GRAPH_SHAPE`.
+- [x] 1. Test `node-detail-properties.test.ts`: whitelisted keys pass; unknown keys, wrong types, broken JSON and `null` give nothing.
+- [x] 2. Test in `graph-service.test.ts` with a mocked row that has the stored text.
+- [x] 3. Implement the reader; extend the node query with `CASE WHEN n.type IN ['method','function','file'] THEN n.metadata END` (like `interfaceMetadata`); spread the result into `properties` before `...(node.properties ?? {})`; raise `GRAPH_SHAPE`.
 
-### Task 2: `isConstructorMethod` helper (AC: 3, 4)
+### Task 2: `isConstructorMethod` helper (AC: 3, 4) — [x] done by the 14-8 work (exported from `methodLook.ts`, used in `methodColor` and `MethodList`)
 Test first (`constructor`, `__init__`, other names), then export it from `methodLook.ts` and use it in `methodColor`.
 
-### Task 3: MethodList (AC: 1–9, 11)
+### Task 3: MethodList (AC: 1–9, 11) — [x]
 Props: `{ structure: IVMNode; graph: IVMGraph }`. Builds entries with `insideMethods(structure, methodsByParent(graph).get(structure.id) ?? [])`. Tests: header count; a public method with params and return type; 0 params and no return type hide their parts; constructor gets `ctor`; `async`/`static`/`gen` tags; empty state; order; interface shows names only; colours equal `methodColor`.
 
-### Task 4: Wire into NodeDetails (AC: 1, 7, 10)
+### Task 4: Wire into NodeDetails (AC: 1, 7, 10) — [x]
 Test in `NodeDetails.test.tsx` (class selected shows the list; no "Methods" count row; raw dump has no `methods`/`methodCount`). Then render `MethodList` for `class` and `interface`, and filter those keys out of the dump.
 
 ---
@@ -112,3 +112,37 @@ Test in `NodeDetails.test.tsx` (class selected shows the list; no "Methods" coun
 - Real shapes to copy for fixtures: `interior/interiorFixtures.ts` (a class with public/private/protected/static methods) and `skins/conformanceFixtures.ts`.
 - Payload: only `method`, `function` and `file` nodes read the stored text, and the reader keeps a few small keys, so the response does not grow by the whole metadata.
 - Static colour: `methodColor` checks `isStatic`, which was never set in real data before Task 1. After this task static methods really turn purple in both skins; 14-8/14-9 tests should expect that.
+
+---
+
+## Dev Agent Record
+
+### Completion Notes (2026-12-29)
+
+- API: `readNodeDetailProperties(storedText, nodeType)` (new, `node-detail-properties.ts`) reads the stored JSON text with a whitelist per type (own properties only, type checks, `parameters` must be a non-negative integer, `metrics` must hold exactly the six numbers and only those are kept, broken JSON gives `undefined`). `getFullGraph` reads `n.metadata` as `detailMetadata` for `method`, `function` and `file` nodes only and spreads the result into `properties` before `node.properties`. `GRAPH_SHAPE` is now `'v3'`. Net change in `graph-service.ts`: +8/-2 lines (file is now 634 lines, known debt).
+- UI: `MethodList` (`{ structure, graph }`) uses `methodsByParent` + `insideMethods` + `methodColor`. A real `<ul>` named by its "Methods (N)" heading (`aria-labelledby`). The colour dot is `aria-hidden` with `title` = visibility, and the visibility is also in `sr-only` text. A missing visibility reads as `public` (same as the colour). Tags: `ctor`, `static`, `async`, `gen`. One parameter reads `(1 param)`. The heading id comes from `useId`, so a node id with spaces does not break the name.
+- `NodeDetails` reads the graph from `useCanvasStore((s) => s.parseResult?.graph)`; with no graph in the store no list is shown. The list and the dump change apply to `class` **and** `interface` (an interface would otherwise show its count and names twice); the "Methods" count row is removed for all nodes (it was only shown when `methodCount` existed, which only classes and interfaces carry).
+- No stale queries: grep of `packages/ui/src` and `tests/e2e` found no test on the old "Methods" row (`workspace-panels.spec.ts` only uses the `node-details` test id).
+- Review: the list stands right below the type, because it was out of view under the ID and the level of detail.
+
+### Tests
+
+- Failed first: `node-detail-properties.test.ts` (module missing); `graph-service.test.ts` new test (`{ visibility: 'public' }` lacked the stored values); `MethodList.test.tsx` (module missing); `NodeDetails.test.tsx` new tests (no list, "Methods" row still shown, dump still had `methodCount`).
+- Real Neo4j (own container, port 17687, removed afterwards): new test in `graph-storage.integration.test.ts` stores a method, a function and a file and reads back `parameters`, `returnType`, the four flags and `metrics`/`parseError`; a non-whitelisted key is dropped. 13/13 passed in that file.
+- Browser: `tests/e2e/method-list.spec.ts` imports a real project and checks the list in both skins, without scrolling. All 146 Chromium tests and all 41 Neo4j tests pass (review).
+- Not tested: the performance of a very large graph (cost is one `JSON.parse` per method/function/file node on a cache miss, the result is cached 5 minutes).
+
+### Deployment
+
+- The API must be restarted/redeployed. `GRAPH_SHAPE` v3 makes the old cached graph/parse-result unreachable, so no cache flush is needed. Order: API first, then UI (the UI copes with missing fields, AC-9).
+- Codebases imported before `n.metadata` was stored have no detail until re-imported (no migration).
+- `GET /graph/:repoId/nodes/:nodeId` (`getNodeDetails`) uses its own query and does not carry the new fields (nor interface `methods`); the UI does not use it for this.
+
+### File List
+
+- `packages/api/src/services/node-detail-properties.ts` (new), `node-detail-properties.test.ts` (new)
+- `packages/api/src/services/graph-service.ts`, `graph-service.test.ts`, `graph-storage.integration.test.ts`
+- `packages/ui/src/features/canvas/components/MethodList.tsx` (new), `MethodList.test.tsx` (new)
+- `packages/ui/src/features/canvas/NodeDetails.tsx`, `NodeDetails.test.tsx`
+- `packages/ui/src/features/canvas/interior/methodLook.ts` (`isConstructorMethod`, by the 14-8 work)
+- `tests/e2e/method-list.spec.ts` (new)

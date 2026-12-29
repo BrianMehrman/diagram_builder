@@ -9,6 +9,7 @@ import { logger } from '../logger'
 import { runQuery } from '../database/query-utils'
 import { buildCacheKey } from '../cache/cache-keys'
 import { readInterfaceMethods } from './interface-methods'
+import { readNodeDetailProperties } from './node-detail-properties'
 import * as cache from '../cache/cache-utils'
 import { withSpan, dbQueryDuration } from '../observability/instrumentation'
 import { buildParseResult } from '@diagram-builder/parser'
@@ -62,6 +63,8 @@ interface Neo4jNode {
   properties?: Record<string, unknown>
   /** The stored metadata as JSON text: asked for interfaces only, for their method names */
   interfaceMetadata?: string
+  /** The stored metadata as JSON text, for methods, functions and files */
+  detailMetadata?: string
 }
 
 /**
@@ -101,8 +104,9 @@ function edgeProperties(edge: Neo4jEdge): Record<string, unknown> | undefined {
  * it when the graph gains data: what an older API cached under the old key (it lives for
  * REDIS_TTL seconds, 5 minutes by default) is then never served.
  * v2: interfaces carry their method names in `properties.methods`.
+ * v3: methods, functions and files carry their stored detail (parameters, flags, metrics).
  */
-const GRAPH_SHAPE = 'v2'
+const GRAPH_SHAPE = 'v3'
 
 /**
  * Runs a Neo4j query wrapped in an OTEL span, recording duration to dbQueryDuration histogram.
@@ -195,7 +199,8 @@ export async function getFullGraph(repoId: string): Promise<IVMGraph | null> {
            n.infrastructureType as infrastructureType,
            n.packageVersion as packageVersion, n.isBuiltin as isBuiltin,
            n.properties as properties,
-           CASE WHEN n.type = 'interface' THEN n.metadata END as interfaceMetadata
+           CASE WHEN n.type = 'interface' THEN n.metadata END as interfaceMetadata,
+           CASE WHEN n.type IN ['method', 'function', 'file'] THEN n.metadata END as detailMetadata
   `
     const nodeResults = await tracedRunQuery<Neo4jNode>('getFullGraph.nodes', nodesQuery, {
       repoId,
@@ -262,6 +267,7 @@ export async function getFullGraph(repoId: string): Promise<IVMGraph | null> {
             }),
             ...(node.packageVersion !== undefined && { packageVersion: node.packageVersion }),
             ...(node.isBuiltin !== undefined && { isBuiltin: node.isBuiltin }),
+            ...readNodeDetailProperties(node.detailMetadata, nodeType),
             ...(node.properties ?? {}),
           },
         },

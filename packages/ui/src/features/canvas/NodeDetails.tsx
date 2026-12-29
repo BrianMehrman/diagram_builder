@@ -5,6 +5,7 @@
  */
 
 import { useCanvasStore } from './store'
+import { MethodList } from './components/MethodList'
 import type { IVMNode } from '../../shared/types'
 
 interface NodeDetailsProps {
@@ -38,6 +39,19 @@ function getNodeIcon(type: IVMNode['type']): string {
   }
 }
 
+/** The method list replaces these entries, so the raw dump leaves them out */
+const LISTED_PROPERTIES = ['methods', 'methodCount']
+
+function dumpOf(node: IVMNode): Record<string, unknown> {
+  if (node.type !== 'class' && node.type !== 'interface') return { ...node.metadata }
+  const { properties, ...rest } = node.metadata
+  if (!properties) return rest
+  const kept = Object.fromEntries(
+    Object.entries(properties).filter(([key]) => !LISTED_PROPERTIES.includes(key))
+  )
+  return Object.keys(kept).length > 0 ? { ...rest, properties: kept } : rest
+}
+
 /**
  * NodeDetails component
  */
@@ -45,6 +59,7 @@ export function NodeDetails({ nodes, className = '' }: NodeDetailsProps) {
   const selectedNodeId = useCanvasStore((state) => state.selectedNodeId)
   const selectNode = useCanvasStore((state) => state.selectNode)
   const layoutPositions = useCanvasStore((state) => state.layoutPositions)
+  const graph = useCanvasStore((state) => state.parseResult?.graph)
 
   const selectedNode = nodes.find((n) => n.id === selectedNodeId)
 
@@ -96,6 +111,11 @@ export function NodeDetails({ nodes, className = '' }: NodeDetailsProps) {
             {selectedNode.type.replace('_', ' ')}
           </div>
         </div>
+
+        {/* Ahead of the ID and the rest, so that it shows without scrolling */}
+        {graph && (selectedNode.type === 'class' || selectedNode.type === 'interface') && (
+          <MethodList structure={selectedNode} graph={graph} />
+        )}
 
         <div>
           <div className="text-xs font-semibold text-gray-400 uppercase tracking-wide">ID</div>
@@ -152,17 +172,6 @@ export function NodeDetails({ nodes, className = '' }: NodeDetailsProps) {
           </div>
         )}
 
-        {(selectedNode.metadata.properties?.methodCount as number | undefined) !== undefined && (
-          <div>
-            <div className="text-xs font-semibold text-gray-400 uppercase tracking-wide">
-              Methods
-            </div>
-            <div className="text-sm text-gray-200 mt-1">
-              {selectedNode.metadata.properties?.methodCount as number | undefined}
-            </div>
-          </div>
-        )}
-
         {/* Boolean flags */}
         {((selectedNode.metadata.properties?.isExternal as boolean | undefined) ||
           (selectedNode.metadata.properties?.isDeprecated as boolean | undefined) ||
@@ -195,7 +204,7 @@ export function NodeDetails({ nodes, className = '' }: NodeDetailsProps) {
               Metadata
             </div>
             <div className="text-sm text-gray-200 mt-1 space-y-1">
-              {Object.entries(selectedNode.metadata || {}).map(([key, value]) => (
+              {Object.entries(dumpOf(selectedNode)).map(([key, value]) => (
                 <div key={key} className="flex justify-between gap-3">
                   <span className="text-gray-400 shrink-0">{key}:</span>
                   <span className="font-medium min-w-0 break-all text-right">

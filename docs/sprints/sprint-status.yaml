@@ -284,7 +284,7 @@ development_status:
   # Epic 14: Semantic Code Intelligence — signatures, call paths, visibility encoding (follows Epic 13)
   epic-14: in-progress
   # Epic 14-A: Class & Method Detail Panel
-  14-1-class-method-list-panel: in-progress
+  14-1-class-method-list-panel: review  # Method list with parameters, return types and tags; the API sends the stored details - COMPLETE (2026-12-29)
   14-2-method-signature-detail-view: ready-for-dev
   14-3-file-metrics-panel: ready-for-dev
   # Epic 14-B: Call Graph Navigation (needs 12.5-6)
@@ -293,7 +293,7 @@ development_status:
   14-6-call-edge-canvas-highlighting: ready-for-dev
   14-7-call-node-navigation: ready-for-dev
   # Epic 14-C: Ambient Visibility Encoding
-  14-8-visibility-color-constants: in-progress
+  14-8-visibility-color-constants: review  # One palette for floor bands, rooms, leaf clusters and the method list - COMPLETE (2026-12-29)
   14-9-method-room-visibility-coloring: ready-for-dev
   14-10-visibility-legend: ready-for-dev
   # Epic 14-D: Follow-ups from the Epic 13 review
