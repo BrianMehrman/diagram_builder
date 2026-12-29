@@ -20,6 +20,7 @@ import { getDistrictColor } from '../../components/districtGroundUtils'
 import { createBuildingElement } from '../../views/BuildingFactory'
 import { useCanvasStore } from '../../store'
 import type { DistrictLayout } from '../../layout/types'
+import type { MethodIndex } from '../../interior/methodIndex'
 import type { EncodedHeightOptions } from '../../views/heightUtils'
 import type { IVMGraph, IVMNode } from '../../../../shared/types'
 import { CityLabels, type NamedNode } from './CityLabels'
@@ -29,7 +30,7 @@ interface CityDistrictsProps {
   districts: DistrictLayout[]
   graph: IVMGraph
   nodeMap: Map<string, IVMNode>
-  methodsByClass: Map<string, IVMNode[]>
+  methodsByClass: MethodIndex
   nestedTypeMap: Map<string, IVMNode[]>
   incomingEdgeCounts: Map<string, number>
   baseClassIds: Set<string>

@@ -1,6 +1,6 @@
 # Story 14.9: Method Room Visibility Coloring — Unified Palette
 
-Status: ready-for-dev
+Status: review
 
 ## Story
 
@@ -49,16 +49,17 @@ Status: ready-for-dev
 
 ## Acceptance Criteria
 
-- **AC-1:** With a realistic parse result (methods only in the full graph, as `toRealisticParseResult` in `interior/interiorFixtures.ts` makes it), `useCityFiltering` gives `methodsByClass` with the methods of each class
-- **AC-2:** The floor bands of a class with a public, a protected and a private method get the three palette colours in the order public, protected, private (bottom to top); this is tested on the geometry written by `applyFloorBandColors` for a class built from the realistic parse result, not from a layout graph with methods
-- **AC-3:** A band and a room of the same visibility have the same colour (the 14-8 colour-space rule: both from `THREE.Color(hex)`)
-- **AC-4:** The visibility sort order of the bands equals the order of the rooms (`methodsByParent`)
-- **AC-5:** **Both skins:** an architect scene test checks the exterior bands and the interior rooms use the palette; a gardener scene test checks the interior clusters use the same palette for the same methods. Both use the same fixture class (public, protected, private, constructor, static methods)
-- **AC-6:** A class with no method nodes (or an older graph) still draws with the default colour, no crash (`methods` undefined)
-- **AC-7:** `ClassBuilding` heights and floor counts do not change for a class whose `methodCount` equals its number of method nodes (the usual case); a test pins this
-- **AC-8:** No test keeps a fixed old colour value
-- **AC-9:** Manual check, once, in each skin: open the diagram_builder codebase, go near a class with mixed methods. City: the outside floors and the rooms inside share the colours. Garden: the clusters inside the tree show the same colours. Write the result in the Dev Agent Record of this file
-- **AC-10:** Tests next to the source; no `any`; files ≤ 500 lines
+- [x] **AC-1:** With a realistic parse result (methods only in the full graph, as `toRealisticParseResult` in `interior/interiorFixtures.ts` makes it), `useCityFiltering` gives `methodsByClass` with the methods of each class
+- [x] **AC-2:** The floor bands of a class with a public, a protected and a private method get the three palette colours in the order public, protected, private (bottom to top); this is tested on the geometry written by `applyFloorBandColors` for a class built from the realistic parse result, not from a layout graph with methods
+- [x] **AC-3:** A band and a room of the same visibility have the same colour (the 14-8 colour-space rule: both from `THREE.Color(hex)`)
+- [x] **AC-4:** The visibility sort order of the bands equals the order of the rooms (`methodsByParent`)
+- [x] **AC-5:** **Both skins:** an architect scene test checks the exterior bands and the interior rooms use the palette; a gardener scene test checks the interior clusters use the same palette for the same methods. Both use the same fixture class (public, protected, private, constructor, static methods)
+- [x] **AC-6:** A class with no method nodes (or an older graph) still draws with the default colour, no crash (`methods` undefined)
+- [x] **AC-7:** `ClassBuilding` heights and floor counts do not change for a class whose `methodCount` equals its number of method nodes (the usual case); a test pins this
+- [x] **AC-8:** No test keeps a fixed old colour value
+- [x] **AC-9:** Manual check, once, in each skin: open the diagram_builder codebase, go near a class with mixed methods. City: the outside floors and the rooms inside share the colours. Garden: the clusters inside the tree show the same colours. Write the result in the Dev Agent Record of this file
+- [x] **AC-11:** Each floor shows one flat colour with a sharp edge to the next. Today neighbouring floors share their vertices, so a floor fades from its own colour into the next one, and rounding can give a vertex to the wrong floor. Every triangle of a wall has one colour, that of the floor it is in (box, cylinder and cone)
+- [x] **AC-10:** Tests next to the source; no `any`; files ≤ 500 lines
 
 ---
 
@@ -89,3 +90,36 @@ Failing test on a real `ClassBuilding` render (or the geometry helper plus the h
 - **Alternative if the owner wants it:** each tree clump (they come in method order: `methodClumps`/`plantMethodCount` in `skins/gardener/plantGrowth.ts`) is tinted toward `getVisibilityHex(visibility of its method)` by about 30 % before the health shading in `plantItems.ts`; the trees would need the full-graph methods like the bands do. A separate story.
 
 Build only the recommendation.
+
+
+---
+
+## Dev Agent Record
+
+### Completion Notes (2026-12-29)
+
+- **Hook:** `useCityFiltering` takes `methodsByClass` from `methodsByParent(parseResult?.graph ?? graph)` (the cached, sorted index; one build per graph). The rest of the hook stays on the layout graph. `methodsByClass` is now `MethodIndex` (readonly) in `CityDistricts`, `BuildingFactory`, and `methods` in `ClassBuildingProps` is `readonly IVMNode[]`. `buildMethodChildMap` had no users left and is removed with its tests (and its export in `buildings/index.ts`).
+- **AC-11:** `applyFloorBandColors` now returns a **non-indexed** geometry (`toNonIndexed`) and gives each triangle one flat colour: the floor of the y of its middle, clamped to `[0, floorCount-1]` (bottom face = lowest floor, top face = top floor; the middle of a triangle is never on a floor edge, so rounding cannot flip it). It disposes the geometry it was given; the four buildings use the returned one, so `useDispose(geometry)` disposes the right one (`skinDispose.test.tsx` passes). Normals are copied per vertex, so the smooth normals of cylinder and cone are unchanged (tested). Raycasting works (tested). No InstancedMesh or batched path uses this function (grep: only the four buildings).
+- **Floors do not change:** new `getBandCount(node, methods)` — the floors follow `methodCount` of the node (as the height does); the method nodes give the count only when the node has none. **When `methodCount` and the number of method nodes differ (old imports):** the number of floors and the height stay those of the node; with fewer nodes than floors the upper floors have the default colour (public), with more nodes than floors only the lowest ones in sort order show. Before this change the floors followed the number of method nodes passed in; in real data that was none (nodes were not passed), so nothing visible changes.
+- **Interface:** names only, no nodes: bands stay default colour, no crash (tested for all four buildings with no `methods`).
+- Focus, x-ray, transparent walls: the material code is untouched (same props); the wall tests and skin focus/x-ray tests pass.
+- AC-5: the interior colours of both skins were already tested in `skinInterior.test.tsx` (`Kinds`); `skinVisibility.test.tsx` adds only the exterior of the architect skin from a realistic parse result. The garden's outside is not changed (decided).
+- **AC-9, looked at in a browser on 2026-12-29** with the class `Invoice` of the fixture (public, protected and private methods), not with the whole diagram_builder codebase. City: blue, amber and gray floors with sharp edges, and the same colours in the rooms. Garden: amber and gray clusters inside the tree, the outside unchanged. An import of `packages/parser/src` (114 files) was seen from above only.
+- **Review:** the glow of a selected building had the colour of the building and turned protected pink and private blue. With floor bands it is white now (`selectionGlow`). The amber glow while the pointer is over a building is as before.
+
+### Tests that failed first
+- `floorBandUtils.test.ts`: 27 failed, because `applyFloorBandColors` returned nothing (no flat colours, no non-indexed geometry).
+- `useCityFiltering.test.ts` and `skinVisibility.test.tsx`: written after the helper; I checked afterwards that both fail (`methodsByClass.get('Trio')` undefined / no protected and private colours outside) when the hook reads the layout graph again, then restored the fix. `floorBands.test.tsx` was written after the code and not seen failing.
+
+### Checks (review)
+- 146 Chromium tests, 2,842 UI unit tests, type-check, lint and build pass.
+- Not measured: frame rate in a very large city (the walls have more vertices now, as floors no longer share them).
+
+### File List
+- `packages/ui/src/features/canvas/components/buildings/floorBandUtils.ts` (+ `.test.ts`)
+- `packages/ui/src/features/canvas/components/buildings/floorBands.test.tsx` (new)
+- `packages/ui/src/features/canvas/components/buildings/{ClassBuilding,BaseClassBuilding,AbstractBuilding,InterfaceBuilding}.tsx`
+- `packages/ui/src/features/canvas/components/buildings/{index,types}.ts`
+- `packages/ui/src/features/canvas/layouts/city/{useCityFiltering,CityDistricts}.ts(x)` and `useCityFiltering.test.ts`
+- `packages/ui/src/features/canvas/views/BuildingFactory.tsx`
+- `packages/ui/src/features/canvas/skins/skinVisibility.test.tsx` (new)

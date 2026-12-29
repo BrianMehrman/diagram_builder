@@ -15,7 +15,7 @@ import { getBuildingConfig } from '../buildingGeometry'
 import { getDirectoryFromLabel, getDirectoryColor } from '../../views/colorUtils'
 import { getNodeFocusOpacity } from '../../views/focusUtils'
 import { sortMethodsByVisibility } from '../../views/methodUtils'
-import { getFloorCount, applyFloorBandColors, getMethodCount } from './floorBandUtils'
+import { getFloorCount, applyFloorBandColors, getBandCount, selectionGlow } from './floorBandUtils'
 import { useTransitMapStyle } from '../../hooks/useTransitMapStyle'
 import { useFocusedConnections } from '../../hooks/useFocusedConnections'
 import type { ClassBuildingProps } from './types'
@@ -51,22 +51,21 @@ export function ClassBuilding({
     [methods]
   )
 
-  const methodCount = sortedMethods?.length ?? getMethodCount(node)
+  const methodCount = getBandCount(node, sortedMethods)
   const floorCount = getFloorCount(methodCount > 0 ? methodCount : undefined)
 
   const geometry = useMemo(() => {
-    const geo = new THREE.BoxGeometry(width, height, depth, 1, floorCount, 1)
+    let geo: THREE.BufferGeometry = new THREE.BoxGeometry(width, height, depth, 1, floorCount, 1)
 
     // Apply floor band colors when method count is known (from sorted methods array or (node.metadata.properties?.methodCount as number | undefined))
     // Default to "public" coloring when individual method visibility data is unavailable (AC-4)
     if (methodCount > 0) {
-      const visibilities: Array<string | undefined> =
-        sortedMethods && sortedMethods.length > 0
-          ? sortedMethods.map((m) => m.metadata?.properties?.visibility as string | undefined)
-          : ([] as Array<string | undefined>).concat(
-              Array.from({ length: floorCount }, () => undefined)
-            )
-      applyFloorBandColors(geo, floorCount, visibilities, height)
+      // A floor without a method node (interface, older graph) gets the default colour
+      const visibilities = (sortedMethods ?? []).map(
+        (m) => m.metadata?.properties?.visibility as string | undefined
+      )
+      // The result is the geometry to use and dispose, the one given is disposed here
+      geo = applyFloorBandColors(geo, floorCount, visibilities, height)
     }
 
     return geo
@@ -75,6 +74,7 @@ export function ClassBuilding({
 
   const hasFloorBands = methodCount > 0
   const wall = useWall(node.id)
+  const glow = selectionGlow(hasFloorBands, color, 0.3)
 
   return (
     <group position={[position.x, position.y, position.z]}>
@@ -104,8 +104,8 @@ export function ClassBuilding({
         <meshStandardMaterial
           color={hasFloorBands ? '#ffffff' : color}
           vertexColors={hasFloorBands}
-          emissive={hovered ? '#f59e0b' : isSelected ? color : '#000000'}
-          emissiveIntensity={hovered ? 0.4 : isSelected ? 0.3 : 0}
+          emissive={hovered ? '#f59e0b' : isSelected ? glow.color : '#000000'}
+          emissiveIntensity={hovered ? 0.4 : isSelected ? glow.intensity : 0}
           roughness={config.material.roughness}
           metalness={config.material.metalness}
           opacity={(isFocusMode ? focusOpacity : transitStyle.opacity) * wall.opacity}

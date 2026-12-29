@@ -6,6 +6,7 @@ import { describe, it, expect, beforeEach } from 'vitest'
 import { renderHook } from '@testing-library/react'
 import { useCityFiltering } from './useCityFiltering'
 import { useCanvasStore } from '../../store'
+import { interiorGraph, symbolTier, toRealisticParseResult } from '../../interior/interiorFixtures'
 import type { DistrictLayout } from '../../layout/types'
 import type { IVMGraph, IVMNode, IVMEdge, Position3D } from '../../../../shared/types'
 
@@ -120,6 +121,47 @@ describe('useCityFiltering', () => {
       expect(result.current.internalNodes).toHaveLength(2)
       expect(result.current.externalNodes).toHaveLength(1)
       expect(result.current.externalNodes[0]!.id).toBe('ext')
+    })
+  })
+
+  describe('methodsByClass', () => {
+    const positions = new Map<string, Position3D>()
+
+    // reset() keeps the parse result of the test before
+    beforeEach(() => useCanvasStore.getState().clearWorkspaceData())
+
+    it('has the methods of each class when they are only in the full graph (the parse result)', () => {
+      // The city is laid out from the Symbol tier, which holds no methods
+      const layoutGraph = symbolTier(interiorGraph)
+      expect(layoutGraph.nodes.some((n) => n.type === 'method')).toBe(false)
+      useCanvasStore.getState().setParseResult(toRealisticParseResult(interiorGraph))
+
+      const { result } = renderHook(() => useCityFiltering(layoutGraph, positions, []))
+
+      const trio = result.current.methodsByClass.get('Trio')!
+      // Floor order: public at the bottom, then protected, then private
+      expect(trio.map((m) => m.id)).toEqual(['Trio.open', 'Trio.guarded', 'Trio.hidden'])
+      expect(result.current.methodsByClass.get('Single')).toHaveLength(1)
+      expect(result.current.methodsByClass.get('Empty')).toBeUndefined()
+    })
+
+    it('uses the graph it is given when no parse result is in the store (older graph, tests)', () => {
+      const { result } = renderHook(() => useCityFiltering(interiorGraph, positions, []))
+      expect(result.current.methodsByClass.get('Trio')).toHaveLength(3)
+    })
+
+    it('has no methods, and does not fail, for a graph without method nodes', () => {
+      const layoutGraph = symbolTier(interiorGraph)
+      const { result } = renderHook(() => useCityFiltering(layoutGraph, positions, []))
+      expect(result.current.methodsByClass.size).toBe(0)
+    })
+
+    it('keeps the internal nodes and the lookup on the layout graph', () => {
+      const layoutGraph = symbolTier(interiorGraph)
+      useCanvasStore.getState().setParseResult(toRealisticParseResult(interiorGraph))
+      const { result } = renderHook(() => useCityFiltering(layoutGraph, positions, []))
+      expect(result.current.nodeMap.size).toBe(layoutGraph.nodes.length)
+      expect(result.current.internalNodes).toHaveLength(layoutGraph.nodes.length)
     })
   })
 

@@ -18,7 +18,7 @@ export interface TypedBuildingProps {
  * Extended props for class-like buildings that support floor bands.
  */
 export interface ClassBuildingProps extends TypedBuildingProps {
-  methods?: IVMNode[]
+  methods?: readonly IVMNode[]
   encodingOptions?: EncodedHeightOptions
   /** True when this class/interface is inherited or implemented by other classes (Story 11-6/11-7). */
   isBaseClass?: boolean

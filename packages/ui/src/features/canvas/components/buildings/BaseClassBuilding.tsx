@@ -18,7 +18,7 @@ import { getBuildingConfig } from '../buildingGeometry'
 import { BASE_CLASS_COLOR, BASE_CLASS_EMISSIVE } from '../../views/colorUtils'
 import { getNodeFocusOpacity } from '../../views/focusUtils'
 import { sortMethodsByVisibility } from '../../views/methodUtils'
-import { getFloorCount, applyFloorBandColors, getMethodCount } from './floorBandUtils'
+import { getFloorCount, applyFloorBandColors, getBandCount, selectionGlow } from './floorBandUtils'
 import { useTransitMapStyle } from '../../hooks/useTransitMapStyle'
 import { useFocusedConnections } from '../../hooks/useFocusedConnections'
 import type { ClassBuildingProps } from './types'
@@ -56,20 +56,19 @@ export function BaseClassBuilding({
     [methods]
   )
 
-  const methodCount = sortedMethods?.length ?? getMethodCount(node)
+  const methodCount = getBandCount(node, sortedMethods)
   const floorCount = getFloorCount(methodCount > 0 ? methodCount : undefined)
 
   const geometry = useMemo(() => {
-    const geo = new THREE.BoxGeometry(width, height, depth, 1, floorCount, 1)
+    let geo: THREE.BufferGeometry = new THREE.BoxGeometry(width, height, depth, 1, floorCount, 1)
 
     if (methodCount > 0) {
-      const visibilities: Array<string | undefined> =
-        sortedMethods && sortedMethods.length > 0
-          ? sortedMethods.map((m) => m.metadata?.properties?.visibility as string | undefined)
-          : ([] as Array<string | undefined>).concat(
-              Array.from({ length: floorCount }, () => undefined)
-            )
-      applyFloorBandColors(geo, floorCount, visibilities, height)
+      // A floor without a method node (interface, older graph) gets the default colour
+      const visibilities = (sortedMethods ?? []).map(
+        (m) => m.metadata?.properties?.visibility as string | undefined
+      )
+      // The result is the geometry to use and dispose, the one given is disposed here
+      geo = applyFloorBandColors(geo, floorCount, visibilities, height)
     }
 
     return geo
@@ -78,10 +77,11 @@ export function BaseClassBuilding({
 
   const hasFloorBands = methodCount > 0
   const wall = useWall(node.id)
+  const glow = selectionGlow(hasFloorBands, BASE_CLASS_COLOR, 0.4)
 
   // Warm amber glow always present (even when not selected) — signals "foundational"
-  const emissiveColor = hovered ? '#fbbf24' : isSelected ? BASE_CLASS_COLOR : BASE_CLASS_EMISSIVE
-  const emissiveIntensity = hovered ? 0.5 : isSelected ? 0.4 : 0.15
+  const emissiveColor = hovered ? '#fbbf24' : isSelected ? glow.color : BASE_CLASS_EMISSIVE
+  const emissiveIntensity = hovered ? 0.5 : isSelected ? glow.intensity : 0.15
 
   return (
     <group position={[position.x, position.y, position.z]}>
