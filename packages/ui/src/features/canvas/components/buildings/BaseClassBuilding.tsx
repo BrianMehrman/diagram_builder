@@ -21,6 +21,7 @@ import { sortMethodsByVisibility } from '../../views/methodUtils'
 import { getFloorCount, applyFloorBandColors, getBandCount, selectionGlow } from './floorBandUtils'
 import { useTransitMapStyle } from '../../hooks/useTransitMapStyle'
 import { useFocusedConnections } from '../../hooks/useFocusedConnections'
+import { useFocusNodeId } from '../../hooks/useFocusNodeId'
 import type { ClassBuildingProps } from './types'
 import { LabelText } from '../labels/LabelText'
 
@@ -41,7 +42,8 @@ export function BaseClassBuilding({
   const isFocusMode = selectedNodeId !== null
   const focusOpacity = getNodeFocusOpacity(node.id, focusNodeId, directNodeIds, secondHopNodeIds)
 
-  const isSelected = selectedNodeId === node.id
+  // A selected method lights the building of its class; the method stays the selected node
+  const isSelected = useFocusNodeId() === node.id
   // Pass isBaseClass=true so the factory returns the wider footprint + stone material
   const config = useMemo(
     () => getBuildingConfig(node, encodingOptions, true),

@@ -29,6 +29,8 @@ import {
   isWireVisible,
   getWireColor,
   getWireMaterialType,
+  resolveWireLook,
+  type WireHighlight,
   WIRE_DASH_SIZE,
   WIRE_GAP_SIZE,
 } from '../views/wireUtils'
@@ -45,6 +47,8 @@ export interface OverheadWireProps {
   targetHeight: number
   /** Edge relationship type — drives color and line style. */
   edgeType: string
+  /** The state for the selected method or class; the default look when left out */
+  highlight?: WireHighlight
 }
 
 /** Number of points sampled along the bezier curve. */
@@ -64,6 +68,7 @@ export function OverheadWire({
   sourceHeight,
   targetHeight,
   edgeType,
+  highlight = 'default',
 }: OverheadWireProps) {
   const lodLevel = useCanvasStore((s) => s.lodLevel)
 
@@ -85,7 +90,14 @@ export function OverheadWire({
 
     const points = curve.getPoints(CURVE_SEGMENTS)
     const geometry = new THREE.BufferGeometry().setFromPoints(points)
-    const color = getWireColor(edgeType)
+    const { color, opacity } = resolveWireLook(
+      edgeType,
+      highlight,
+      getWireColor(edgeType),
+      WIRE_OPACITY
+    )
+    // A faint wire must not hide the others behind it through the depth buffer
+    const depthWrite = highlight !== 'dimmed'
     const materialType = getWireMaterialType(edgeType)
 
     let line: THREE.Line<THREE.BufferGeometry, THREE.LineBasicMaterial>
@@ -95,7 +107,8 @@ export function OverheadWire({
       const material = new THREE.LineDashedMaterial({
         color,
         transparent: true,
-        opacity: WIRE_OPACITY,
+        opacity,
+        depthWrite,
         dashSize: WIRE_DASH_SIZE,
         gapSize: WIRE_GAP_SIZE,
       })
@@ -106,13 +119,14 @@ export function OverheadWire({
       const material = new THREE.LineBasicMaterial({
         color,
         transparent: true,
-        opacity: WIRE_OPACITY,
+        opacity,
+        depthWrite,
       })
       line = new THREE.Line(geometry, material)
     }
 
     return line
-  }, [sourcePosition, targetPosition, sourceHeight, targetHeight, edgeType])
+  }, [sourcePosition, targetPosition, sourceHeight, targetHeight, edgeType, highlight])
 
   const arrowObject = useMemo(() => {
     const dx = targetPosition.x - sourcePosition.x
@@ -133,11 +147,17 @@ export function OverheadWire({
     const tip = new THREE.Vector3(targetPosition.x, targetHeight, targetPosition.z)
 
     const coneGeometry = new THREE.ConeGeometry(ARROW_RADIUS, ARROW_HEIGHT, 6)
-    const color = getWireColor(edgeType)
+    const { color, opacity } = resolveWireLook(
+      edgeType,
+      highlight,
+      getWireColor(edgeType),
+      WIRE_OPACITY
+    )
     const coneMaterial = new THREE.MeshBasicMaterial({
       color,
       transparent: true,
-      opacity: WIRE_OPACITY,
+      opacity,
+      depthWrite: highlight !== 'dimmed',
     })
     const cone = new THREE.Mesh(coneGeometry, coneMaterial)
 
@@ -149,7 +169,7 @@ export function OverheadWire({
     cone.position.copy(tip).addScaledVector(tangent, ARROW_HEIGHT / 2)
 
     return cone
-  }, [sourcePosition, targetPosition, sourceHeight, targetHeight, edgeType])
+  }, [sourcePosition, targetPosition, sourceHeight, targetHeight, edgeType, highlight])
 
   useDispose(lineObject.geometry)
   useDispose(lineObject.material)

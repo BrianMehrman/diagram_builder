@@ -229,9 +229,8 @@ test.describe('Interiors @P1', () => {
       }
       const method = await shot(await page.evaluate(() => window.__canvasStore!().selectedNodeId))
       expect(await page.evaluate(() => window.__canvasStore!().selectedNodeId)).toMatch(/badge$/)
-      // The garden marks the plant of a selected method as if the plant were selected. The city
-      // does not mark the building, so there the city with nothing selected is the reference.
-      const undimmed = await shot(skin === 'gardener' ? await idOfClass(page, 'Invoice') : null)
+      // Both skins mark the building or plant of a selected method as if it were selected itself
+      const undimmed = await shot(await idOfClass(page, 'Invoice'))
       // Nothing of the city is the selected node: all of it is dimmed
       const dimmed = await shot('no-such-node')
       await testInfo.attach(`home-after-method-${skin}`, { body: method, contentType: 'image/png' })

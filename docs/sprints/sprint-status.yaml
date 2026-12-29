@@ -290,7 +290,7 @@ development_status:
   # Epic 14-B: Call Graph Navigation (needs 12.5-6)
   14-4-edge-index-utility: review  # Lookup of the edges of a node, cached per graph; used from 14-5 on - COMPLETE (2026-12-29)
   14-5-call-relationship-panel: review  # What a method or class calls and who calls it, each entry selects and flies - COMPLETE (2026-12-29)
-  14-6-call-edge-canvas-highlighting: ready-for-dev
+  14-6-call-edge-canvas-highlighting: review  # Calls of the selection in cyan, the rest dimmed, in both skins; a selected method lights its building - COMPLETE (2026-12-29)
   14-7-call-node-navigation: ready-for-dev
   # Epic 14-C: Ambient Visibility Encoding
   14-8-visibility-color-constants: review  # One palette for floor bands, rooms, leaf clusters and the method list - COMPLETE (2026-12-29)

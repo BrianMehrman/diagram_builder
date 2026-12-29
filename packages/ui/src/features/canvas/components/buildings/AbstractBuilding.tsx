@@ -22,6 +22,7 @@ import { sortMethodsByVisibility } from '../../views/methodUtils'
 import { getFloorCount, applyFloorBandColors, getBandCount, selectionGlow } from './floorBandUtils'
 import { useTransitMapStyle } from '../../hooks/useTransitMapStyle'
 import { useFocusedConnections } from '../../hooks/useFocusedConnections'
+import { useFocusNodeId } from '../../hooks/useFocusNodeId'
 import type { ClassBuildingProps } from './types'
 import { LabelText } from '../labels/LabelText'
 
@@ -43,7 +44,8 @@ export function AbstractBuilding({
   const isFocusMode = selectedNodeId !== null
   const focusOpacity = getNodeFocusOpacity(node.id, focusNodeId, directNodeIds, secondHopNodeIds)
 
-  const isSelected = selectedNodeId === node.id
+  // A selected method lights the building of its class; the method stays the selected node
+  const isSelected = useFocusNodeId() === node.id
   const config = useMemo(() => getBuildingConfig(node, encodingOptions), [node, encodingOptions])
   const { width, height } = config.geometry
   const directory = getDirectoryFromLabel(node.metadata.label)

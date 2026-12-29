@@ -1,6 +1,6 @@
 # Story 14.6: Call Edge Canvas Highlighting
 
-Status: ready-for-dev
+Status: review
 
 ## Story
 
@@ -62,16 +62,17 @@ Why this is the simplest design: the store has no room, the data is derived from
 
 ## Acceptance Criteria
 
-- **AC-1:** Selecting a `method` or `class` that has calls: the wires/vines of its calls are `highlighted` (cyan `#22d3ee`, full opacity) and all other overhead edges are `dimmed` (opacity 0.12)
-- **AC-2:** For a selected class, the calls of its methods count too (same rule as 14-5); calls between its own methods do not
-- **AC-3:** Selecting anything else, selecting nothing, or a method with no calls: every edge is `default` (unchanged look)
-- **AC-4:** The match works on the Symbol-tier graph: a call from `ClassA.run` to `ClassB.go` highlights the drawn edge `ClassA → ClassB`; a call from a top-level function highlights the edge from that function; a call from top-level code highlights the edge from the file
-- **AC-5:** Only the overhead layer changes. Underground pipes/roots, ground shadows, ground paths in the garden and indicators are untouched
-- **AC-6:** **Both skins:** the architect draws `OverheadWire` with the highlight, the gardener draws vines with the same colour and opacities. A test for each skin draws the same fixture, selects a method, and checks from the scene that a highlighted line has the highlight colour and the others have the dimmed opacity. A second test checks both skins give the same set of highlighted edge ids (take it from `highlightOf`)
-- **AC-7:** Changing the selection does not grow the vines again (the memo on the placed edges is unchanged) and does not rebuild the layout
-- **AC-8:** `store.ts` is not changed (500 lines or fewer); `skinConformance.test.tsx` and the existing `OverheadWire` tests pass unchanged
-- **AC-9:** `resolveWireLook` and `callHighlight` are pure and tested without React or Three.js
-- **AC-10:** No `any`; tests next to the source; files ≤ 500 lines (`GardenerOverhead.tsx` is about 170 lines now)
+- [x] **AC-1:** Selecting a `method` or `class` that has calls: the wires/vines of its calls are `highlighted` (cyan `#22d3ee`, full opacity) and all other overhead edges are `dimmed` (opacity 0.12)
+- [x] **AC-2:** For a selected class, the calls of its methods count too (same rule as 14-5); calls between its own methods do not
+- [x] **AC-3:** Selecting anything else, selecting nothing, or a method with no calls: every edge is `default` (unchanged look)
+- [x] **AC-4:** The match works on the Symbol-tier graph: a call from `ClassA.run` to `ClassB.go` highlights the drawn edge `ClassA → ClassB`; a call from a top-level function highlights the edge from that function; a call from top-level code highlights the edge from the file
+- [x] **AC-5:** Only the overhead layer changes. Underground pipes/roots, ground shadows, ground paths in the garden and indicators are untouched
+- [x] **AC-6:** **Both skins:** the architect draws `OverheadWire` with the highlight, the gardener draws vines with the same colour and opacities. A test for each skin draws the same fixture, selects a method, and checks from the scene that a highlighted line has the highlight colour and the others have the dimmed opacity. A second test checks both skins give the same set of highlighted edge ids (take it from `highlightOf`)
+- [x] **AC-7:** Changing the selection does not grow the vines again (the memo on the placed edges is unchanged) and does not rebuild the layout
+- [x] **AC-8:** `store.ts` is not changed (500 lines or fewer); `skinConformance.test.tsx` and the existing `OverheadWire` tests pass unchanged
+- [x] **AC-9:** `resolveWireLook` and `callHighlight` are pure and tested without React or Three.js
+- [x] **AC-11** (added by the owner, 2026-12-29): Selecting a method highlights the building of its class in the city, with the same glow as when the class itself is selected. The garden already does this with its tree. The method stays the selected node; a test for each skin checks it
+- [x] **AC-10:** No `any`; tests next to the source; files ≤ 500 lines (`GardenerOverhead.tsx` is about 170 lines now)
 
 ---
 
@@ -79,20 +80,23 @@ Why this is the simplest design: the store has no room, the data is derived from
 
 Each task starts with the failing test.
 
-### Task 1: `resolveWireLook` and the constants (AC: 1, 3, 9)
+### Task 1: `resolveWireLook` and the constants (AC: 1, 3, 9) — done
 Test the three states for `calls` and `composes`. Implement in `wireUtils.ts`.
 
-### Task 2: `callHighlight` (AC: 1–4, 9)
+### Task 2: `callHighlight` (AC: 1–4, 9) — done
 Tests with real shapes: method → method of another class; method called by a function; class with two methods that call out; internal call ignored; a `file` source; a selected `interface` → `null`; no edges → `null`; unknown id → `null`. Use `createGraph` from `skins/conformanceFixtures.ts` for the shapes but build a **separate fixture** (adding methods or edges to `conformanceGraph` would change the counts of the other tests).
 
-### Task 3: `highlightOf` in `useOverheadEdges` (AC: 1, 3, 4, 7)
+### Task 3: `highlightOf` in `useOverheadEdges` (AC: 1, 3, 4, 7) — done
 Test the hook with the store: select a method → the edge of its class pair is `highlighted` and another is `dimmed`; deselect → all `default`.
 
-### Task 4: Architect (AC: 5, 6)
+### Task 4: Architect (AC: 5, 6) — done
 Add the prop to `OverheadWire`, pass it in `CitySky`. Scene test in `skinCallHighlight.test.tsx` for the architect.
 
-### Task 5: Gardener (AC: 5–7)
+### Task 5: Gardener (AC: 5–7) — done
 Split the vine batches by (type, state). Scene test for the gardener, and the equal-set test.
+
+### Task 6: The building of a selected method (AC: 11) — done
+The buildings compare `selectedNodeId` with their own id, so a method never matches. Compare the focus node (`useFocusNodeId()`) instead.
 
 ---
 
@@ -100,3 +104,49 @@ Split the vine batches by (type, state). Scene test for the gardener, and the eq
 
 - Colours in the garden: vines are green-ish (`#a3d65c`); cyan stands out on them, so one highlight colour is used for both skins.
 - A drawn edge whose dominant type is not `calls` (for example a class pair with more `extends` than `calls`) is drawn underground (unless it is an edge of the selected node, which is always drawn) and gets the same state rules as any drawn edge: highlighted when it is in the call match, dimmed otherwise.
+
+---
+
+## Dev Agent Record
+
+### Completion Notes (2026-12-29)
+
+- `callHighlight` (pure, `hooks/callHighlight.ts`) maps both ends of every `calls` edge of the selected method (or class and its methods) to the Symbol tier (method → `parentId`) and returns `{ edgeIds, pairs }`. Calls inside the selected class are dropped; a pair of one node with itself is not kept; if no pair is left (a method that only calls inside its class) the result is `null`, so nothing dims.
+- `useOverheadEdges` returns `highlightOf(edge)`: `highlighted` when the drawn edge id is in `edgeIds` (views that keep raw edges) or `source->target` is in `pairs` (aggregated edges), `dimmed` otherwise, `default` when there is no highlight. The function is a `useCallback` over a `useMemo` on the full graph, the edge index and the selected id, so it is stable while those stay; camera moves do not touch it.
+- `wireUtils.ts`: `CALL_HIGHLIGHT_COLOR`, `HIGHLIGHT_OPACITY`, `DIMMED_OPACITY`, `WireHighlight`, `resolveWireLook`. Both skins use them.
+- Architect: `OverheadWire` takes `highlight`; line and arrow cone get the look from `resolveWireLook`; both are rebuilt (and the old ones disposed) when the state changes. Dimmed ones use `depthWrite: false`. `transparent` was already `true`, the default look is unchanged.
+- Gardener: `growVine` stays memoised on the placed edges (`grown`); a second memo groups the vines by `(type, state)`. `VinesOfType` has a fixed state (it is in the key), so `transparent` never changes on a material. Only dimmed groups are transparent with `depthWrite` off; default and highlighted groups look as before (highlighted: cyan, opacity 1). `Paths` and `GroundShadow` are untouched.
+- AC-11: `ClassBuilding`, `BaseClassBuilding` and `AbstractBuilding` compute `isSelected` from `useFocusNodeId()` (the class of a selected method, else the selected node) instead of `selectedNodeId === node.id`. I used `useFocusNodeId` and not the `focusNodeId` of `useFocusedConnections`: that one keeps the method as focus when the given graph holds the method. `selectionGlow` and the hover glow are unchanged.
+- `InterfaceBuilding` is unchanged: the parser creates method nodes for classes only (`graph-builder.ts`); the methods of an interface are names in its metadata, so no method node has an interface as parent.
+- LOD 4: `useCityLayout` calls `getView({ baseTier: Symbol, focalNodeId })` without constraints, so no focal pruning happens and the graph is the Symbol tier, which has no methods (the tier materializer cuts them). The method is therefore not in the layout graph at LOD 4. Tests at LOD 4 (building glow in both skins, wires/vines, and `highlightOf` with a raw edge id with method ends) pass. A hand-made graph that held the method would still be handled by the building glow; the dimming by `useFocusedConnections` would not (existing behaviour, not changed).
+- Tests must set `lodManualOverride`: without it `useLodCalculator` sets LOD 5 on the first frame whatever the test sets.
+- `skinFocus.test.tsx`: its fixture had a raw call that starts at a class, which the parser never makes. With the highlight, class and method then differ in the look of that wire. The coordinator made the edge a `composes` edge; the comparison is as strict as before.
+
+### Test-first record
+
+- `wireUtils.test.ts`: `resolveWireLook` and the constants failed first (not exported). `useOverheadEdges.test.ts`: 9 tests failed first (no `highlightOf`). `skinBuildingGlow.test.tsx`: the 6 architect tests failed first (method selection did not light the building); the gardener ones passed from the start, which checks the tree still glows. `callHighlight.test.ts` was written together with the module; one test failed first for a self pair (`ClassA->ClassA`), which led to dropping self pairs.
+
+### Checks
+
+- All 2,913 UI unit tests, type-check, lint and the build pass. Seen in the browser with a real import, in both skins.
+
+### File List
+
+- `packages/ui/src/features/canvas/hooks/callHighlight.ts` (new)
+- `packages/ui/src/features/canvas/hooks/callHighlight.test.ts` (new)
+- `packages/ui/src/features/canvas/views/wireUtils.ts`
+- `packages/ui/src/features/canvas/views/wireUtils.test.ts`
+- `packages/ui/src/features/canvas/layouts/city/useOverheadEdges.ts`
+- `packages/ui/src/features/canvas/layouts/city/useOverheadEdges.test.ts` (new)
+- `packages/ui/src/features/canvas/layouts/city/CitySky.tsx`
+- `packages/ui/src/features/canvas/components/OverheadWire.tsx`
+- `packages/ui/src/features/canvas/skins/gardener/GardenerOverhead.tsx`
+- `packages/ui/src/features/canvas/components/buildings/ClassBuilding.tsx`
+- `packages/ui/src/features/canvas/components/buildings/BaseClassBuilding.tsx`
+- `packages/ui/src/features/canvas/components/buildings/AbstractBuilding.tsx`
+- `packages/ui/src/features/canvas/skins/callHighlightFixtures.ts` (new)
+- `packages/ui/src/features/canvas/skins/skinCallHighlight.test.tsx` (new)
+- `packages/ui/src/features/canvas/skins/skinBuildingGlow.test.tsx` (new)
+- `packages/ui/src/features/canvas/skins/skinFocus.test.tsx`
+- `tests/e2e/interiors.spec.ts` (a selected method now looks like its selected class in the city too)
+- `docs/epics/epic-14/stories/14-6-call-edge-canvas-highlighting.md`

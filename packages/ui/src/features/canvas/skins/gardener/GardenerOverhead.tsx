@@ -2,7 +2,7 @@
  * GardenerOverhead
  *
  * Calls as vines from plant to plant. The city decides which edges are visible; here they only
- * look different. All vines of one type are drawn together.
+ * look different. The vines of one type and one highlight state are drawn together.
  */
 
 import { useMemo } from 'react'
@@ -14,7 +14,12 @@ import { EdgeTypeLabel } from '../../layouts/city/EdgeTypeLabel'
 import { getNodeRooftopY, useOverheadEdges } from '../../layouts/city/useOverheadEdges'
 import { useCanvasStore } from '../../store'
 import { useFocusNodeId } from '../../hooks/useFocusNodeId'
-import { getWireMaterialType, isWireVisible } from '../../views/wireUtils'
+import {
+  getWireMaterialType,
+  isWireVisible,
+  resolveWireLook,
+  type WireHighlight,
+} from '../../views/wireUtils'
 import type { IVMEdge, IVMNode, Position3D } from '../../../../shared/types'
 import type { SkinLayerProps } from '../types'
 import { edgeRandom, growVine, type Vine, type VinePart } from './edgeCurves'
@@ -46,7 +51,7 @@ interface PlacedEdge {
 }
 
 export function GardenerOverhead({ graph }: SkinLayerProps) {
-  const { edges, positions, nodeMap } = useOverheadEdges(graph)
+  const { edges, positions, nodeMap, highlightOf } = useOverheadEdges(graph)
   const lodLevel = useCanvasStore((s) => s.lodLevel)
   const focusNodeId = useFocusNodeId()
   const { rootPath } = graph.metadata
@@ -66,24 +71,42 @@ export function GardenerOverhead({ graph }: SkinLayerProps) {
       }),
     [edges, positions, nodeMap]
   )
-  const vinesByType = useMemo(() => {
-    const groups = new Map<string, Vine[]>()
-    for (const { edge, from, to } of placed) {
-      const { type, source, target } = edge
-      const isKnotted = getWireMaterialType(type) === 'dashed'
-      const vine = growVine(from, to, isKnotted, edgeRandom(type, source, target, rootPath))
-      const group = groups.get(type)
-      if (group) group.push(vine)
-      else groups.set(type, [vine])
+  // Grown on the placed edges only: a new selection must not grow them again
+  const grown = useMemo(
+    () =>
+      placed.map(({ edge, from, to }) => {
+        const { type, source, target } = edge
+        const isKnotted = getWireMaterialType(type) === 'dashed'
+        return {
+          edge,
+          vine: growVine(from, to, isKnotted, edgeRandom(type, source, target, rootPath)),
+        }
+      }),
+    [placed, rootPath]
+  )
+  const vineGroups = useMemo(() => {
+    const groups = new Map<string, { type: string; state: WireHighlight; vines: Vine[] }>()
+    for (const { edge, vine } of grown) {
+      const state = highlightOf(edge)
+      const key = `${edge.type}|${state}`
+      const group = groups.get(key)
+      if (group) group.vines.push(vine)
+      else groups.set(key, { type: edge.type, state, vines: [vine] })
     }
     return [...groups]
-  }, [placed, rootPath])
+  }, [grown, highlightOf])
 
   if (!isWireVisible(lodLevel)) return null
   return (
     <group name="vines">
-      {vinesByType.map(([type, vines]) => (
-        <VinesOfType key={type} vines={vines} color={COLORS[type] ?? DEFAULT_COLOR} />
+      {vineGroups.map(([key, { type, state, vines }]) => (
+        <VinesOfType
+          key={key}
+          vines={vines}
+          state={state}
+          color={COLORS[type] ?? DEFAULT_COLOR}
+          edgeType={type}
+        />
       ))}
       <Paths placed={placed} />
       {placed.map(({ edge, from, to }) =>
@@ -110,7 +133,18 @@ function toLeaf({ position, direction }: VinePart, size: number, color: string):
   }
 }
 
-function VinesOfType({ vines, color }: { vines: Vine[]; color: string }) {
+interface VinesOfTypeProps {
+  vines: Vine[]
+  state: WireHighlight
+  /** The colour of the type; a highlight has its own */
+  color: string
+  edgeType: string
+}
+
+/** The state of a group never changes (it is part of the key), so the material flags are fixed */
+function VinesOfType({ vines, state, color: baseColor, edgeType }: VinesOfTypeProps) {
+  const { color, opacity } = resolveWireLook(edgeType, state, baseColor, 1)
+  const isDimmed = state === 'dimmed'
   const pieces = useMemo(() => vines.flatMap((vine) => vine.pieces), [vines])
   const leaves = useMemo(
     () =>
@@ -131,12 +165,20 @@ function VinesOfType({ vines, color }: { vines: Vine[]; color: string }) {
   )
   return (
     <>
-      <Line segments points={pieces} color={color} lineWidth={VINE_WIDTH} />
+      <Line
+        segments
+        points={pieces}
+        color={color}
+        lineWidth={VINE_WIDTH}
+        transparent={isDimmed}
+        opacity={opacity}
+        depthWrite={!isDimmed}
+      />
       <InstancedBatch geometry={LEAF} instances={leaves}>
-        <meshBasicMaterial />
+        <meshBasicMaterial transparent={isDimmed} opacity={opacity} depthWrite={!isDimmed} />
       </InstancedBatch>
       <InstancedBatch geometry={KNOT} instances={knots}>
-        <meshBasicMaterial />
+        <meshBasicMaterial transparent={isDimmed} opacity={opacity} depthWrite={!isDimmed} />
       </InstancedBatch>
     </>
   )
