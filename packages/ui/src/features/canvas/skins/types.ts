@@ -51,8 +51,11 @@ export interface SkinTexts {
   indicators: Record<AtmosphereOverlayKey, { label: string; description: string }>
   /** The legend of the edges above the ground */
   overhead: { title: string; calls: string; composes: string }
-  /** The legend of the method colours: its title, and where they are drawn */
-  visibility: { title: string; where: string }
+  /**
+   * The legend of the method colours: its title, where they are drawn, and the row of the
+   * constructor, which has a colour of its own only where the skin draws single methods
+   */
+  visibility: { title: string; where: string; constructorLabel: string }
 }
 
 /**

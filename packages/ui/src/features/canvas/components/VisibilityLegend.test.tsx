@@ -15,7 +15,7 @@ const ROWS = [
   ['Public', 'public'],
   ['Protected', 'protected'],
   ['Private', 'private'],
-  ['Constructor', 'constructor'],
+  ['Constructor (rooms only)', 'constructor'],
 ] as const
 
 function dotOf(label: string): HTMLElement {
@@ -73,7 +73,7 @@ describe('VisibilityLegend', () => {
       ['Public', method('a', 'public')],
       ['Protected', method('b', 'protected')],
       ['Private', method('c', 'private')],
-      ['Constructor', method('constructor', 'public')],
+      ['Constructor (rooms only)', method('constructor', 'public')],
     ]
     for (const [label, m] of cases) {
       probe.style.color = methodColor(m)
@@ -86,6 +86,8 @@ describe('VisibilityLegend', () => {
     screen.getByText('Floors and rooms')
     act(() => useCanvasStore.getState().setActiveSkin('gardener'))
     screen.getByText('Leaf clusters inside a tree')
+    // A floor shows the visibility of a constructor; in the garden every cluster of one is green
+    screen.getByText('Constructor')
     expect(screen.queryByText('Floors and rooms')).toBeNull()
   })
 })

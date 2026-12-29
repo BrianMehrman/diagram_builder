@@ -56,7 +56,7 @@ Same markup as the overhead legend in `LayerToggle` (`mt-2 border-t border-gray-
 ## Acceptance Criteria
 
 - [x] **AC-1:** In the city layout, `LayerToggle` shows a "Method Visibility" section below the overhead legend, with the skin's own `where` line
-- [x] **AC-2:** Four rows: public (blue), protected (amber), private (gray), constructor (green); each a dot and a label
+- [x] **AC-2** (label of the constructor changed by the owner on 2026-12-29: "Constructor (rooms only)" in the city, because a floor shows the visibility of a constructor; "Constructor" in the garden): Four rows: public (blue), protected (amber), private (gray), constructor (green); each a dot and a label
 - [x] **AC-3:** No static row
 - [x] **AC-4:** Dot colours come from `VISIBILITY_HEX`; the component has no hex literal
 - [x] **AC-5:** **Both skins:** with the architect skin the `where` line says floors and rooms; with the gardener skin it says leaf clusters inside a tree. The four rows and their colours are the same in both. A render test sets each skin (`setActiveSkin`) and checks the text
@@ -96,11 +96,10 @@ Render tests in `LayerToggle.legend.test.tsx`: city layout shows it; basic3d doe
 - `SkinTexts.visibility { title, where }` added; architect says "Floors and rooms", gardener "Leaf clusters inside a tree" (text kept as in the story).
 - `VisibilityLegend` reads `useSkin().texts.visibility`, shows an `h3` and a `ul` named by it (`aria-labelledby`), four rows (Public, Protected, Private, Constructor) with an `aria-hidden` `●` dot coloured from `VISIBILITY_HEX`. Only the dot is coloured; the label is `text-gray-400`. The heading and the `where` line are `text-gray-400` (the overhead legend uses `text-gray-500`; one step lighter for the dark panel).
 - `LayerToggle` renders it after the overhead legend when `activeLayout === 'city'`; it never reads `viewMode`.
-- **The legend is not fully true to what is drawn (not changed, as asked):**
+- **What the floors draw differs from the rooms for a constructor.** The drawing stays; the row says "Constructor (rooms only)" in the city (`SkinTexts.visibility.constructorLabel`). In detail:
   - Floors (`floorBandUtils.ts`, `applyFloorBandColors`) colour a floor by the method node's `properties.visibility` only, with keys public/private/protected/static. A constructor whose visibility is `public` (or unset) gets a **blue** floor, while its room and leaf cluster (`methodColor`) are **green**. A constructor floor is green only if the visibility value were the word `constructor`, which the parser is not known to set.
   - Likewise a method with `isStatic: true` and visibility `private` has a gray floor but a violet room/cluster (`methodColor` checks `isStatic` first). Static is not in the legend, so this only shows as an unexplained violet.
   - Rooms (`MethodRoom`) and leaf clusters (`GardenerInterior`) both use `methodColor`, so they match the legend for all four kinds (test AC-9 compares them).
-  - So "Floors and rooms" is true for public, protected and private floors, but not for the constructor row on a floor.
 - Other tests that render `LayerToggle`: `indicatorControls.test.tsx` and `viewModeControls.test.tsx` (use `getByText('Overhead Wires')` etc.; unaffected, pass); `RightPanel.test.tsx` and the WorkspacePage tests do not count headings or lists, and pass. e2e `tests/e2e/right-panel-controls.spec.ts` only looks for the heading "Tools" by role name; the new `h3` "Method Visibility" does not match that.
 
 ### Checks

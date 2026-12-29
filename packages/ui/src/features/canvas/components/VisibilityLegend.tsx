@@ -7,15 +7,14 @@ import { useId } from 'react'
 import { useSkin } from '../skins'
 import { VISIBILITY_HEX, type VisibilityKey } from '../visibilityPalette'
 
-const ROWS: ReadonlyArray<{ key: VisibilityKey; label: string }> = [
-  { key: 'public', label: 'Public' },
-  { key: 'protected', label: 'Protected' },
-  { key: 'private', label: 'Private' },
-  { key: 'constructor', label: 'Constructor' },
-]
-
 export function VisibilityLegend() {
-  const { title, where } = useSkin().texts.visibility
+  const { title, where, constructorLabel } = useSkin().texts.visibility
+  const rows: ReadonlyArray<{ key: VisibilityKey; label: string }> = [
+    { key: 'public', label: 'Public' },
+    { key: 'protected', label: 'Protected' },
+    { key: 'private', label: 'Private' },
+    { key: 'constructor', label: constructorLabel },
+  ]
   const headingId = useId()
 
   return (
@@ -25,7 +24,7 @@ export function VisibilityLegend() {
       </h3>
       <p className="text-xs text-gray-400 mb-1">{where}</p>
       <ul aria-labelledby={headingId} className="flex flex-col gap-0.5">
-        {ROWS.map(({ key, label }) => (
+        {rows.map(({ key, label }) => (
           <li key={key} className="flex items-center gap-1.5 text-xs text-gray-400">
             <span style={{ color: VISIBILITY_HEX[key] }} aria-hidden="true">
               ●

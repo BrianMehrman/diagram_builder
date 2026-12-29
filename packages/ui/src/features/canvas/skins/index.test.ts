@@ -37,10 +37,12 @@ describe('visibility legend texts', () => {
     expect(architectSkin.texts.visibility).toEqual({
       title: 'Method Visibility',
       where: 'Floors and rooms',
+      constructorLabel: 'Constructor (rooms only)',
     })
     expect(gardenerSkin.texts.visibility).toEqual({
       title: 'Method Visibility',
       where: 'Leaf clusters inside a tree',
+      constructorLabel: 'Constructor',
     })
   })
 })
