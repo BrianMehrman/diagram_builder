@@ -1,4 +1,5 @@
 import type { FilePlot } from '../../components/FilePlots'
+import { shownDistrictId } from '../../layout/engines/layoutKeys'
 import type { DistrictLayout } from '../../layout/types'
 import type { IVMNode, Position3D } from '../../../../shared/types'
 
@@ -16,7 +17,7 @@ export function placeNodes(
   const plots: FilePlot[] = []
   const placed: PlacedNode[] = []
   for (const district of districts) {
-    const color = colorOf(district.id)
+    const color = colorOf(shownDistrictId(district.id))
     for (const block of district.blocks) {
       plots.push({ block, color })
       for (const { nodeId, localPosition } of block.children) {

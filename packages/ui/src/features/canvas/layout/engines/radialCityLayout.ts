@@ -96,8 +96,10 @@ export class RadialCityLayoutEngine implements LayoutEngine {
 
     const positions = new Map<string, Position3D>()
     const districts = new Map<string, DistrictLayout>()
-    for (const { key, fileId, district, depth, children } of contents.plots) {
+    for (const { key, fileId, depth, children } of contents.plots) {
       const plot = plan.plots.get(key)
+      // The district of the plot: a root file may stand in an extra district of the root (14-13)
+      const district = plot?.district ?? ''
       const area = plan.districts.get(district)
       if (!plot || !area) continue
 

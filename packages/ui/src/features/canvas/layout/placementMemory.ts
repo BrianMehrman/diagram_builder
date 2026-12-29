@@ -24,7 +24,8 @@ import {
   type PlotInput,
 } from './engines/districtPlacement'
 import type { LibrarySpot } from './engines/externalZones'
-import { compareKeys, TOP_FOLDER } from './engines/layoutKeys'
+import { compareKeys, isRootOverflow, TOP_FOLDER } from './engines/layoutKeys'
+import { placeInNewOverflow, splitRootFiles } from './centerOverflow'
 
 export { PLACEMENT_VERSION }
 
@@ -327,6 +328,13 @@ export function planFromMemory(
     if (members) members.push(file)
     else folders.set(file.district, [file])
   }
+  // Root files that are remembered outside the center belong to an extra district of the root
+  const root = splitRootFiles(folders.get(TOP_FOLDER) ?? [], remembered, areas)
+  if (root.overflow.size > 0) {
+    if (root.stay.length > 0) folders.set(TOP_FOLDER, root.stay)
+    else folders.delete(TOP_FOLDER)
+    for (const [id, members] of root.overflow) folders.set(id, members)
+  }
   const ordered = [...folders].sort(([a], [b]) => compareKeys(a, b))
 
   // First all files that stay, so that new ones can go close to them, whatever their folder
@@ -368,6 +376,8 @@ export function planFromMemory(
 
   const districts = new Map<string, DistrictArea>([[TOP_FOLDER, center]])
   const outside: PlotInput[][] = []
+  /** Root files that have no room on their ground: the center, or an extra district of the root */
+  const spill: PlotInput[] = []
   for (const [id, members] of ordered) {
     const ground = grounds.get(id)
     const area = areas.get(id)
@@ -375,6 +385,10 @@ export function planFromMemory(
     for (const file of (hasRoom && waiting.get(id)) || []) {
       const plot = ground?.findPlace(file.size, targetOf(file))
       if (!plot) {
+        if (id === TOP_FOLDER || isRootOverflow(id)) {
+          spill.push(file)
+          continue
+        }
         hasRoom = false
         break
       }
@@ -384,8 +398,6 @@ export function planFromMemory(
     if (hasRoom && area) {
       districts.set(id, area)
     } else {
-      // The center cannot go outside
-      if (id === TOP_FOLDER) return null
       for (const { key } of members) placed.delete(key)
       outside.push(members)
     }
@@ -396,6 +408,22 @@ export function planFromMemory(
     const { plots, area } = placeFolder(members, coupling, { ...ring, arcStart })
     districts.set(members[0]?.district ?? '', area)
     for (const [key, plot] of plots) placed.set(key, plot)
+  }
+
+  // Spilled root files: free room in an extra district first, then a new one behind all others
+  const homeless = spill.filter((file) => {
+    for (const [id, ground] of grounds) {
+      const plot =
+        isRootOverflow(id) && districts.has(id) ? ground.findPlace(file.size, targetOf(file)) : null
+      if (!plot) continue
+      ground.add(file.key, plot)
+      placed.set(file.key, plot)
+      return false
+    }
+    return true
+  })
+  for (const [key, plot] of placeInNewOverflow(homeless, coupling, districts, ringFor)) {
+    placed.set(key, plot)
   }
   return { plots: placed, districts }
 }

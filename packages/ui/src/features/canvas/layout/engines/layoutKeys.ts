@@ -64,3 +64,16 @@ export function sortNodesForLayout(
     .sort((a, b) => compareKeys(a.path, b.path) || compareKeys(a.id, b.id))
     .map(({ node }) => node)
 }
+
+/**
+ * Id of the extra district for root files that do not fit the center (14-13). It is a district
+ * of its own on the outermost ring, and shows as the root. A file path never has `//` after a
+ * dot, so no real folder has this id.
+ */
+export const ROOT_OVERFLOW = './/overflow'
+
+/** True for the extra districts of the root: the first, and the later ones (`.//overflow2`) */
+export const isRootOverflow = (id: string): boolean => id.startsWith(ROOT_OVERFLOW)
+
+/** The id to show and color: an extra district of the root is the root */
+export const shownDistrictId = (id: string): string => (isRootOverflow(id) ? TOP_FOLDER : id)

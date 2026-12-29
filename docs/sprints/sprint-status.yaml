@@ -299,7 +299,7 @@ development_status:
   # Epic 14-D: Follow-ups from the Epic 13 review
   14-11-latest-codebase-click-wins: review  # The last click or finished import decides the city, whoever answers last - COMPLETE (2026-12-29)
   14-12-placement-server-hardening: review  # Server keeps only placements the app can use, editors and above save, failed saves are tried again; deploy the API before the UI - COMPLETE (2026-12-29)
-  14-13-stable-city-for-big-new-file: ready-for-dev  # A large new root file in a small repository plans the whole city again (finding 5, low, proved)
+  14-13-stable-city-for-big-new-file: review  # A big new root file goes to an extra district of the root on the outer ring, so no known file moves - COMPLETE (2026-12-29)
   14-14-store-every-city: review  # ringFor measures a new folder as it places it, and a city too large to remember is said once - COMPLETE (2026-12-29)
   14-15-huge-files-stay-readable: ready-for-dev  # Thousands of constants overlap; thousands of methods draw as many rooms (finding 8, low)
 
