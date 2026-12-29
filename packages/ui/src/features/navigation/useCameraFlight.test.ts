@@ -200,6 +200,22 @@ describe('useCameraFlight', () => {
     expect(cameraTarget).toEqual(targetPosition)
   })
 
+  it.each([
+    ['another node', 'other'],
+    ['nothing', null],
+  ])('keeps the choice when %s is selected during the flight', (_, choice) => {
+    const { result } = renderHook(() => useCameraFlight())
+    act(() => useCanvasStore.getState().selectNode('node-123'))
+    act(() => result.current.flyToNode('node-123', { x: 10, y: 0, z: 0 }))
+    act(() => useCanvasStore.getState().selectNode(choice))
+    vi.spyOn(performance, 'now').mockReturnValue(1600)
+    act(() => rafCallback!(1600))
+    const { selectedNodeId, highlightedNodeId, isFlying } = useCanvasStore.getState()
+    expect(isFlying).toBe(false)
+    expect(selectedNodeId).toBe(choice)
+    expect(highlightedNodeId).toBeNull()
+  })
+
   it('highlights node on arrival', () => {
     const { result } = renderHook(() => useCameraFlight())
 
