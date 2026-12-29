@@ -25,6 +25,7 @@ import * as viewpointService from '../services/viewpoint-service'
 vi.mock('../services/access-control', () => ({
   assertWorkspaceMember: vi.fn(),
   assertRepositoryAccess: vi.fn(),
+  assertRepositoryRole: vi.fn(),
 }))
 vi.mock('../services/codebase-service')
 vi.mock('../services/graph-service')
@@ -57,6 +58,7 @@ describe('membership checks', () => {
     vi.clearAllMocks()
     vi.mocked(access.assertWorkspaceMember).mockImplementation(denied)
     vi.mocked(access.assertRepositoryAccess).mockImplementation(denied)
+    vi.mocked(access.assertRepositoryRole).mockImplementation(denied)
   })
 
   function expectProblem(res: request.Response) {
@@ -125,7 +127,12 @@ describe('membership checks', () => {
       expectProblem(await request(app)[method](url).set('Authorization', auth))
       expect(placementService.getPlacement).not.toHaveBeenCalled()
       expect(placementService.savePlacement).not.toHaveBeenCalled()
-      expect(access.assertRepositoryAccess).toHaveBeenCalledWith('repo-1', 'outsider')
+      const check = method === 'get' ? access.assertRepositoryAccess : access.assertRepositoryRole
+      expect(check).toHaveBeenCalledWith(
+        'repo-1',
+        'outsider',
+        ...(method === 'put' ? [expect.anything()] : [])
+      )
     })
   })
 

@@ -4,7 +4,7 @@
  * both use the limits of `@diagram-builder/core`.
  */
 
-import { PLACEMENT_LIMITS, PLACEMENT_VERSION } from '@diagram-builder/core'
+import { findPlacementProblem, PLACEMENT_LIMITS } from '@diagram-builder/core'
 import { z } from 'zod'
 
 /** The city of a repository with this many files is larger than the body limit anyway */
@@ -19,8 +19,8 @@ const arc = z.number().min(0).max(angle)
 
 export const placementSchema = z
   .object({
-    /** A higher version replaces the stored city, so an unknown one could never be replaced */
-    version: z.number().int().positive().max(PLACEMENT_VERSION),
+    /** The check below needs it to be the current one */
+    version: z.number().int().positive(),
     /** [relative path, x, z, size] */
     plots: z.array(z.tuple([name, coordinate, coordinate, length.positive()])).max(MAX_ROWS),
     /** [folder, arcStart, arcEnd, innerRadius, outerRadius] */
@@ -29,5 +29,10 @@ export const placementSchema = z
     libraries: z.array(z.tuple([name, coordinate, coordinate])).max(MAX_ROWS),
   })
   .strict()
+  // What the UI accepts, said by the same check (version, center district, number ranges)
+  .superRefine((value, ctx) => {
+    const problem = findPlacementProblem(value)
+    if (problem) ctx.addIssue({ code: 'custom', path: problem.path, message: problem.message })
+  })
 
 export type StoredPlacement = z.infer<typeof placementSchema>

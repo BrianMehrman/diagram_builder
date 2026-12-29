@@ -1,4 +1,4 @@
-import { PLACEMENT_LIMITS } from '@diagram-builder/core'
+import { PLACEMENT_CASES, PLACEMENT_LIMITS } from '@diagram-builder/core'
 import { describe, expect, it, vi } from 'vitest'
 import { withDensity } from './engines/cityDensity'
 import type { Coupling } from './engines/couplingOrder'
@@ -477,5 +477,9 @@ describe('parsePlacement', () => {
     { ...memory, libraries: [['external:react', 0, -1e9]] },
   ])('rejects damaged data %#', (value) => {
     expect(parsePlacement(value)).toBeNull()
+  })
+
+  it.each(PLACEMENT_CASES)('gives the verdict of the shared check on $name', ({ value, valid }) => {
+    expect(parsePlacement(value) !== null).toBe(valid)
   })
 })

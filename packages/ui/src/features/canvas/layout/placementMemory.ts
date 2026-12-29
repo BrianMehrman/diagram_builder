@@ -5,7 +5,7 @@
  * every file that is still there keeps its place.
  */
 
-import { PLACEMENT_LIMITS, PLACEMENT_VERSION } from '@diagram-builder/core'
+import { isValidPlacement, PLACEMENT_VERSION } from '@diagram-builder/core'
 import { angleIn } from './engines/cityDensity'
 import type { Coupling } from './engines/couplingOrder'
 import {
@@ -79,43 +79,9 @@ export function toPlacement(
   }
 }
 
-type Range = readonly [min: number, max: number]
-const { distance, angle } = PLACEMENT_LIMITS
-const COORDINATE: Range = [-distance, distance]
-const LENGTH: Range = [0, distance]
-const SIZE: Range = [Number.MIN_VALUE, distance]
-const ARC: Range = [0, angle]
-
-/** True for a list of [name, number, ...] with a number in each of these ranges */
-const isRowList = (value: unknown, ranges: Range[]): boolean =>
-  Array.isArray(value) &&
-  value.every(
-    (row: unknown) =>
-      Array.isArray(row) &&
-      row.length === ranges.length + 1 &&
-      typeof row[0] === 'string' &&
-      ranges.every(([min, max], i) => {
-        const number: unknown = row[i + 1]
-        return typeof number === 'number' && number >= min && number <= max
-      })
-  )
-
-/** Null for anything that is not a valid placement of this version */
+/** Null for anything that is not a valid placement of this version; the API checks the same */
 export function parsePlacement(value: unknown): Placement | null {
-  if (typeof value !== 'object' || value === null) return null
-  const { version, plots, districts, libraries } = value as Partial<
-    Record<keyof Placement, unknown>
-  >
-  if (
-    version !== PLACEMENT_VERSION ||
-    !isRowList(plots, [COORDINATE, COORDINATE, SIZE]) ||
-    !isRowList(districts, [ARC, ARC, LENGTH, LENGTH]) ||
-    !isRowList(libraries, [COORDINATE, COORDINATE])
-  )
-    return null
-  const placement = value as Placement
-  // Without the center there is no city to continue
-  return placement.districts.some(([id]) => id === TOP_FOLDER) ? placement : null
+  return isValidPlacement(value) ? (value as Placement) : null
 }
 
 /** One number for a cell of the grid; the cells lie within 700 of each other */

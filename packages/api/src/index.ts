@@ -1,6 +1,7 @@
 import express from 'express'
 import { loggerMiddleware, requestLogger } from './middleware/logger'
 import { corsMiddleware } from './middleware/cors-config'
+import { authenticate } from './middleware/auth'
 import { errorHandler } from './middleware/error-handler'
 import { authRouter } from './routes/auth'
 import { graphRouter } from './routes/graph'
@@ -28,13 +29,16 @@ app.set('trust proxy', parseTrustProxy(config.TRUST_PROXY))
 app.use(loggerMiddleware) // 1. Morgan logging first
 app.use(requestLogger) // 2. Structured Winston request logger
 app.use(corsMiddleware) // 3. CORS
-// A city of thousands of files is larger than the default limit of 100 KB
-app.use('/api/graph/:repoId/placement', express.json({ limit: '1mb' }))
-app.use(express.json()) // 4. Body parsing
 
-// Rate limits: stricter on login, then every /api route
+// 4. Rate limits first, so that nobody can make the server read bodies without limit:
+// stricter on login, then every /api route. They do not read the body.
 app.use('/api/auth/login', createLoginRateLimiter(rateLimits))
 app.use('/api', createApiRateLimiter(rateLimits))
+
+// 5. Body parsing. A city of thousands of files is larger than the default limit of 100 KB, but
+// only a signed-in caller gets to send one. The default parser skips a body already read.
+app.put('/api/graph/:repoId/placement', authenticate, express.json({ limit: '1mb' }))
+app.use(express.json())
 
 // Health check endpoint
 app.get('/health', (_req, res) => {

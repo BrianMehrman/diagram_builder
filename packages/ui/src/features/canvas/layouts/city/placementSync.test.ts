@@ -1,5 +1,5 @@
 import { act, renderHook, waitFor } from '@testing-library/react'
-import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { graph as graphApi } from '../../../../shared/api/endpoints'
 import type { IVMGraph } from '../../../../shared/types'
 import { RadialCityLayoutEngine } from '../../layout/engines/radialCityLayout'
@@ -7,7 +7,8 @@ import type { Placement } from '../../layout/placementMemory'
 import { createRepoGraph } from '../../layout/testing/repoGraph'
 import { toParseResult } from '../../skins/conformanceFixtures'
 import { useCanvasStore } from '../../store'
-import { loadPlacement, useSavePlacement } from './placementSync'
+import { ApiClientError } from '../../../../shared/utils/api-client'
+import { loadPlacement, RETRY_DELAYS_MS, useSavePlacement } from './placementSync'
 import { useCityLayout } from './useCityLayout'
 
 vi.mock('../../../../shared/api/endpoints', () => ({
@@ -178,5 +179,140 @@ describe('useSavePlacement', () => {
     open(GRAPH, firstImport)
     act(() => store().clearWorkspaceData())
     expect(store().placement).toBeNull()
+  })
+})
+
+describe('useSavePlacement: a failed save', () => {
+  const failure = (status: number) =>
+    new ApiClientError({ type: 'x', title: `error ${status}`, status }, status)
+  const tick = (ms: number) => act(() => vi.advanceTimersByTimeAsync(ms))
+  const calls = () => savePlacement.mock.calls.length
+
+  beforeEach(() => vi.useFakeTimers())
+  afterEach(() => vi.useRealTimers())
+
+  it('is tried again after 2, 4 and 8 seconds, then not again', async () => {
+    savePlacement.mockRejectedValue(failure(503))
+    open(GRAPH, firstImport)
+    renderHook(useCity)
+    await tick(0)
+    expect(calls()).toBe(1)
+    await tick(1999)
+    expect(calls()).toBe(1)
+    await tick(1)
+    expect(calls()).toBe(2)
+    await tick(3999)
+    expect(calls()).toBe(2)
+    await tick(1)
+    expect(calls()).toBe(3)
+    await tick(7999)
+    expect(calls()).toBe(3)
+    await tick(1)
+    expect(calls()).toBe(4)
+    await tick(60_000)
+    expect(calls()).toBe(4)
+    expect(RETRY_DELAYS_MS).toEqual([2000, 4000, 8000])
+  })
+
+  it('keeps the city on screen and stores the one that finally goes through', async () => {
+    savePlacement.mockRejectedValueOnce(new TypeError('Failed to fetch'))
+    open(GRAPH, firstImport)
+    renderHook(useCity)
+    await tick(0)
+    expect(store().placement?.isOwn).toBe(false)
+    await tick(2000)
+    expect(calls()).toBe(2)
+    expect(store().placement?.isOwn).toBe(true)
+    await tick(60_000)
+    expect(calls()).toBe(2)
+  })
+
+  it.each([400, 401, 403, 413])('is not tried again after %i', async (status) => {
+    savePlacement.mockRejectedValue(failure(status))
+    open(GRAPH, firstImport)
+    renderHook(useCity)
+    await tick(60_000)
+    expect(calls()).toBe(1)
+  })
+
+  it('is tried again after a 500 answer', async () => {
+    savePlacement.mockRejectedValueOnce(failure(500))
+    open(GRAPH, firstImport)
+    renderHook(useCity)
+    await tick(2000)
+    expect(calls()).toBe(2)
+  })
+
+  it('does not start a second save, or reset the count, when the city object changes', async () => {
+    savePlacement.mockRejectedValue(failure(503))
+    open(GRAPH, firstImport)
+    const { rerender } = renderHook(useCity)
+    await tick(0)
+    // Same data in new objects: the effect runs again while a try is waiting
+    open(createRepoGraph({ files: filesOf(20) }), firstImport)
+    rerender()
+    await tick(1000)
+    expect(calls()).toBe(1)
+    open(GRAPH, firstImport)
+    rerender()
+    await tick(1000)
+    expect(calls()).toBe(2)
+    // A new object while a retry is waiting or sent does not give 3 more tries
+    open(createRepoGraph({ files: filesOf(20) }), firstImport)
+    rerender()
+    await tick(60_000)
+    expect(calls()).toBe(4)
+  })
+
+  it('does not start a second save while the first is still under way', async () => {
+    let fail: (error: unknown) => void = () => {}
+    savePlacement.mockReturnValueOnce(new Promise((_, reject) => (fail = reject)))
+    open(GRAPH, firstImport)
+    const { rerender } = renderHook(useCity)
+    await tick(0)
+    open(createRepoGraph({ files: filesOf(20) }), firstImport)
+    rerender()
+    await tick(5000)
+    expect(calls()).toBe(1)
+    await act(async () => fail(failure(503)))
+    await tick(2000)
+    expect(calls()).toBe(2)
+  })
+
+  it('stops waiting when the component goes away', async () => {
+    savePlacement.mockRejectedValue(failure(503))
+    open(GRAPH, firstImport)
+    const { unmount } = renderHook(useCity)
+    await tick(0)
+    unmount()
+    await tick(60_000)
+    expect(calls()).toBe(1)
+  })
+
+  it('never saves the city of a repository that is no longer open', async () => {
+    savePlacement.mockRejectedValue(failure(503))
+    open(GRAPH, firstImport)
+    renderHook(useCity)
+    await tick(0)
+    const second = { repositoryId: 'repo-2', memory: MINE, isOwn: true }
+    open(createRepoGraph({ files: filesOf(20), rootPath: '/other' }), second)
+    await tick(60_000)
+    expect(calls()).toBe(1)
+  })
+
+  it('starts again for the next repository with a fresh count', async () => {
+    savePlacement.mockRejectedValue(failure(503))
+    open(GRAPH, firstImport)
+    renderHook(useCity)
+    await tick(2000 + 4000 + 8000 + 100)
+    expect(calls()).toBe(4)
+    open(createRepoGraph({ files: filesOf(20), rootPath: '/other' }), {
+      ...firstImport,
+      repositoryId: 'repo-2',
+    })
+    await tick(0)
+    expect(savePlacement).toHaveBeenLastCalledWith('repo-2', expect.anything())
+    await tick(2000)
+    expect(calls()).toBe(6)
   })
 })
