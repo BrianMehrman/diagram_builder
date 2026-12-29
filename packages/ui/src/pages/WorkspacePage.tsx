@@ -101,6 +101,12 @@ export function WorkspacePage() {
   // (or leaving the page) starts a new generation, and answers of an older one are dropped.
   const generationRef = useRef(0)
   const lastIdRef = useRef<string | null>(null)
+  // Clicks and finished imports raise `clickRef`. A load takes its number when it starts and is dropped after any
+  // await when a later click exists, whoever answers last. `chosenRef` is the codebase of the latest
+  // click; `shownRef` is the one on screen (a failed click goes back to it).
+  const clickRef = useRef(0)
+  const chosenRef = useRef<string | null>(null)
+  const shownRef = useRef<string | null>(null)
 
   useEffect(() => {
     if (!id) return
@@ -116,6 +122,8 @@ export function WorkspacePage() {
       setShowSuccess(false)
       setSelectedCodebaseId(null)
       setSelectedRepositoryId(null)
+      chosenRef.current = null
+      shownRef.current = null
       // The hold belongs to the link's own page; a switch ends it
       useCanvasStore.getState().setHoldCameraForSharedLink(false)
     }
@@ -153,7 +161,11 @@ export function WorkspacePage() {
     }
   }, [id, processingStatus]) // Intentionally excluding loadParseResult to prevent loops
 
-  const loadWorkspace = async (workspaceId: string, generation = generationRef.current) => {
+  const loadWorkspace = async (
+    workspaceId: string,
+    generation = generationRef.current,
+    click = clickRef.current
+  ) => {
     try {
       setLoading(true)
       const data = await workspaces.get(workspaceId)
@@ -161,7 +173,7 @@ export function WorkspacePage() {
       setWorkspace(data)
 
       // Load parse result from codebases
-      await loadParseResult(workspaceId, undefined, generation)
+      await loadParseResult(workspaceId, undefined, generation, click)
     } catch (err) {
       if (generation !== generationRef.current) return
       setError('Failed to load workspace')
@@ -172,14 +184,24 @@ export function WorkspacePage() {
   }
 
   const handleCodebaseSelected = async (codebaseId: string) => {
-    if (workspace?.id) {
-      await loadParseResult(workspace.id, codebaseId)
-    }
+    if (!workspace?.id) return
+    const click = ++clickRef.current
+    chosenRef.current = codebaseId
+    await loadParseResult(workspace.id, codebaseId, generationRef.current, click)
   }
 
   const loadParseResult = useCallback(
-    async (workspaceId: string, codebaseId?: string, generation = generationRef.current) => {
-      const stale = () => generation !== generationRef.current
+    async (
+      workspaceId: string,
+      codebaseId?: string,
+      generation = generationRef.current,
+      click = clickRef.current
+    ) => {
+      const stale = () => generation !== generationRef.current || click !== clickRef.current
+      // A click that does not end in a city leaves the page, and the choice, as they were
+      const giveUpClick = () => {
+        if (codebaseId && click === clickRef.current) chosenRef.current = shownRef.current
+      }
       try {
         // Get codebases for this workspace
         const codebasesList = await codebases.list(workspaceId)
@@ -188,25 +210,14 @@ export function WorkspacePage() {
         // Trigger CodebaseList refresh
         setListRefreshTrigger((prev) => prev + 1)
 
-        // Find the codebase to load
-        let completedCodebase
-        if (codebaseId) {
-          // Load specific codebase if ID provided
-          completedCodebase = codebasesList.codebases?.find(
-            (cb) => cb.codebaseId === codebaseId && cb.status === 'completed' && cb.repositoryId
-          )
-        } else {
-          // Find the first completed codebase with a repository
-          completedCodebase = codebasesList.codebases?.find(
-            (cb) => cb.status === 'completed' && cb.repositoryId
-          )
-        }
-
-        if (completedCodebase) {
-          // Update selected codebase ID
-          setSelectedCodebaseId(completedCodebase.codebaseId)
-          setSelectedRepositoryId(completedCodebase.repositoryId ?? null)
-        }
+        // A load with no codebase keeps the user's choice while it is still completed
+        const wanted = codebaseId ?? chosenRef.current
+        const isCompleted = (cb: (typeof codebasesList.codebases)[number]) =>
+          cb.status === 'completed' && cb.repositoryId
+        const completedCodebase =
+          (wanted &&
+            codebasesList.codebases?.find((cb) => cb.codebaseId === wanted && isCompleted(cb))) ||
+          (codebaseId ? undefined : codebasesList.codebases?.find(isCompleted))
 
         if (completedCodebase?.repositoryId) {
           // Fetch the parse result for this repository
@@ -215,6 +226,10 @@ export function WorkspacePage() {
             loadPlacement(completedCodebase.repositoryId),
           ])
           if (stale()) return
+          // The list, the export and the city name the same codebase, from the winner only
+          shownRef.current = completedCodebase.codebaseId
+          setSelectedCodebaseId(completedCodebase.codebaseId)
+          setSelectedRepositoryId(completedCodebase.repositoryId)
           setParseResult(result, placement)
           setExportRepositoryId(completedCodebase.repositoryId)
           setProcessingStatus('completed')
@@ -222,6 +237,7 @@ export function WorkspacePage() {
           // Show success notification
           setShowSuccess(true)
         } else {
+          giveUpClick()
           // Check for failed codebases
           const failedCodebase = codebasesList.codebases?.find((cb) => cb.status === 'failed')
 
@@ -246,6 +262,8 @@ export function WorkspacePage() {
           }
         }
       } catch (err) {
+        if (stale()) return
+        giveUpClick()
         console.error('Failed to load graph data:', err)
         // Don't set error state - just log it (workspace can load without graph)
       }
@@ -380,7 +398,10 @@ export function WorkspacePage() {
           }}
           refreshTrigger={listRefreshTrigger}
           onImportSuccess={() => {
-            void loadWorkspace(workspace.id)
+            // A finished import is a deliberate action, like a click: the newest codebase opens
+            const click = ++clickRef.current
+            chosenRef.current = null
+            void loadWorkspace(workspace.id, generationRef.current, click)
           }}
         />
 

@@ -1,4 +1,4 @@
-import { describe, it, expect, vi, beforeEach } from 'vitest'
+import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
 import { render, waitFor, act, renderHook, fireEvent } from '@testing-library/react'
 import { MemoryRouter, Route, Routes, Link } from 'react-router'
 import { WorkspacePage } from './WorkspacePage'
@@ -39,12 +39,25 @@ vi.mock('../features/navigation', () => ({
   useCameraFlight: () => ({ flyToNode: vi.fn(), cancelFlight: vi.fn(), isFlying: false }),
 }))
 
+// The last props the page gave the left panel: tests click a codebase through them
+const panel = vi.hoisted(() => ({
+  props: null as null | {
+    selectedCodebaseId?: string
+    onCodebaseSelected: (id: string) => void
+    onImportSuccess: () => void
+  },
+  setExportRepositoryId: vi.fn(),
+}))
+
 vi.mock('../features/panels', () => ({
-  LeftPanel: () => (
-    <aside data-testid="left-panel" aria-label="Navigation menu">
-      LeftPanel
-    </aside>
-  ),
+  LeftPanel: (props: NonNullable<typeof panel.props>) => {
+    panel.props = props
+    return (
+      <aside data-testid="left-panel" aria-label="Navigation menu">
+        LeftPanel
+      </aside>
+    )
+  },
   RightPanel: () => (
     <aside data-testid="right-panel" aria-label="Tools panel">
       RightPanel
@@ -79,7 +92,7 @@ vi.mock('../shared/stores/uiStore', () => ({
 vi.mock('../features/export/store', () => ({
   useExportStore: vi.fn((selector: (s: Record<string, unknown>) => unknown) => {
     const state = {
-      setRepositoryId: vi.fn(),
+      setRepositoryId: panel.setExportRepositoryId,
     }
     return selector(state)
   }),
@@ -411,5 +424,336 @@ describe('switching workspace', () => {
 
     fireEvent.click(getByText('go-ws-2'))
     await waitFor(() => expect(useCanvasStore.getState().holdCameraForSharedLink).toBe(false))
+  })
+})
+
+// ---------------------------------------------------------------------------
+// The last click on a codebase wins (14-11)
+// ---------------------------------------------------------------------------
+
+describe('the last click on a codebase wins', () => {
+  interface Gate<T> {
+    promise: Promise<T>
+    resolve: (value: T) => void
+    reject: (reason: unknown) => void
+  }
+  function gate<T>(): Gate<T> {
+    const g = {} as Gate<T>
+    g.promise = new Promise<T>((resolve, reject) => {
+      g.resolve = resolve
+      g.reject = reject
+    })
+    // A gate nobody asked for (its load was dropped) must not end as an unhandled rejection
+    g.promise.catch(() => {})
+    return g
+  }
+
+  const codebase = (name: string, status = 'completed') => ({
+    codebaseId: `cb-${name}`,
+    repositoryId: `repo-${name}`,
+    status,
+  })
+  const listOf = (...items: Array<ReturnType<typeof codebase>>) => ({ codebases: items }) as never
+  const resultOf = (repo: string) =>
+    ({
+      ...mockParseResult,
+      graph: {
+        ...minimalGraph,
+        nodes: [{ ...minimalGraph.nodes[0], id: `file:${repo}` }],
+      },
+    }) as never
+  const shownRepo = () => useCanvasStore.getState().parseResult?.graph.nodes[0]?.id
+  const click = (name: string) => act(() => panel.props?.onCodebaseSelected(`cb-${name}`))
+  // Lets answers that are already resolved run through the page
+  const settle = () => act(async () => new Promise((done) => setTimeout(done, 0)))
+
+  let graphGates: Record<string, Gate<unknown>>
+  let placementGates: Record<string, Gate<{ own: null; previous: null }>>
+  let consoleError: ReturnType<typeof vi.spyOn>
+
+  async function renderLoaded() {
+    const view = render(
+      <MemoryRouter initialEntries={['/workspace/ws-1']}>
+        <Link to="/workspace/ws-2">go-ws-2</Link>
+        <Routes>
+          <Route path="/workspace/:id" element={<WorkspacePage />} />
+        </Routes>
+      </MemoryRouter>
+    )
+    await waitFor(() => expect(shownRepo()).toBe('file:repo-a'))
+    return view
+  }
+
+  beforeEach(() => {
+    graphGates = {}
+    placementGates = {}
+    panel.props = null
+    panel.setExportRepositoryId.mockClear()
+    consoleError = vi.spyOn(console, 'error').mockImplementation(() => {})
+    useCanvasStore.setState({ parseResult: null, resolver: null, placement: null })
+    vi.mocked(endpoints.workspaces.get).mockReset()
+    vi.mocked(endpoints.workspaces.get).mockImplementation(
+      async (wsId: string) => ({ id: wsId, name: wsId }) as never
+    )
+    vi.mocked(endpoints.codebases.list).mockReset()
+    vi.mocked(endpoints.codebases.list).mockResolvedValue(
+      listOf(codebase('a'), codebase('b'), codebase('c'))
+    )
+    vi.mocked(endpoints.graph.getParseResult).mockReset()
+    vi.mocked(endpoints.graph.getParseResult).mockImplementation(
+      (repo: string) => (graphGates[repo]?.promise ?? Promise.resolve(resultOf(repo))) as never
+    )
+    vi.mocked(endpoints.graph.getPlacement).mockReset()
+    vi.mocked(endpoints.graph.getPlacement).mockImplementation(
+      (repo: string) =>
+        placementGates[repo]?.promise ?? Promise.resolve({ own: null, previous: null })
+    )
+  })
+
+  it('shows B when A answers after B', async () => {
+    await renderLoaded()
+    // C is the older click, B the last one; C answers after B
+    graphGates['repo-b'] = gate()
+    graphGates['repo-c'] = gate()
+    click('c')
+    click('b')
+    await act(async () => graphGates['repo-b']!.resolve(resultOf('repo-b')))
+    expect(shownRepo()).toBe('file:repo-b')
+    await act(async () => {
+      graphGates['repo-c']!.resolve(resultOf('repo-c'))
+    })
+    expect(shownRepo()).toBe('file:repo-b')
+    expect(useCanvasStore.getState().placement?.repositoryId).toBe('repo-b')
+    expect(panel.props?.selectedCodebaseId).toBe('cb-b')
+    expect(panel.setExportRepositoryId).toHaveBeenLastCalledWith('repo-b')
+  })
+
+  it('shows B when B answers first', async () => {
+    await renderLoaded()
+    graphGates['repo-c'] = gate()
+    click('c')
+    click('b')
+    await settle()
+    expect(shownRepo()).toBe('file:repo-b')
+    await act(async () => graphGates['repo-c']!.resolve(resultOf('repo-c')))
+    expect(shownRepo()).toBe('file:repo-b')
+  })
+
+  it('shows B when the codebase LIST for A answers after B is completely loaded', async () => {
+    await renderLoaded()
+    const listA = gate<never>()
+    vi.mocked(endpoints.codebases.list).mockImplementationOnce(() => listA.promise)
+    click('c')
+    click('b')
+    await waitFor(() => expect(shownRepo()).toBe('file:repo-b'))
+    await act(async () => listA.resolve(listOf(codebase('a'), codebase('b'), codebase('c'))))
+    await settle()
+    expect(shownRepo()).toBe('file:repo-b')
+    expect(endpoints.graph.getParseResult).not.toHaveBeenCalledWith('repo-c')
+    expect(panel.props?.selectedCodebaseId).toBe('cb-b')
+  })
+
+  it('keeps the graph and its placement together when the placement of A is slow', async () => {
+    await renderLoaded()
+    placementGates['repo-c'] = gate()
+    click('c')
+    click('b')
+    await waitFor(() => expect(shownRepo()).toBe('file:repo-b'))
+    await act(async () => placementGates['repo-c']!.resolve({ own: null, previous: null }))
+    expect(shownRepo()).toBe('file:repo-b')
+    expect(useCanvasStore.getState().placement?.repositoryId).toBe('repo-b')
+  })
+
+  it('drops a failure of an older click without a log, and a failure of the last click keeps the old city', async () => {
+    await renderLoaded()
+    graphGates['repo-c'] = gate()
+    click('c')
+    click('b')
+    await waitFor(() => expect(shownRepo()).toBe('file:repo-b'))
+    await act(async () => graphGates['repo-c']!.reject(new Error('older click failed')))
+    expect(consoleError).not.toHaveBeenCalled()
+
+    graphGates['repo-a'] = gate()
+    click('a')
+    await act(async () => graphGates['repo-a']!.reject(new Error('last click failed')))
+    expect(consoleError).toHaveBeenCalledTimes(1)
+    expect(shownRepo()).toBe('file:repo-b')
+    expect(panel.props?.selectedCodebaseId).toBe('cb-b')
+    expect(useCanvasStore.getState().placement?.repositoryId).toBe('repo-b')
+  })
+
+  it('does not touch the notices or the status when an older click is dropped', async () => {
+    const { queryByText } = await renderLoaded()
+    const listA = gate<never>()
+    vi.mocked(endpoints.codebases.list).mockImplementationOnce(() => listA.promise)
+    click('c')
+    click('b')
+    await waitFor(() => expect(shownRepo()).toBe('file:repo-b'))
+    await act(async () =>
+      listA.resolve({
+        codebases: [{ codebaseId: 'cb-c', status: 'failed', error: 'broken' }],
+      } as never)
+    )
+    await settle()
+    expect(queryByText('Error')).toBeNull()
+  })
+
+  describe('a finished import is a deliberate action, like a click', () => {
+    // The API lists the newest codebase first: the import finds D first
+    const afterImport = () => listOf(codebase('d'), codebase('a'), codebase('b'), codebase('c'))
+
+    it('opens the new codebase after an earlier click on another one', async () => {
+      await renderLoaded()
+      click('b')
+      await waitFor(() => expect(shownRepo()).toBe('file:repo-b'))
+      vi.mocked(endpoints.codebases.list).mockResolvedValue(afterImport())
+      panel.setExportRepositoryId.mockClear()
+      act(() => panel.props?.onImportSuccess())
+      await waitFor(() => expect(shownRepo()).toBe('file:repo-d'))
+      expect(panel.props?.selectedCodebaseId).toBe('cb-d')
+      expect(panel.setExportRepositoryId).toHaveBeenLastCalledWith('repo-d')
+    })
+
+    it('wins over a click that is still in flight and answers last', async () => {
+      await renderLoaded()
+      graphGates['repo-b'] = gate()
+      click('b')
+      await waitFor(() => expect(endpoints.graph.getParseResult).toHaveBeenCalledWith('repo-b'))
+      vi.mocked(endpoints.codebases.list).mockResolvedValue(afterImport())
+      act(() => panel.props?.onImportSuccess())
+      await waitFor(() => expect(shownRepo()).toBe('file:repo-d'))
+      await act(async () => graphGates['repo-b']!.resolve(resultOf('repo-b')))
+      await settle()
+      expect(shownRepo()).toBe('file:repo-d')
+      expect(panel.props?.selectedCodebaseId).toBe('cb-d')
+    })
+
+    // The page shows its spinner while the import load runs, so a user cannot click then; the
+    // test calls the handler of the page as it was before, to check the order of the numbers
+    it('is dropped when a click came after it started and the import answers last', async () => {
+      await renderLoaded()
+      const stale = panel.props
+      graphGates['repo-d'] = gate()
+      vi.mocked(endpoints.codebases.list).mockResolvedValue(afterImport())
+      act(() => stale?.onImportSuccess())
+      await waitFor(() => expect(endpoints.graph.getParseResult).toHaveBeenCalledWith('repo-d'))
+      act(() => stale?.onCodebaseSelected('cb-b'))
+      await waitFor(() => expect(shownRepo()).toBe('file:repo-b'))
+      await act(async () => graphGates['repo-d']!.resolve(resultOf('repo-d')))
+      await settle()
+      expect(shownRepo()).toBe('file:repo-b')
+      expect(panel.props?.selectedCodebaseId).toBe('cb-b')
+    })
+
+    it('is dropped when a click came after it started, though its list answers last', async () => {
+      await renderLoaded()
+      const stale = panel.props
+      const importList = gate<never>()
+      vi.mocked(endpoints.codebases.list).mockImplementationOnce(() => importList.promise)
+      act(() => stale?.onImportSuccess())
+      await waitFor(() => expect(endpoints.codebases.list).toHaveBeenCalledTimes(2))
+      act(() => stale?.onCodebaseSelected('cb-b'))
+      await waitFor(() => expect(shownRepo()).toBe('file:repo-b'))
+      vi.mocked(endpoints.graph.getParseResult).mockClear()
+      await act(async () => importList.resolve(afterImport()))
+      await settle()
+      expect(endpoints.graph.getParseResult).not.toHaveBeenCalled()
+      expect(shownRepo()).toBe('file:repo-b')
+    })
+
+    it('leaves the page as it was when its load fails, and a click still works', async () => {
+      await renderLoaded()
+      click('b')
+      await waitFor(() => expect(shownRepo()).toBe('file:repo-b'))
+      vi.mocked(endpoints.codebases.list).mockRejectedValueOnce(new Error('network'))
+      act(() => panel.props?.onImportSuccess())
+      await waitFor(() => expect(consoleError).toHaveBeenCalledTimes(1))
+      expect(shownRepo()).toBe('file:repo-b')
+      click('c')
+      await waitFor(() => expect(shownRepo()).toBe('file:repo-c'))
+    })
+  })
+
+  // The page polls every 2 s while the only codebases it knows are still importing. A click that
+  // completes ends the polling, so a poll can only start while a click is in flight, or before it.
+  describe('polls of a running import', () => {
+    let lists: number
+
+    async function renderPolling() {
+      vi.useFakeTimers()
+      lists = 0
+      vi.mocked(endpoints.codebases.list).mockReset()
+      vi.mocked(endpoints.codebases.list).mockImplementation(async () => {
+        lists += 1
+        return lists === 1
+          ? listOf(codebase('a', 'processing'))
+          : listOf(codebase('a'), codebase('b'), codebase('c'))
+      })
+      render(
+        <MemoryRouter initialEntries={['/workspace/ws-1']}>
+          <Routes>
+            <Route path="/workspace/:id" element={<WorkspacePage />} />
+          </Routes>
+        </MemoryRouter>
+      )
+      await act(() => vi.advanceTimersByTimeAsync(0))
+      expect(shownRepo()).toBeUndefined()
+      expect(panel.props).not.toBeNull()
+    }
+    const tick = (ms: number) => act(() => vi.advanceTimersByTimeAsync(ms))
+
+    afterEach(() => vi.useRealTimers())
+
+    it('started while a click is in flight, loads that click and nothing else', async () => {
+      await renderPolling()
+      graphGates['repo-b'] = gate()
+      act(() => panel.props?.onCodebaseSelected('cb-b'))
+      await tick(0)
+      await tick(2000)
+      expect(lists).toBe(3)
+      await act(async () => graphGates['repo-b']!.resolve(resultOf('repo-b')))
+      await tick(0)
+      expect(shownRepo()).toBe('file:repo-b')
+      expect(endpoints.graph.getParseResult).not.toHaveBeenCalledWith('repo-a')
+      expect(panel.props?.selectedCodebaseId).toBe('cb-b')
+    })
+
+    it('started before a click and answering last, is dropped', async () => {
+      await renderPolling()
+      const pollList = gate<never>()
+      vi.mocked(endpoints.codebases.list).mockImplementationOnce(() => pollList.promise)
+      await tick(2000)
+      act(() => panel.props?.onCodebaseSelected('cb-b'))
+      await tick(0)
+      expect(shownRepo()).toBe('file:repo-b')
+      await act(async () => pollList.resolve(listOf(codebase('a'), codebase('b'))))
+      await tick(0)
+      expect(endpoints.graph.getParseResult).not.toHaveBeenCalledWith('repo-a')
+      expect(shownRepo()).toBe('file:repo-b')
+    })
+
+    it('started before a click, with its graph on the way, is dropped when it answers last', async () => {
+      await renderPolling()
+      graphGates['repo-a'] = gate()
+      await tick(2000)
+      expect(endpoints.graph.getParseResult).toHaveBeenCalledWith('repo-a')
+      act(() => panel.props?.onCodebaseSelected('cb-b'))
+      await tick(0)
+      expect(shownRepo()).toBe('file:repo-b')
+      await act(async () => graphGates['repo-a']!.resolve(resultOf('repo-a')))
+      await tick(0)
+      expect(shownRepo()).toBe('file:repo-b')
+      expect(panel.props?.selectedCodebaseId).toBe('cb-b')
+    })
+  })
+
+  it('forgets the choice of the user when the workspace changes', async () => {
+    const { getByText } = await renderLoaded()
+    click('b')
+    await waitFor(() => expect(shownRepo()).toBe('file:repo-b'))
+    vi.mocked(endpoints.codebases.list).mockResolvedValue(listOf(codebase('x'), codebase('b')))
+    fireEvent.click(getByText('go-ws-2'))
+    await waitFor(() => expect(shownRepo()).toBe('file:repo-x'))
+    expect(panel.props?.selectedCodebaseId).toBe('cb-x')
   })
 })
