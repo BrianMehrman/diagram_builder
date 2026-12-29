@@ -12,6 +12,7 @@ import {
   buildMethodChildMap,
 } from './floorBandUtils'
 import { FLOOR_HEIGHT } from '../../views/cityViewUtils'
+import { VISIBILITY_HEX } from '../../visibilityPalette'
 import type { IVMNode } from '../../../../shared/types'
 
 function makeNode(overrides: Partial<IVMNode> & { type: IVMNode['type'] }): IVMNode {
@@ -84,14 +85,32 @@ describe('getFloorCount', () => {
   })
 })
 
+/** What a room of the same visibility gets: three.js turns its hex from sRGB into linear */
+const rgbOf = (hex: string): [number, number, number] => {
+  const { r, g, b } = new THREE.Color(hex)
+  return [r, g, b]
+}
+
 describe('VISIBILITY_COLORS', () => {
-  it('has entries for public, private, protected, static', () => {
-    expect(VISIBILITY_COLORS.public).toEqual([0.6, 0.8, 1.0])
-    expect(VISIBILITY_COLORS.private).toEqual([0.3, 0.3, 0.35])
-    expect(VISIBILITY_COLORS.protected).toEqual([0.8, 0.7, 0.4])
-    expect(VISIBILITY_COLORS.static).toEqual([0.6, 0.8, 1.0])
+  it.each(['public', 'private', 'protected', 'static'] as const)(
+    'has the palette colour of %s, as three.js reads it from the hex',
+    (key) => {
+      expect(VISIBILITY_COLORS[key]).toEqual(rgbOf(VISIBILITY_HEX[key]))
+    }
+  )
+
+  it('has an entry for no other key', () => {
+    expect(Object.keys(VISIBILITY_COLORS).sort()).toEqual([
+      'private',
+      'protected',
+      'public',
+      'static',
+    ])
   })
 })
+
+/** The colour attribute is a Float32Array, so the doubles of a THREE.Color lose their last digits */
+const expectedFloats = (hex: string): number[] => rgbOf(hex).map((v) => Math.fround(v))
 
 describe('applyFloorBandColors', () => {
   it('adds color attribute to a box geometry', () => {
@@ -125,14 +144,10 @@ describe('applyFloorBandColors', () => {
 
       if (y < 0) {
         // Bottom half — private
-        expect(r).toBeCloseTo(0.3)
-        expect(g).toBeCloseTo(0.3)
-        expect(b).toBeCloseTo(0.35)
+        expect([r, g, b]).toEqual(expectedFloats(VISIBILITY_HEX.private))
       } else {
         // Top half — public
-        expect(r).toBeCloseTo(0.6)
-        expect(g).toBeCloseTo(0.8)
-        expect(b).toBeCloseTo(1.0)
+        expect([r, g, b]).toEqual(expectedFloats(VISIBILITY_HEX.public))
       }
     }
   })
@@ -143,9 +158,9 @@ describe('applyFloorBandColors', () => {
 
     const colorAttr = geo.getAttribute('color')
     for (let i = 0; i < colorAttr.count; i++) {
-      expect(colorAttr.getX(i)).toBeCloseTo(0.8)
-      expect(colorAttr.getY(i)).toBeCloseTo(0.7)
-      expect(colorAttr.getZ(i)).toBeCloseTo(0.4)
+      expect([colorAttr.getX(i), colorAttr.getY(i), colorAttr.getZ(i)]).toEqual(
+        expectedFloats(VISIBILITY_HEX.protected)
+      )
     }
   })
 
@@ -154,10 +169,30 @@ describe('applyFloorBandColors', () => {
     applyFloorBandColors(geo, 1, [undefined], 3)
 
     const colorAttr = geo.getAttribute('color')
-    // Default is public-like [0.6, 0.8, 1.0]
-    expect(colorAttr.getX(0)).toBeCloseTo(0.6)
-    expect(colorAttr.getY(0)).toBeCloseTo(0.8)
-    expect(colorAttr.getZ(0)).toBeCloseTo(1.0)
+    // A method without a visibility is shown as public
+    expect([colorAttr.getX(0), colorAttr.getY(0), colorAttr.getZ(0)]).toEqual(
+      expectedFloats(VISIBILITY_HEX.public)
+    )
+  })
+
+  it('uses the default colour for a word that is no visibility, not an inherited property', () => {
+    const geo = new THREE.BoxGeometry(1, 3, 1, 1, 1, 1)
+    applyFloorBandColors(geo, 1, ['toString'], 3)
+
+    const colorAttr = geo.getAttribute('color')
+    expect([colorAttr.getX(0), colorAttr.getY(0), colorAttr.getZ(0)]).toEqual(
+      expectedFloats(VISIBILITY_HEX.public)
+    )
+  })
+
+  it('writes the colour a room of the same visibility has: both are the palette hex in linear', () => {
+    const geo = new THREE.BoxGeometry(1, 3, 1, 1, 1, 1)
+    applyFloorBandColors(geo, 1, ['public'], 3)
+    const room = new THREE.Color(VISIBILITY_HEX.public)
+    const colorAttr = geo.getAttribute('color')
+    expect(colorAttr.getX(0)).toBeCloseTo(room.r, 6)
+    expect(colorAttr.getY(0)).toBeCloseTo(room.g, 6)
+    expect(colorAttr.getZ(0)).toBeCloseTo(room.b, 6)
   })
 })
 

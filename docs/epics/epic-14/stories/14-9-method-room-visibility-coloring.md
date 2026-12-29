@@ -11,7 +11,7 @@ Status: ready-for-dev
 **Phase:** 14-C: Ambient Visibility Encoding
 **Priority:** HIGH
 
-**Depends on:** 14-8 (the palette, wired into `METHOD_ROOM_COLORS`, `VISIBILITY_COLORS` and `methodColor`); 14-1 Task 1 for the `isStatic` data of rooms
+**Depends on:** 14-8 (the palette, wired into `VISIBILITY_COLORS` and `methodColor`); 14-1 Task 1 for the `isStatic` data of rooms
 
 **As a** developer looking at the 3D world,
 **I want** the floors of a building, the rooms inside it and the leaf clusters inside a tree to use the same colour for each access modifier,
@@ -21,7 +21,7 @@ Status: ready-for-dev
 
 > **Rechecked 2026-12-29 (after Epic 13).** What changed since 2026-05-16:
 >
-> - **The old premise is half right and half wrong.** `MethodRoom.getRoomColor` is gone; rooms (architect) and leaf clusters (gardener) both take their colour from `methodColor()` in `interior/methodLook.ts`, which uses `METHOD_ROOM_COLORS`. So the interiors of **both skins already agree**; 14-8 makes them palette-based.
+> - **The old premise is half right and half wrong.** `MethodRoom.getRoomColor` is gone; rooms (architect) and leaf clusters (gardener) both take their colour from `methodColor()` in `interior/methodLook.ts`, which uses `VISIBILITY_HEX` since 14-8. So the interiors of **both skins already agree**.
 > - **Real defect found: the floor bands on the outside of the buildings get no method data in real data.** `ClassBuilding`, `AbstractBuilding`, `InterfaceBuilding` and `BaseClassBuilding` colour floor `i` by `methods[i].metadata.properties.visibility`. Their `methods` come from `methodsByClass`, which `useCityFiltering(graph, …)` builds from `graph.nodes` — and `graph` is the Symbol tier the city is laid out from (`useCityLayout`). **That tier has no method nodes** (the parser puts them in the Detail tier; `interior/methodIndex.ts` says so). So in a real codebase every band falls back to the default (public blue) and visibility is never shown outside. The tests do not see this because their fixtures put methods into the layout graph. `InteriorHost` already solves it by reading the full graph (`parseResult.graph`).
 > - Method nodes carry `visibility` (a stored column, default `'public'`), so this data **is** available once the full graph is used. `isStatic` is not (see 14-1), so purple static rooms need 14-1 Task 1.
 > - The architect exterior has floor bands; the garden tree exterior has **none** (leaf colours come from the plant look and health). That is a product decision, below.

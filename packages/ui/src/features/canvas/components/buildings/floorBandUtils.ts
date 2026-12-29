@@ -7,20 +7,28 @@
 
 import * as THREE from 'three'
 import { FLOOR_HEIGHT, getBuildingHeight } from '../../views/heightUtils'
+import { VISIBILITY_HEX } from '../../visibilityPalette'
 import type { IVMNode } from '../../../../shared/types'
 
 /**
- * RGB triplets for method visibility floor bands.
+ * RGB triplets for method visibility floor bands, from the palette. Vertex colours are read as
+ * linear colour, and `new THREE.Color(hex)` converts the hex from sRGB the same way a material
+ * does, so a floor band and a room of the same visibility have the same colour.
  */
-export const VISIBILITY_COLORS: Record<string, [number, number, number]> = {
-  public: [0.6, 0.8, 1.0],
-  private: [0.3, 0.3, 0.35],
-  protected: [0.8, 0.7, 0.4],
-  static: [0.6, 0.8, 1.0],
+const rgbOf = (hex: string): [number, number, number] => {
+  const { r, g, b } = new THREE.Color(hex)
+  return [r, g, b]
 }
 
-/** Default color for methods with no visibility set */
-const DEFAULT_VISIBILITY: [number, number, number] = [0.6, 0.8, 1.0]
+export const VISIBILITY_COLORS: Record<string, [number, number, number]> = {
+  public: rgbOf(VISIBILITY_HEX.public),
+  private: rgbOf(VISIBILITY_HEX.private),
+  protected: rgbOf(VISIBILITY_HEX.protected),
+  static: rgbOf(VISIBILITY_HEX.static),
+}
+
+/** A method with no visibility set is shown as public, as the parser and the rooms do */
+const DEFAULT_VISIBILITY: [number, number, number] = rgbOf(VISIBILITY_HEX.public)
 
 /**
  * Calculate building height using log scale based on method count.
@@ -69,8 +77,11 @@ export function applyFloorBandColors(
     const floorIndex = Math.min(Math.floor(normalized * floorCount), floorCount - 1)
 
     const vis = visibilities[floorIndex]
-    const rgb = (vis !== undefined ? VISIBILITY_COLORS[vis] : undefined) ?? DEFAULT_VISIBILITY
-    const [r, g, b] = rgb
+    const rgb =
+      vis !== undefined && Object.hasOwn(VISIBILITY_COLORS, vis)
+        ? VISIBILITY_COLORS[vis]
+        : undefined
+    const [r, g, b] = rgb ?? DEFAULT_VISIBILITY
     colors[i * 3] = r
     colors[i * 3 + 1] = g
     colors[i * 3 + 2] = b

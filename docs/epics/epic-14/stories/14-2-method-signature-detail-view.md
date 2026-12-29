@@ -25,7 +25,7 @@ Status: ready-for-dev
 > - There is **no `abstract` flag on methods** in the parser (only classes have `isAbstract`). The `abstract` badge is removed.
 > - A method is selected by clicking a room (architect) or a leaf cluster (garden); both call `selectNode(methodId)`. Selecting a method makes the *class* the focus of the city (`useFocusNodeId`), but the method stays the selected node, so the panel shows the method.
 > - Fly-to: `requestFlyToNode` still works, but `WorkspacePage` no longer holds the logic. `usePendingFlyTo` (`features/navigation/usePendingFlyTo.ts`) runs the flight and clears the request. Flying to a class goes to the outside of the class; flying to a method goes inside its class (`flightPlan.ts`).
-> - Colours come from `methodColor()` (`interior/methodLook.ts`), shared by both skins; `METHOD_ROOM_COLORS` is still in `views/heightUtils.ts` and becomes palette-based in 14-8.
+> - Colours come from `methodColor()` (`interior/methodLook.ts`), shared by both skins; `METHOD_ROOM_COLORS` was removed in 14-8. The colours are in `visibilityPalette.ts`.
 > - `NodeDetails.test.tsx` is in `features/canvas/`.
 
 ---
@@ -74,7 +74,7 @@ No new flight logic: `usePendingFlyTo` does the rest. The parent is found in `no
 
 - **AC-1:** A selected method shows a code-style block (`font-mono`, dark card): `[tags] name (N params) → ReturnType`
 - **AC-2:** Tags: `async`, `static`, `gen`
-- **AC-3:** A visibility badge `pub` / `pro` / `pri`, coloured with `METHOD_ROOM_COLORS` (after 14-8 these come from `visibilityPalette.ts`; the component may then use `VISIBILITY_HEX`)
+- **AC-3:** A visibility badge `pub` / `pro` / `pri`, coloured with `VISIBILITY_HEX` from `visibilityPalette.ts`
 - **AC-4:** A constructor (name `constructor` or `__init__`, via `isConstructorMethod`) shows `constructor()` in the constructor colour and no visibility badge
 - **AC-5:** `parameters` is 0 or absent → `()`; `parameters > 0` → `(N params)` (`(1 param)` for one). Never `(0 params)`
 - **AC-6:** `returnType` present → `→ ReturnType`; absent → nothing (no `→ void`, no `→ undefined`)

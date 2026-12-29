@@ -41,15 +41,6 @@ export interface NodeWithMetadata {
   }
 }
 
-export const METHOD_ROOM_COLORS = {
-  public: '#60a5fa',
-  protected: '#f59e0b',
-  private: '#6b7280',
-  constructor: '#34d399',
-  static: '#a78bfa',
-  default: '#60a5fa',
-} as const
-
 export function getBuildingHeight(depth: number | undefined): number {
   return ((depth ?? 0) + 1) * FLOOR_HEIGHT
 }

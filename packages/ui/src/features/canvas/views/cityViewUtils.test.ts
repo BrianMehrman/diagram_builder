@@ -21,7 +21,6 @@ import {
   classifyEdgeRouting,
   computeUndergroundGroundOpacity,
   getNodeFocusOpacity,
-  METHOD_ROOM_COLORS,
   COLOR_PALETTE,
   FLOOR_HEIGHT,
   METHOD_ROOM_HEIGHT,
@@ -365,31 +364,6 @@ describe('cityViewUtils', () => {
 
     it('returns empty array for empty input', () => {
       expect(sortMethodsByVisibility([])).toEqual([])
-    })
-  })
-
-  describe('METHOD_ROOM_COLORS', () => {
-    it('has distinct colors for each visibility tier', () => {
-      expect(METHOD_ROOM_COLORS.public).not.toBe(METHOD_ROOM_COLORS.protected)
-      expect(METHOD_ROOM_COLORS.protected).not.toBe(METHOD_ROOM_COLORS.private)
-      expect(METHOD_ROOM_COLORS.public).not.toBe(METHOD_ROOM_COLORS.private)
-    })
-
-    it('has distinct accent color for constructor', () => {
-      expect(METHOD_ROOM_COLORS.constructor).not.toBe(METHOD_ROOM_COLORS.public)
-      expect(METHOD_ROOM_COLORS.constructor).not.toBe(METHOD_ROOM_COLORS.private)
-    })
-
-    it('has distinct accent color for static', () => {
-      expect(METHOD_ROOM_COLORS.static).not.toBe(METHOD_ROOM_COLORS.public)
-      expect(METHOD_ROOM_COLORS.static).not.toBe(METHOD_ROOM_COLORS.protected)
-      expect(METHOD_ROOM_COLORS.static).not.toBe(METHOD_ROOM_COLORS.private)
-    })
-
-    it('all colors are valid hex strings', () => {
-      for (const color of Object.values(METHOD_ROOM_COLORS)) {
-        expect(color).toMatch(/^#[0-9a-f]{6}$/i)
-      }
     })
   })
 

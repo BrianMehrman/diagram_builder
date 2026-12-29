@@ -17,7 +17,13 @@ import { planFlight } from '../../navigation/flightPlan'
 import { layoutRooms } from '../components/buildings/roomLayout'
 import { methodClumps } from './gardener/plantGrowth'
 import { MAX_INTERIORS } from '../interior/interiorSelection'
-import { interiorGraph, toRealisticParseResult } from '../interior/interiorFixtures'
+import {
+  classWithMethods,
+  interiorGraph,
+  interiorNodes,
+  toRealisticParseResult,
+} from '../interior/interiorFixtures'
+import { VISIBILITY_HEX } from '../visibilityPalette'
 import { createGraph } from './conformanceFixtures'
 import { MEMBRANE_REACH } from '../interior/membraneCrossFade'
 import { useMembrane } from '../interior/membraneStore'
@@ -180,6 +186,53 @@ describe.each(Object.values(skins))('interiors: $id', (skin: SceneSkin) => {
       expect(useMembrane.getState().shown.has('Empty')).toBe(true)
       expect(corners()).toBeGreaterThanOrEqual(far)
     })
+  })
+
+  describe('the colours of the methods', () => {
+    /** One method of each kind; the last has no visibility at all */
+    const kinds = classWithMethods('Kinds', [
+      { name: 'constructor' },
+      { name: 'helper', isStatic: true },
+      { name: 'open' },
+      { name: 'guarded', visibility: 'protected' },
+      { name: 'hidden', visibility: 'private' },
+      { name: 'bare' },
+    ]).map((node) => {
+      if (node.id !== 'Kinds.bare') return node
+      const properties = { ...node.metadata.properties }
+      delete properties.visibility
+      return { ...node, metadata: { ...node.metadata, properties } }
+    })
+    const withKinds = () => createGraph([...interiorNodes, ...kinds], [])
+
+    /** The colours in the interior of Kinds (here a material still holds the hex it was given) */
+    function interiorColors(): number[] {
+      const { min, max } = box('Kinds')
+      const [x, z] = [(min.x + max.x) / 2, (min.z + max.z) / 2]
+      const colors = new Set<number>()
+      scene.traverse((object) => {
+        if (!object.name.endsWith('-interior')) return
+        if (Math.abs(object.position.x - x) > 1e-6 || Math.abs(object.position.z - z) > 1e-6) return
+        object.traverse((child) => {
+          const { material } = child as THREE.Mesh
+          for (const one of Array.isArray(material) ? material : [material]) {
+            const color = (one as { color?: THREE.ColorRepresentation } | undefined)?.color
+            if (color !== undefined) colors.add(new THREE.Color(color).getHex())
+          }
+        })
+      })
+      return [...colors]
+    }
+
+    it.each(['constructor', 'static', 'public', 'protected', 'private'] as const)(
+      'draws a %s method in the colour of the palette',
+      async (kind) => {
+        await show(withKinds())
+        await park(middleOf('Kinds'))
+        expect(useMembrane.getState().shown.has('Kinds')).toBe(true)
+        expect(interiorColors()).toContain(new THREE.Color(VISIBILITY_HEX[kind]).getHex())
+      }
+    )
   })
 
   describe('an interface with methods', () => {

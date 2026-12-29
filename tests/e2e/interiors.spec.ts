@@ -203,7 +203,6 @@ test.describe('Interiors @P1', () => {
     }, testInfo) => {
       test.setTimeout(150_000)
       await importRepository(page, testWorkspace.id, skin)
-      const invoice = await idOfClass(page, 'Invoice')
       await searchMethod(page, 'badge')
       await page.keyboard.press('Home')
       await expect
@@ -230,18 +229,24 @@ test.describe('Interiors @P1', () => {
       }
       const method = await shot(await page.evaluate(() => window.__canvasStore!().selectedNodeId))
       expect(await page.evaluate(() => window.__canvasStore!().selectedNodeId)).toMatch(/badge$/)
-      const ofClass = await shot(invoice)
+      // The garden marks the plant of a selected method as if the plant were selected. The city
+      // does not mark the building, so there the city with nothing selected is the reference.
+      const undimmed = await shot(skin === 'gardener' ? await idOfClass(page, 'Invoice') : null)
       // Nothing of the city is the selected node: all of it is dimmed
       const dimmed = await shot('no-such-node')
       await testInfo.attach(`home-after-method-${skin}`, { body: method, contentType: 'image/png' })
-      await testInfo.attach(`home-class-selected-${skin}`, {
-        body: ofClass,
+      await testInfo.attach(`home-undimmed-${skin}`, {
+        body: undimmed,
         contentType: 'image/png',
       })
       await testInfo.attach(`home-all-dimmed-${skin}`, { body: dimmed, contentType: 'image/png' })
-      // Where the city looks different when its class is selected and when nothing is, the
-      // picture after a method search must look like the class
-      const { pixels, toNear, toFar } = await distanceWhereTheyDiffer(page, method, ofClass, dimmed)
+      // Where dimming changes the picture, the one after a method search must look undimmed
+      const { pixels, toNear, toFar } = await distanceWhereTheyDiffer(
+        page,
+        method,
+        undimmed,
+        dimmed
+      )
       expect(pixels).toBeGreaterThan(200)
       expect(toNear).toBeLessThan(toFar / 3)
     })

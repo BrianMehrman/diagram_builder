@@ -27,7 +27,9 @@ vi.mock('@react-three/fiber', () => ({
   })),
 }))
 
-vi.mock('three', () => ({
+// The buildings read colours from three.js when they load, so the real module stays
+vi.mock('three', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('three')>()),
   default: {},
 }))
 
