@@ -1,6 +1,6 @@
 # Story 13.9: Gardener Node Components
 
-Status: review
+Status: done
 
 ## Story
 

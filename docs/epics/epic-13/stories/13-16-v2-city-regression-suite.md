@@ -1,6 +1,6 @@
 # Story 13.16: Regression Suite for the v2 City
 
-Status: review
+Status: done
 
 > **Order: directly after 13-1, before 13-2.** Filed by Story 13-1, which found that the Epic 10-1
 > suite tests only the v1 city. The number is the next free one, not the position.

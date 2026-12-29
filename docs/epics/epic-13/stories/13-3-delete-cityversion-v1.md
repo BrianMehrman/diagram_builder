@@ -1,6 +1,6 @@
 # Story 13.3: Delete cityVersion v1 Rendering Paths
 
-Status: review
+Status: done
 
 ## Story
 

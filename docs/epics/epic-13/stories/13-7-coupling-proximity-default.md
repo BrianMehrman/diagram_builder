@@ -1,6 +1,6 @@
 # Story 13.7: Coupling-Driven Proximity as the Placement Rule
 
-Status: review
+Status: done
 
 ## Story
 

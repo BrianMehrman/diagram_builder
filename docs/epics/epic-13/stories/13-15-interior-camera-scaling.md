@@ -1,6 +1,6 @@
 # Story 13.15: Interior Camera Scaling
 
-Status: review
+Status: done
 
 ## Story
 

@@ -1,6 +1,6 @@
 # Story 13.12: Skin Toggle UI with Camera and Selection Preservation
 
-Status: review
+Status: done
 
 ## Story
 

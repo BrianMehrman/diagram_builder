@@ -11,115 +11,86 @@ Status: ready-for-dev
 **Phase:** 14-A: Class & Method Detail Panel
 **Priority:** MEDIUM
 
-**As a** developer selecting a file node in the 3D view,
-**I want** the detail panel to show meaningful code quality metrics,
-**So that** I can quickly assess whether a file is large, complex, or a hotspot without opening it.
+**Depends on:** 14-1 (Task 1 there makes the API return the file `metrics` object)
+
+**As a** developer who selected a file in the 3D world,
+**I want** the detail panel to show code quality metrics,
+**So that** I can see if a file is large, complex or a hotspot without opening it.
 
 **Spec Reference:** `docs/specs/2026-05-16-epic-14-semantic-code-intelligence.md`
+
+> **Rechecked 2026-12-29 (after Epic 13).** What changed since 2026-05-16:
+>
+> - **`properties.metrics` does not reach the UI today.** The parser puts it on the file node (`metrics: analysis.metrics` in `graph-builder.ts`, shape in `analysis/metrics-calculator.ts`), and the storage writes it inside the `n.metadata` JSON, but `getFullGraph` does not read that text for files. 14-1 Task 1 adds it. Until then a file node has only `metadata.loc`, `metadata.complexity` and `metadata.language`.
+> - **`metadata.complexity` of a file is the *maximum* complexity** (`complexity: analysis.metrics.maxComplexity`), not the average as the old story said. `averageComplexity` exists only in `metrics`, and is a rounded whole number.
+> - **A file's `metadata.label` is the file name only** (`depNode.name` = `path.basename`). The full path is `metadata.path`. Truncate that.
+> - `metrics` is **never absent for a parsed or an unparsed file** (an unparsable file gets a placeholder `metrics` with `averageComplexity: 1`, `maxComplexity: 1`, zero counts, plus `properties.parseError`). So "absent" only happens with an old import or old cache, and the numbers of a file with `parseError` must not be shown as real.
+> - `loc` counts all lines of the file (blank lines too), not "non-empty lines".
+> - `NodeDetails.test.tsx` is in `features/canvas/`.
 
 ---
 
 ## Context for Implementors
 
+### Data on a file node (what is really there)
+
+```typescript
+node.type === 'file'
+node.metadata.path                    // the path of the file (use this, not label)
+node.metadata.label                   // file name only
+node.metadata.loc                     // lines in the file                 — there today
+node.metadata.complexity              // MAX complexity of the file        — there today
+node.metadata.language                // there today
+node.metadata.properties?.metrics     // after 14-1 Task 1:
+  { loc, classCount, functionCount, averageComplexity, maxComplexity, maxNestingDepth }  // all numbers
+node.metadata.properties?.parseError  // string, after 14-1 Task 1; set when the file could not be parsed
+```
+
 ### Files to modify
-- `packages/ui/src/features/canvas/NodeDetails.tsx`
+- `packages/ui/src/features/canvas/NodeDetails.tsx` — a branch for `file`
+- `packages/ui/src/features/canvas/NodeDetails.test.tsx`
 
 ### Files to create
 - `packages/ui/src/features/canvas/components/FileMetrics.tsx`
 - `packages/ui/src/features/canvas/components/FileMetrics.test.tsx`
+- Put the colour and path helpers (`locColor`, `complexityColor`, `truncatePath`) in `components/fileMetricsUtils.ts` with `fileMetricsUtils.test.ts` so the component stays small and the helpers are tested alone.
 
-### Data available on a file node
-
-```typescript
-// node.type === 'file'
-node.metadata.label              // full file path e.g. "packages/ui/src/features/canvas/NodeDetails.tsx"
-node.metadata.loc                // lines of code (number | undefined)
-node.metadata.properties?.metrics  // object | undefined:
-  {
-    loc: number
-    classCount: number
-    functionCount: number
-    averageComplexity: number
-    maxComplexity: number
-    maxNestingDepth: number
-  }
-```
-
-`metrics` comes from the parser's `metrics-calculator.ts`. It may be absent if the file failed to parse.
-
-Also available directly on metadata:
-- `node.metadata.loc` — same as `metrics.loc` (duplicated at top level)
-- `node.metadata.complexity` — same as `metrics.averageComplexity`
-
-Prefer `metadata.properties.metrics.*` for accuracy; fall back to `metadata.loc` / `metadata.complexity` if `metrics` is absent.
+### Colours (kept from the old story)
+LOC: `< 200` green `#4ade80`, `200–499` amber `#fbbf24`, `≥ 500` red `#f87171`. Average complexity: `< 5` green, `5–9` amber, `≥ 10` red (same colours).
 
 ---
 
 ## Acceptance Criteria
 
-- **AC-1:** When a file node is selected, the panel shows a "Metrics" section with: LOC, class count, function count, average complexity, max complexity
-- **AC-2:** LOC is shown with a color-coded value: green if < 200, yellow if 200–500, red if > 500
-- **AC-3:** Average complexity shown with color: green < 5, yellow 5–10, red > 10
-- **AC-4:** Class count and function count shown as plain numbers
-- **AC-5:** File path shown truncated from the left if > 50 chars: `…/src/features/canvas/NodeDetails.tsx`
-- **AC-6:** If `metrics` is absent, show "Metrics unavailable" — no crash
-- **AC-7:** Remove the `metrics` key from the raw metadata dump for file nodes — the new section replaces it
-- **AC-8:** Co-located unit tests
+- **AC-1:** A selected file shows a "Metrics" section: LOC, classes, functions, average complexity, max complexity
+- **AC-2:** LOC is coloured by the thresholds above
+- **AC-3:** Average complexity is coloured by the thresholds above; max complexity is shown as a plain number
+- **AC-4:** Class and function counts are plain numbers
+- **AC-5:** The path (`metadata.path`) is shown cut from the left when longer than 50 characters: `…/features/canvas/NodeDetails.tsx` (the result is never longer than 50)
+- **AC-6:** `metrics` absent (older import) → show `LOC` (from `metadata.loc`) and `Max complexity` (from `metadata.complexity`) when they exist, and the text "More metrics need a new import"; no crash
+- **AC-7:** `properties.parseError` is set → show "Could not be parsed" and the error text, and do **not** show complexity or counts (they are placeholders); LOC may still show
+- **AC-8:** For file nodes the raw dump leaves out `metrics`, `loc`, `complexity` (the panel shows them) and the raw `path` row
+- **AC-9:** The panel is the same in both skins (HTML, no 3D). Nothing in the garden or city view changes
+- **AC-10:** Tests next to the source; no `any`; files ≤ 500 lines
 
 ---
 
 ## Tasks
 
-### Task 1: Create FileMetrics component (AC: 1–6)
+Each task starts with the failing test.
 
-Create `packages/ui/src/features/canvas/components/FileMetrics.tsx`:
+### Task 1: Helpers (AC: 2, 3, 5)
+Tests for `locColor` and `complexityColor` at 199/200/499/500 and 4/5/9/10; `truncatePath` for a short path, a path of exactly 50, a longer one (starts with `…`, length 50). Then implement.
 
-```typescript
-import type { IVMNode } from '../../../shared/types'
+### Task 2: FileMetrics (AC: 1–4, 6, 7)
+Props: `{ node: IVMNode }`. Tests: all five metrics with a full `metrics` object; no `metrics` → fallback text; `parseError` → message, no complexity; a value of the wrong type is ignored.
 
-interface FileMetricsProps {
-  node: IVMNode
-}
+### Task 3: Wire into NodeDetails (AC: 5, 8, 9)
+Test in `NodeDetails.test.tsx` for a file node (metrics shown, no `metrics` key in the dump). Then add the branch.
 
-export function FileMetrics({ node }: FileMetricsProps)
-```
+---
 
-Color logic:
-```typescript
-function locColor(loc: number): string {
-  if (loc < 200) return '#4ade80'   // green-400
-  if (loc < 500) return '#fbbf24'   // amber-400
-  return '#f87171'                   // red-400
-}
+## Dev Notes
 
-function complexityColor(avg: number): string {
-  if (avg < 5) return '#4ade80'
-  if (avg < 10) return '#fbbf24'
-  return '#f87171'
-}
-```
-
-Path truncation:
-```typescript
-function truncatePath(path: string, maxLen = 50): string {
-  return path.length > maxLen ? `…${path.slice(-(maxLen - 1))}` : path
-}
-```
-
-Layout: render as a compact 2-column grid with label on left, colored value on right.
-
-### Task 2: Wire into NodeDetails (AC: 5, 7)
-
-For `selectedNode.type === 'file'`:
-- Show truncated path at the top (replace the raw `path` row)
-- Render `<FileMetrics node={selectedNode} />` below the type row
-- Remove `metrics`, `loc`, `complexity` keys from the raw metadata dump
-
-### Task 3: Tests (AC: 8)
-
-`packages/ui/src/features/canvas/components/FileMetrics.test.tsx`:
-- Renders all 5 metrics when `metrics` object is present
-- LOC < 200 renders green, 200–500 amber, > 500 red
-- Average complexity < 5 renders green, 5–10 amber, > 10 red
-- Missing `metrics` property renders "Metrics unavailable"
-- `truncatePath` test: path > 50 chars gets `…` prefix; short path unchanged
+- Parser fixtures that show the real shape: `packages/parser/src/graph/node-metrics.test.ts` and `large-files.test.ts`.
+- The minimal file node for an unparsable file is in `graph-builder.ts` (search `parseError`).

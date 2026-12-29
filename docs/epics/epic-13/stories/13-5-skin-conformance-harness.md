@@ -1,6 +1,6 @@
 # Story 13.5: Skin Conformance Test Harness
 
-Status: review
+Status: done
 
 ## Story
 

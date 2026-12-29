@@ -1,6 +1,6 @@
 # Story 14.1: Class Method List in Detail Panel
 
-Status: ready-for-dev
+Status: in-progress
 
 ## Story
 
@@ -11,143 +11,104 @@ Status: ready-for-dev
 **Phase:** 14-A: Class & Method Detail Panel
 **Priority:** CRITICAL — Foundation for method-level insight
 
-**As a** developer viewing a 3D city visualization,
-**I want** the detail panel for a class node to show its full method list with visibility badges, parameter count, return type, and modifier flags,
+**As a** developer viewing the 3D world (city or garden),
+**I want** the detail panel for a class node to show its full method list with visibility, parameter count, return type and modifier flags,
 **So that** I can read the public API surface of a class without opening the source file.
 
 **Spec Reference:** `docs/specs/2026-05-16-epic-14-semantic-code-intelligence.md`
+
+> **Rechecked 2026-12-29 (after Epic 13).** What changed since 2026-05-16:
+>
+> - **Most method fields never reach the UI.** The API reads nodes from Neo4j with fixed columns (`getFullGraph` in `graph-service.ts`). Only `visibility`, `methodCount`, `loc`, `complexity` and the line range are columns. `isStatic`, `isAsync`, `isGenerator`, `isConstructor`, `parameters` and `returnType` are written by the parser (`graph-builder.ts`) and stored inside the `n.metadata` JSON text, but the graph query does not read that text back (except for interfaces, via `interface-methods.ts`). So today a method node in the UI has only `label`, `loc`, `complexity`, `location`, `visibility`. This story adds the missing API step (Task 1); 14-2 and 14-3 use it too.
+> - The panel works on the **full graph** (`parseResult.graph.nodes`, passed by `RightColumn`). Methods are there; the layout graph (Symbol tier) does not have them.
+> - The method list of a class already exists as a cached index: `methodsByParent(graph)` in `interior/methodIndex.ts` (sorted public → protected → private). Do not filter `nodes` again.
+> - Both skins draw methods inside a structure (architect rooms, garden leaf clusters) and both take the colour from `methodColor()` in `interior/methodLook.ts`. The panel must use the same function, so a dot in the list and the room or cluster have the same colour.
+> - `NodeDetails.test.tsx` lives in `features/canvas/`, not in `components/`.
+> - Interfaces now have no method nodes but carry `properties.methods` (names only, see `interior/insideMethods.ts`).
+> - The raw dump in `NodeDetails.tsx` prints the whole `properties` object as one JSON string, and there is a "Methods" row for `methodCount`.
 
 ---
 
 ## Context for Implementors
 
+### Data that really reaches the UI (verified parser → Neo4j → API → UI)
+
+| Field on a method node | Reaches UI today? |
+|---|---|
+| `metadata.label` (`"Class.method"`), `parentId` (the class), `metadata.loc`, `metadata.complexity`, `metadata.location` | yes |
+| `properties.visibility` (`'public'` when the parser finds no modifier) | yes (column) |
+| `properties.isStatic`, `isAsync`, `isGenerator`, `isConstructor`, `parameters` (a count), `returnType` | **no, until Task 1** |
+
+Class nodes: `methodCount`, `isAbstract`, `isExported`, `isDeprecated` arrive. The `methods` name list does **not** arrive for classes (it does for interfaces only). Method nodes exist for every method of a class, so the list is built from nodes.
+
+`parameters` is a count, never names. `returnType` is the source text of the annotation, absent when there is none. `isConstructor` is true only for the name `constructor`; Python `__init__` is not flagged, so detect a constructor by name as `methodColor` does.
+
+Existing edges of the same method (`contains`) are **not** sent by the API (the edge query leaves them out); use `parentId`.
+
 ### Files to modify
-- `packages/ui/src/features/canvas/NodeDetails.tsx` — add `MethodList` section for class nodes
+- `packages/api/src/services/graph-service.ts` — add the stored-metadata column for `method`, `function` and `file` nodes, merge the whitelisted values into `properties`, raise `GRAPH_SHAPE` from `'v2'` to `'v3'` (so an older cached graph is never served)
+- `packages/api/src/services/graph-service.test.ts` — a method row with stored metadata gets `parameters`/`returnType`/flags in its `properties`
+- `packages/ui/src/features/canvas/NodeDetails.tsx` — a class shows `MethodList`; leave out what the list replaces
+- `packages/ui/src/features/canvas/NodeDetails.test.tsx`
+- `packages/ui/src/features/canvas/interior/methodLook.ts` — export `isConstructorMethod(name)` (the check now inline in `methodColor`) and use it there
 
 ### Files to create
-- `packages/ui/src/features/canvas/components/MethodList.tsx`
-- `packages/ui/src/features/canvas/components/MethodList.test.tsx`
-- `packages/ui/src/features/canvas/components/NodeDetails.test.tsx` (update existing test file)
+- `packages/api/src/services/node-detail-properties.ts` and `node-detail-properties.test.ts` — a pure reader, like `interface-methods.ts`: takes the stored JSON text and the node type, returns only whitelisted keys with the right types, else `undefined`. Whitelist: method `isStatic isAsync isGenerator isConstructor` (boolean), `parameters` (number), `returnType` (string); function `parameters isAsync isGenerator`; file `metrics` (object with the six numbers), `parseError` (string). A key of the wrong type is dropped; broken JSON gives `undefined`.
+- `packages/ui/src/features/canvas/components/MethodList.tsx` and `MethodList.test.tsx`
 
-### Data available on a class node's method children (IVMNode type === 'method')
+Nodes imported before the storage change that wrote `n.metadata` have no stored text: the reader returns nothing and the panel shows what it has (see AC-9). Re-importing fixes that; no migration.
 
-Method nodes are separate graph nodes of type `'method'` with `parentId` pointing to the class. The available metadata is:
+### Reuse (do not rewrite)
+- `methodsByParent(graph)` — `interior/methodIndex.ts` (the class's methods, sorted)
+- `insideMethods(structure, methods)` and `InsideMethod` — `interior/insideMethods.ts` (name + node; interface method names too)
+- `methodColor`, `methodName` — `interior/methodLook.ts`
 
-```typescript
-node.metadata.label        // e.g. "MyClass.myMethod" — split on '.' to get short name
-node.metadata.properties?.visibility   // 'public' | 'protected' | 'private' | undefined
-node.metadata.properties?.isStatic     // boolean
-node.metadata.properties?.isAsync      // boolean
-node.metadata.properties?.isGenerator  // boolean
-node.metadata.properties?.isConstructor // boolean
-node.metadata.properties?.parameters   // number (COUNT only — names not in graph)
-node.metadata.properties?.returnType   // string | undefined (e.g. 'Promise<ParseResult>')
-```
-
-**Important:** `parameters` is a count (`number`), not an array of names. Do NOT show parameter names — only show `(N params)` or `()` if 0.
-
-### How to get method nodes for a class
-
-Methods are passed as `IVMNode[]` from the parent `nodes` array — find nodes where `node.type === 'method' && node.parentId === selectedNode.id`.
-
-### Existing color constants
-
-`METHOD_ROOM_COLORS` in `packages/ui/src/features/canvas/views/heightUtils.ts`:
-```typescript
-export const METHOD_ROOM_COLORS = {
-  public: '#60a5fa',
-  protected: '#f59e0b',
-  private: '#6b7280',
-  constructor: '#34d399',
-  static: '#a78bfa',
-  default: '#60a5fa',
-} as const
-```
-
-Use these until Story 14-8 creates `visibilityPalette.ts`. After 14-8 merges, refactor to import from there.
-
-### NodeDetails component signature (do not change props)
-
-```typescript
-// packages/ui/src/features/canvas/NodeDetails.tsx
-interface NodeDetailsProps {
-  nodes: IVMNode[]
-  className?: string
-}
-```
-
-The component reads `selectedNodeId` from `useCanvasStore`. The `nodes` prop contains the full node array — filter it to find methods.
+### Do not
+- Do not add a prop to `NodeDetails`. It reads `selectedNodeId` from the store and gets `nodes`. The graph for `methodsByParent` is `useCanvasStore((s) => s.parseResult?.graph)`.
+- Do not add anything to `store.ts` (it is at 500 lines, the project limit).
 
 ---
 
 ## Acceptance Criteria
 
-- **AC-1:** When a class node is selected, the panel shows a "Methods (N)" section where N is the count of method children
-- **AC-2:** Each method entry displays on one line: visibility dot (colored), short method name, parameter count, return type arrow
-  - Format: `● methodName  (2 params)  → ReturnType`
-  - If 0 params: omit the params part entirely — do NOT show `(0 params)`
-  - If no returnType: omit the arrow — do NOT show `→ undefined`
-- **AC-3:** Visibility dot color: public=`#60a5fa`, protected=`#f59e0b`, private=`#6b7280`, constructor=`#34d399`, unknown=`#6b7280`
-- **AC-4:** Modifier badges shown as small tags after the method name: `async`, `static`, `gen` (for isGenerator). Constructor methods show `ctor` tag instead of name
-- **AC-5:** Methods are listed in visibility order: public first (bottom of class = most accessible), then protected, then private — matching `sortMethodsByVisibility` from `packages/ui/src/features/canvas/views/methodUtils.ts`
-- **AC-6:** If the selected class has no method children in the `nodes` array, show "No methods" text — no crash
-- **AC-7:** The methods list is scrollable with `max-h-48 overflow-y-auto` if > 6 entries
-- **AC-8:** Remove the raw `methodCount` row from the NodeDetails generic metadata dump for class nodes — the new MethodList replaces it
-- **AC-9:** Co-located unit tests (see Tasks)
+- **AC-1:** Selecting a class shows a "Methods (N)" section, N = number of method nodes of that class
+- **AC-2:** One line per method: colour dot, short name, then `(N params)` when N > 0, then `→ ReturnType` when there is one. No `(0 params)`, no `→ undefined`. Format: `● parse  (2 params)  → ParseResult`
+- **AC-3:** The dot colour is `methodColor(...)` — the same colours as the rooms (architect) and leaf clusters (garden): public, protected, private, constructor, static
+- **AC-4:** Small tags after the name: `async`, `static`, `gen`. A constructor shows the tag `ctor`
+- **AC-5:** Order is the order of `methodsByParent` (public, protected, private; stable inside a group)
+- **AC-6:** A class with no method nodes shows "No methods", no crash
+- **AC-7:** The list scrolls (`max-h-48 overflow-y-auto`) when there are more than 6 entries
+- **AC-8:** An interface shows its method names (from `insideMethods`), names only, no dot colour tiers, no tags
+- **AC-9:** When `parameters`, `returnType` or flags are absent (older import, or a language without them) the line shows just the dot, name and tags that are known — no crash, no `undefined` text
+- **AC-10:** For `class` nodes the "Methods" count row and the `methods`/`methodCount` entries in the raw dump are gone, because the list replaces them
+- **AC-11:** The same panel is shown in both skins; a test checks the dot colours equal `methodColor` for the same entries, which both interiors use (so garden and city cannot differ)
+- **AC-12:** API: a method node from `getFullGraph` has `parameters`, `returnType`, `isStatic`, `isAsync`, `isGenerator`, `isConstructor` in `metadata.properties` when stored; a function has `parameters`, `isAsync`, `isGenerator`; a file has `metrics`. A value of the wrong type is dropped
+- **AC-13:** Tests next to the source; no `any`; each file ≤ 500 lines
 
 ---
 
 ## Tasks
 
-### Task 1: Create MethodList component (AC: 1–7)
+Each task starts with the failing test.
 
-Create `packages/ui/src/features/canvas/components/MethodList.tsx`:
+### Task 1: API returns the detail properties (AC: 12)
+1. Test `node-detail-properties.test.ts`: whitelisted keys pass; unknown keys, wrong types, broken JSON and `null` give nothing.
+2. Test in `graph-service.test.ts` with a mocked row that has the stored text.
+3. Implement the reader; extend the node query with `CASE WHEN n.type IN ['method','function','file'] THEN n.metadata END` (like `interfaceMetadata`); spread the result into `properties` before `...(node.properties ?? {})`; raise `GRAPH_SHAPE`.
 
-```typescript
-import { sortMethodsByVisibility } from '../views/methodUtils'
-import { METHOD_ROOM_COLORS } from '../views/heightUtils'
-import type { IVMNode } from '../../../shared/types'
+### Task 2: `isConstructorMethod` helper (AC: 3, 4)
+Test first (`constructor`, `__init__`, other names), then export it from `methodLook.ts` and use it in `methodColor`.
 
-interface MethodListProps {
-  methods: IVMNode[]
-}
+### Task 3: MethodList (AC: 1–9, 11)
+Props: `{ structure: IVMNode; graph: IVMGraph }`. Builds entries with `insideMethods(structure, methodsByParent(graph).get(structure.id) ?? [])`. Tests: header count; a public method with params and return type; 0 params and no return type hide their parts; constructor gets `ctor`; `async`/`static`/`gen` tags; empty state; order; interface shows names only; colours equal `methodColor`.
 
-export function MethodList({ methods }: MethodListProps)
-```
-
-Implementation notes:
-- Sort methods using `sortMethodsByVisibility(methods)` from `views/methodUtils.ts`
-- Short name: `node.metadata.label.split('.').pop() ?? node.id`
-- Visibility color: look up `METHOD_ROOM_COLORS[vis ?? 'default']`
-- Constructor: if `isConstructor === true`, show name as `constructor` with `#34d399` color regardless of `visibility` field
-- Param display: `paramCount > 0 ? `(${paramCount} param${paramCount === 1 ? '' : 's'})` : ''`
-- Empty state: `<p className="text-xs text-gray-500 italic">No methods</p>`
-
-### Task 2: Wire into NodeDetails (AC: 1, 7, 8)
-
-In `NodeDetails.tsx`:
-1. Find method children: `const methods = nodes.filter(n => n.type === 'method' && n.parentId === selectedNode.id)`
-2. For class nodes (`selectedNode.type === 'class'`), render `<MethodList methods={methods} />` inside a `max-h-48 overflow-y-auto` wrapper
-3. Remove the `methodCount` row from the generic metadata dump section when type is `'class'`
-4. Remove the `methods` key from the raw metadata dump section (it was being JSON-stringified)
-
-### Task 3: Tests (AC: 9)
-
-`packages/ui/src/features/canvas/components/MethodList.test.tsx`:
-- Renders the correct method count in section header
-- Renders public method with blue dot, name, param count, return type
-- Omits param display for 0-param method
-- Omits return type arrow when `returnType` is undefined
-- Renders constructor with `#34d399` color and `ctor` tag
-- Renders `async` badge when `isAsync === true`
-- Renders `static` badge when `isStatic === true`
-- Renders empty state when `methods` array is empty
-- Sort order: public appears before private in rendered list
+### Task 4: Wire into NodeDetails (AC: 1, 7, 10)
+Test in `NodeDetails.test.tsx` (class selected shows the list; no "Methods" count row; raw dump has no `methods`/`methodCount`). Then render `MethodList` for `class` and `interface`, and filter those keys out of the dump.
 
 ---
 
 ## Dev Notes
 
-Do not add a `graph` prop to `NodeDetails` — it already receives the full `nodes` array which contains all method nodes. Methods are identified by `node.type === 'method' && node.parentId === selectedClassNode.id`.
-
-The raw metadata dump at the bottom of NodeDetails currently JSON-stringifies all metadata keys. For class nodes, `methods` key contains the full array and will produce a huge wall of JSON. Suppress it for class nodes once MethodList is wired in.
+- Real shapes to copy for fixtures: `interior/interiorFixtures.ts` (a class with public/private/protected/static methods) and `skins/conformanceFixtures.ts`.
+- Payload: only `method`, `function` and `file` nodes read the stored text, and the reader keeps a few small keys, so the response does not grow by the whole metadata.
+- Static colour: `methodColor` checks `isStatic`, which was never set in real data before Task 1. After this task static methods really turn purple in both skins; 14-8/14-9 tests should expect that.
