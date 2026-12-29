@@ -9,6 +9,7 @@
 import type { Request, Response, RequestHandler } from 'express'
 import { rateLimit } from 'express-rate-limit'
 import type { ApiConfig } from '../config'
+import { afterBody } from './after-body'
 
 export type TrustProxySetting = boolean | number | string
 
@@ -81,17 +82,20 @@ export function parseTrustProxy(value: string | undefined): TrustProxySetting {
 function problemResponse(limit: number, windowMs: number, detail: string) {
   return (req: Request, res: Response): void => {
     const retryAfterSeconds = Math.ceil(windowMs / 1000)
-    res
-      .status(429)
-      .set('Retry-After', String(retryAfterSeconds))
-      .type('application/problem+json')
-      .json({
-        type: 'https://diagram-builder.io/errors/too-many-requests',
-        title: 'Too many requests',
-        status: 429,
-        detail: `${detail} (limit ${limit} per ${Math.round(windowMs / 1000)} seconds)`,
-        instance: req.originalUrl.split('?')[0] ?? req.path,
-      })
+    // The limit comes before the parser, so the body is unread
+    afterBody(req, res, () => {
+      res
+        .status(429)
+        .set('Retry-After', String(retryAfterSeconds))
+        .type('application/problem+json')
+        .json({
+          type: 'https://diagram-builder.io/errors/too-many-requests',
+          title: 'Too many requests',
+          status: 429,
+          detail: `${detail} (limit ${limit} per ${Math.round(windowMs / 1000)} seconds)`,
+          instance: req.originalUrl.split('?')[0] ?? req.path,
+        })
+    })
   }
 }
 

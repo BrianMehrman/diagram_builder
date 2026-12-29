@@ -1,5 +1,6 @@
 import { Request, Response, NextFunction } from 'express'
 import { HttpError } from '../errors'
+import { afterBody } from './after-body'
 import { createModuleLogger } from '../logger'
 import { redactSecrets } from '@diagram-builder/parser'
 
@@ -69,6 +70,6 @@ export function errorHandler(err: Error, req: Request, res: Response, _next: Nex
     ...(process.env.NODE_ENV === 'development' && err.stack && { stack: redactSecrets(err.stack) }),
   })
 
-  // Send RFC 7807 response
-  res.status(status).json(problemDetails)
+  // Send RFC 7807 response. The body may be unread: a refused sign-in comes before the parser
+  afterBody(req, res, () => void res.status(status).json(problemDetails))
 }
