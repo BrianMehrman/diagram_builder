@@ -31,3 +31,16 @@ describe('skin registry', () => {
     expect(result.current).toBe(gardenerSkin)
   })
 })
+
+describe('visibility legend texts', () => {
+  it('each skin says what the method colours are drawn on', () => {
+    expect(architectSkin.texts.visibility).toEqual({
+      title: 'Method Visibility',
+      where: 'Floors and rooms',
+    })
+    expect(gardenerSkin.texts.visibility).toEqual({
+      title: 'Method Visibility',
+      where: 'Leaf clusters inside a tree',
+    })
+  })
+})

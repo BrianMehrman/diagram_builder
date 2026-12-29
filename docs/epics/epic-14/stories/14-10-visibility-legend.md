@@ -1,6 +1,6 @@
 # Story 14.10: Visibility Legend in Layer Toggle Panel
 
-Status: ready-for-dev
+Status: review
 
 ## Story
 
@@ -55,16 +55,16 @@ Same markup as the overhead legend in `LayerToggle` (`mt-2 border-t border-gray-
 
 ## Acceptance Criteria
 
-- **AC-1:** In the city layout, `LayerToggle` shows a "Method Visibility" section below the overhead legend, with the skin's own `where` line
-- **AC-2:** Four rows: public (blue), protected (amber), private (gray), constructor (green); each a dot and a label
-- **AC-3:** No static row
-- **AC-4:** Dot colours come from `VISIBILITY_HEX`; the component has no hex literal
-- **AC-5:** **Both skins:** with the architect skin the `where` line says floors and rooms; with the gardener skin it says leaf clusters inside a tree. The four rows and their colours are the same in both. A render test sets each skin (`setActiveSkin`) and checks the text
-- **AC-6:** The legend does not show with the `basic3d` layout (`setActiveLayout('basic3d')`)
-- **AC-7:** The legend shows whatever the camera is doing (`viewMode` `city`, `building` or `cell`): a test sets `viewMode` and still finds it
-- **AC-8:** Switching the skin changes the text without a reload (it reads `useSkin()`)
-- **AC-9:** The colours in the legend equal the colours of `methodColor` for the same kinds (a test compares them, so the legend and the scene cannot differ)
-- **AC-10:** Tests next to the source; no `any`
+- [x] **AC-1:** In the city layout, `LayerToggle` shows a "Method Visibility" section below the overhead legend, with the skin's own `where` line
+- [x] **AC-2:** Four rows: public (blue), protected (amber), private (gray), constructor (green); each a dot and a label
+- [x] **AC-3:** No static row
+- [x] **AC-4:** Dot colours come from `VISIBILITY_HEX`; the component has no hex literal
+- [x] **AC-5:** **Both skins:** with the architect skin the `where` line says floors and rooms; with the gardener skin it says leaf clusters inside a tree. The four rows and their colours are the same in both. A render test sets each skin (`setActiveSkin`) and checks the text
+- [x] **AC-6:** The legend does not show with the `basic3d` layout (`setActiveLayout('basic3d')`)
+- [x] **AC-7:** The legend shows whatever the camera is doing (`viewMode` `city`, `building` or `cell`): a test sets `viewMode` and still finds it
+- [x] **AC-8:** Switching the skin changes the text without a reload (it reads `useSkin()`)
+- [x] **AC-9:** The colours in the legend equal the colours of `methodColor` for the same kinds (a test compares them, so the legend and the scene cannot differ)
+- [x] **AC-10:** Tests next to the source; no `any`
 
 ---
 
@@ -72,13 +72,13 @@ Same markup as the overhead legend in `LayerToggle` (`mt-2 border-t border-gray-
 
 Each task starts with the failing test.
 
-### Task 1: `SkinTexts.visibility` (AC: 5, 8)
+### [x] Task 1: `SkinTexts.visibility` (AC: 5, 8)
 Failing test in `skins/index.test.ts` (each skin has `title` and `where`); then the type and the two skins.
 
-### Task 2: VisibilityLegend (AC: 2–4, 9)
+### [x] Task 2: VisibilityLegend (AC: 2–4, 9)
 Tests: four entries, labels, no static, colours from `VISIBILITY_HEX` and equal to `methodColor`.
 
-### Task 3: Wire into LayerToggle (AC: 1, 5–7)
+### [x] Task 3: Wire into LayerToggle (AC: 1, 5–7)
 Render tests in `LayerToggle.legend.test.tsx`: city layout shows it; basic3d does not; each skin's text; every `viewMode`.
 
 ---
@@ -86,3 +86,38 @@ Render tests in `LayerToggle.legend.test.tsx`: city layout shows it; basic3d doe
 ## Dev Notes
 
 - Constructor green is also the colour of the call wires in the city (`WIRE_COLORS.calls`). Both rows are labelled, so this is fine; do not change colours here.
+
+---
+
+## Dev Agent Record
+
+### Completion Notes (2026-12-29)
+
+- `SkinTexts.visibility { title, where }` added; architect says "Floors and rooms", gardener "Leaf clusters inside a tree" (text kept as in the story).
+- `VisibilityLegend` reads `useSkin().texts.visibility`, shows an `h3` and a `ul` named by it (`aria-labelledby`), four rows (Public, Protected, Private, Constructor) with an `aria-hidden` `●` dot coloured from `VISIBILITY_HEX`. Only the dot is coloured; the label is `text-gray-400`. The heading and the `where` line are `text-gray-400` (the overhead legend uses `text-gray-500`; one step lighter for the dark panel).
+- `LayerToggle` renders it after the overhead legend when `activeLayout === 'city'`; it never reads `viewMode`.
+- **The legend is not fully true to what is drawn (not changed, as asked):**
+  - Floors (`floorBandUtils.ts`, `applyFloorBandColors`) colour a floor by the method node's `properties.visibility` only, with keys public/private/protected/static. A constructor whose visibility is `public` (or unset) gets a **blue** floor, while its room and leaf cluster (`methodColor`) are **green**. A constructor floor is green only if the visibility value were the word `constructor`, which the parser is not known to set.
+  - Likewise a method with `isStatic: true` and visibility `private` has a gray floor but a violet room/cluster (`methodColor` checks `isStatic` first). Static is not in the legend, so this only shows as an unexplained violet.
+  - Rooms (`MethodRoom`) and leaf clusters (`GardenerInterior`) both use `methodColor`, so they match the legend for all four kinds (test AC-9 compares them).
+  - So "Floors and rooms" is true for public, protected and private floors, but not for the constructor row on a floor.
+- Other tests that render `LayerToggle`: `indicatorControls.test.tsx` and `viewModeControls.test.tsx` (use `getByText('Overhead Wires')` etc.; unaffected, pass); `RightPanel.test.tsx` and the WorkspacePage tests do not count headings or lists, and pass. e2e `tests/e2e/right-panel-controls.spec.ts` only looks for the heading "Tools" by role name; the new `h3` "Method Visibility" does not match that.
+
+### Checks
+
+- All 2,951 UI unit tests, type-check, lint, the build and all 146 Chromium tests pass. Seen in the browser in both skins.
+
+### Test-first record
+
+- Tests were written first and failed for the right reason: `skins/index.test.ts` (no `visibility` field), `VisibilityLegend.test.tsx` (module missing), `LayerToggle.legend.test.tsx` (no heading / text). A first lint error (`Node` undefined) in the test was fixed with `window.Node`.
+
+### File List
+
+- `packages/ui/src/features/canvas/skins/types.ts`
+- `packages/ui/src/features/canvas/skins/index.ts`
+- `packages/ui/src/features/canvas/skins/index.test.ts`
+- `packages/ui/src/features/canvas/components/LayerToggle.tsx`
+- `packages/ui/src/features/canvas/components/VisibilityLegend.tsx` (new)
+- `packages/ui/src/features/canvas/components/VisibilityLegend.test.tsx` (new)
+- `packages/ui/src/features/canvas/components/LayerToggle.legend.test.tsx` (new)
+- `docs/epics/epic-14/stories/14-10-visibility-legend.md`

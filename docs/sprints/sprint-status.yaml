@@ -295,7 +295,7 @@ development_status:
   # Epic 14-C: Ambient Visibility Encoding
   14-8-visibility-color-constants: review  # One palette for floor bands, rooms, leaf clusters and the method list - COMPLETE (2026-12-29)
   14-9-method-room-visibility-coloring: review  # The floors of a building show the visibility of its methods, with sharp edges - COMPLETE (2026-12-29)
-  14-10-visibility-legend: ready-for-dev
+  14-10-visibility-legend: review  # What the method colors mean, in the layer panel, in the words of the skin - COMPLETE (2026-12-29)
   # Epic 14-D: Follow-ups from the Epic 13 review
   14-11-latest-codebase-click-wins: ready-for-dev  # Two quick clicks on different codebases: the slower answer wins (finding 9, low, read only)
   14-12-placement-server-hardening: ready-for-dev  # Server accepts what the UI rejects, first save wins, 5 imports kept, no retry, body parser before rate limit (finding 7, low, read only)
