@@ -56,12 +56,12 @@ describe('NodeDetails', () => {
   })
 
   it('displays node metadata', () => {
-    useCanvasStore.getState().selectNode('node-1')
+    useCanvasStore.getState().selectNode('node-2')
 
     render(<NodeDetails nodes={mockNodes} />)
 
     expect(screen.getByText('path:')).toBeDefined()
-    expect(screen.getByText('src/app.ts')).toBeDefined()
+    expect(screen.getByText('src/Application.ts')).toBeDefined()
   })
 
   it('displays LOD level', () => {
@@ -270,6 +270,69 @@ describe('NodeDetails', () => {
       useCanvasStore.getState().selectNode(cls.id)
       render(<NodeDetails nodes={all} />)
       expect(screen.queryByTestId('method-signature')).toBeNull()
+    })
+  })
+  describe('file metrics', () => {
+    const metrics = {
+      loc: 620,
+      classCount: 2,
+      functionCount: 9,
+      averageComplexity: 6,
+      maxComplexity: 14,
+      maxNestingDepth: 3,
+    }
+    const fileNode = (
+      metadata: Record<string, unknown>,
+      type: IVMNode['type'] = 'file'
+    ): IVMNode => ({
+      id: 'src/a b.ts',
+      type,
+      lod: 1,
+      position: { x: 0, y: 0, z: 0 },
+      metadata: {
+        label: 'a b.ts',
+        path: '/work/src/a b.ts',
+        language: 'typescript',
+        loc: 620,
+        complexity: 14,
+        ...metadata,
+      },
+    })
+    const open = (node: IVMNode) => {
+      useCanvasStore.getState().selectNode(node.id)
+      return render(<NodeDetails nodes={[node]} />)
+    }
+    const dumpText = () => screen.getByText('Metadata').parentElement?.textContent ?? ''
+
+    it('shows the metrics right below the Type row', () => {
+      open(fileNode({ properties: { metrics } }))
+      const section = screen.getByTestId('file-metrics')
+      const typeRow = screen.getByText('Type').parentElement as HTMLElement
+      expect(typeRow.nextElementSibling?.contains(section)).toBe(true)
+      expect(section.textContent).toContain('Max complexity')
+    })
+
+    it('leaves metrics, parseError, loc, complexity and path out of the dump of a file', () => {
+      open(fileNode({ properties: { metrics, parseError: 'x', isExported: true } }))
+      const dump = dumpText()
+      for (const key of ['loc:', 'complexity:', 'path:', 'metrics:', 'parseError:']) {
+        expect(dump).not.toContain(key)
+      }
+      expect(dump).toContain('language:')
+      expect(dump).toContain('isExported')
+    })
+
+    it('leaves the properties key out when metrics was all there was', () => {
+      open(fileNode({ properties: { metrics } }))
+      expect(dumpText()).not.toContain('properties:')
+    })
+
+    it('shows no metrics and keeps loc and path in the dump for other nodes', () => {
+      open(fileNode({ properties: { metrics } }, 'class'))
+      expect(screen.queryByTestId('file-metrics')).toBeNull()
+      expect(dumpText()).toContain('loc:')
+      expect(dumpText()).toContain('path:')
+      expect(dumpText()).toContain('metrics')
     })
   })
 })

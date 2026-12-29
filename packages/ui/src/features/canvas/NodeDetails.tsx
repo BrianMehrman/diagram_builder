@@ -5,6 +5,7 @@
  */
 
 import { useCanvasStore } from './store'
+import { FileMetrics } from './components/FileMetrics'
 import { MethodList } from './components/MethodList'
 import { MethodSignature } from './components/MethodSignature'
 import type { IVMNode } from '../../shared/types'
@@ -54,17 +55,32 @@ const SIGNATURE_PROPERTIES = [
   'returnType',
 ]
 
+interface Shown {
+  /** Direct keys of the metadata */
+  metadata?: string[]
+  /** Keys of `metadata.properties` */
+  properties?: string[]
+}
+
+/** What the panel shows in its own place, per node type: the raw dump leaves it out */
+const SHOWN_ELSEWHERE: Partial<Record<IVMNode['type'], Shown>> = {
+  class: { properties: LISTED_PROPERTIES },
+  interface: { properties: LISTED_PROPERTIES },
+  method: { properties: SIGNATURE_PROPERTIES },
+  file: { metadata: ['loc', 'complexity', 'path'], properties: ['metrics', 'parseError'] },
+}
+
 function dumpOf(node: IVMNode): Record<string, unknown> {
-  const left =
-    node.type === 'class' || node.type === 'interface'
-      ? LISTED_PROPERTIES
-      : node.type === 'method'
-        ? SIGNATURE_PROPERTIES
-        : undefined
-  if (!left) return { ...node.metadata }
-  const { properties, ...rest } = node.metadata
+  const shown = SHOWN_ELSEWHERE[node.type]
+  if (!shown) return { ...node.metadata }
+  const { properties, ...direct } = node.metadata
+  const rest = Object.fromEntries(
+    Object.entries(direct).filter(([key]) => !shown.metadata?.includes(key))
+  )
   if (!properties) return rest
-  const kept = Object.fromEntries(Object.entries(properties).filter(([key]) => !left.includes(key)))
+  const kept = Object.fromEntries(
+    Object.entries(properties).filter(([key]) => !shown.properties?.includes(key))
+  )
   return Object.keys(kept).length > 0 ? { ...rest, properties: kept } : rest
 }
 
@@ -143,6 +159,8 @@ export function NodeDetails({ nodes, className = '' }: NodeDetailsProps) {
             }}
           />
         )}
+
+        {selectedNode.type === 'file' && <FileMetrics node={selectedNode} />}
 
         {/* Ahead of the ID and the rest, so that it shows without scrolling */}
         {graph && (selectedNode.type === 'class' || selectedNode.type === 'interface') && (

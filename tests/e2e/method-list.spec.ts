@@ -3,7 +3,8 @@
  *
  * Priority: P1 - The details come from the parser, through the database and the API, to the panel
  * Coverage: with a real import, a selected class lists its methods with parameters, return types
- * and tags, in the colors of the palette, and the list is the same in both skins.
+ * and tags, in the colors of the palette, and the list is the same in both skins. A selected
+ * method shows its signature, and a selected file its metrics.
  */
 
 import path from 'node:path'
@@ -84,5 +85,22 @@ test.describe('Method list @P1', () => {
     await page.keyboard.press('s')
     await expect(page).toHaveURL(/skin=gardener/)
     expect(await list.innerText()).toBe(inCity)
+
+    // The metrics of a file (story 14-3): below the Type row, so in view without scrolling
+    await page.evaluate(() => {
+      const store = window.__canvasStore!()
+      const file = store.parseResult!.graph.nodes.find(
+        (node) => node.type === 'file' && node.metadata.label === 'Invoice.ts'
+      )
+      store.selectNode(file!.id)
+    })
+    const metrics = page.getByTestId('file-metrics')
+    await expect(metrics).toBeInViewport()
+    const valueOf = (term: string) =>
+      metrics.getByRole('term').filter({ hasText: term }).locator('xpath=following-sibling::dd[1]')
+    await expect(valueOf('Classes')).toHaveText('1')
+    await expect(valueOf('LOC')).toContainText(/low|medium|high/)
+    await expect(valueOf('Path')).toBeVisible()
+    await expect(page.getByTestId('method-list')).toHaveCount(0)
   })
 })

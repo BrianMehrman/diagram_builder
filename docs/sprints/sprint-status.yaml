@@ -286,7 +286,7 @@ development_status:
   # Epic 14-A: Class & Method Detail Panel
   14-1-class-method-list-panel: review  # Method list with parameters, return types and tags; the API sends the stored details - COMPLETE (2026-12-29)
   14-2-method-signature-detail-view: review  # Signature of a selected method, with a button to its class - COMPLETE (2026-12-29)
-  14-3-file-metrics-panel: ready-for-dev
+  14-3-file-metrics-panel: review  # Size and complexity of a selected file, or why it could not be parsed - COMPLETE (2026-12-29)
   # Epic 14-B: Call Graph Navigation (needs 12.5-6)
   14-4-edge-index-utility: review  # Lookup of the edges of a node, cached per graph; used from 14-5 on - COMPLETE (2026-12-29)
   14-5-call-relationship-panel: ready-for-dev
@@ -294,7 +294,7 @@ development_status:
   14-7-call-node-navigation: ready-for-dev
   # Epic 14-C: Ambient Visibility Encoding
   14-8-visibility-color-constants: review  # One palette for floor bands, rooms, leaf clusters and the method list - COMPLETE (2026-12-29)
-  14-9-method-room-visibility-coloring: ready-for-dev
+  14-9-method-room-visibility-coloring: review  # The floors of a building show the visibility of its methods, with sharp edges - COMPLETE (2026-12-29)
   14-10-visibility-legend: ready-for-dev
   # Epic 14-D: Follow-ups from the Epic 13 review
   14-11-latest-codebase-click-wins: ready-for-dev  # Two quick clicks on different codebases: the slower answer wins (finding 9, low, read only)
