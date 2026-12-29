@@ -291,7 +291,7 @@ development_status:
   14-4-edge-index-utility: review  # Lookup of the edges of a node, cached per graph; used from 14-5 on - COMPLETE (2026-12-29)
   14-5-call-relationship-panel: review  # What a method or class calls and who calls it, each entry selects and flies - COMPLETE (2026-12-29)
   14-6-call-edge-canvas-highlighting: review  # Calls of the selection in cyan, the rest dimmed, in both skins; a selected method lights its building - COMPLETE (2026-12-29)
-  14-7-call-node-navigation: ready-for-dev
+  14-7-call-node-navigation: review  # From a click on a call to the end of the flight, tested in both skins; no new production code - COMPLETE (2026-12-29)
   # Epic 14-C: Ambient Visibility Encoding
   14-8-visibility-color-constants: review  # One palette for floor bands, rooms, leaf clusters and the method list - COMPLETE (2026-12-29)
   14-9-method-room-visibility-coloring: review  # The floors of a building show the visibility of its methods, with sharp edges - COMPLETE (2026-12-29)
