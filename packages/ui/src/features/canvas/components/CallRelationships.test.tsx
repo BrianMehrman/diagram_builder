@@ -170,6 +170,20 @@ describe('CallRelationships', () => {
     })
   })
 
+  it('shows what a function calls and who calls it', () => {
+    const nodes = load([run, helper, go], [call('A.run', 'helper'), call('helper', 'B.go')])
+    render(<CallRelationships node={helper} nodes={nodes} />)
+    expect(within(section('Calls (1)')).getByTitle('Service.go')).toBeDefined()
+    expect(within(section('Called by (1)')).getByTitle('A.run')).toBeDefined()
+  })
+
+  it('shows only the top-level calls of a file: nothing calls a file', () => {
+    const nodes = load([run, helper, file], [call('f', 'helper'), call('helper', 'A.run')])
+    render(<CallRelationships node={file} nodes={nodes} />)
+    expect(within(section('Top-level calls (1)')).getByTitle('helper')).toBeDefined()
+    expect(screen.queryByRole('heading', { name: /Called by/ })).toBeNull()
+  })
+
   describe.each(['architect', 'gardener'] as const)('with the %s skin', (skin) => {
     it('gives the same store calls', () => {
       const nodes = load([run, helper], [call('A.run', 'helper')])

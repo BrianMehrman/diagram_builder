@@ -61,7 +61,7 @@ Let `own` = the class id plus the ids of its methods. `calls` = `calls` edges wh
 - [x] **AC-4:** A section with no entries shows "None" (dim); the header stays
 - [x] **AC-5:** More than 5 entries → the first 5 and a non-clickable "…N more" line
 - [x] **AC-6:** Each entry is a `<button>`: `selectNode(otherId)` and `requestFlyToNode(otherId)` on click (this is also the whole of story 14-7's behaviour; see there)
-- [x] **AC-7:** Rendered only for `method` and `class` nodes
+- [x] **AC-7:** Rendered only for `method` and `class` nodes. **Changed by the owner on 2026-12-29:** also for `function` and `file` nodes, so that a path of calls can be followed on. A file shows one list, "Top-level calls": it starts only the calls outside its functions, and nothing calls a file
 - [x] **AC-8:** Lookups use `getNodeEdges` from the edge index; no scan of `graph.edges`
 - [x] **AC-9:** No graph loaded (`useEdgeIndex()` is `null`) → "Calls unavailable", no crash
 - [x] **AC-10:** For a class: edges between the class's own methods are not listed; an edge from one of its methods to another class is

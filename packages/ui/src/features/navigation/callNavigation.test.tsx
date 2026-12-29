@@ -173,21 +173,24 @@ describe('call navigation', () => {
       expect(panel.getAllByTitle('Trio.open').length).toBeGreaterThan(0)
     })
 
-    // The call section is only rendered for methods and classes (14-5, AC-7)
-    it('shows the details of a function target, without a call section', () => {
+    it('shows the calls of a function target, so that the path goes on', () => {
       openPanel('Trio.open')
       clickEntry('runner')
       expect(screen.getByRole('heading', { level: 3 }).textContent).toBe('runner')
       expect(screen.getByText('function')).toBeDefined()
-      expect(screen.queryByTestId('call-relationships')).toBeNull()
+      const panel = within(screen.getByTestId('call-relationships'))
+      expect(panel.getByTitle('Trio.open')).toBeDefined()
+      clickEntry('file')
+      expect(store().selectedNodeId).toBe('file')
     })
 
-    it('shows the details of a file target, without a call section', () => {
+    it('shows the top-level calls of a file target', () => {
       openPanel('runner')
-      expect(screen.queryByTestId('call-relationships')).toBeNull()
-      act(() => store().selectNode('file'))
+      clickEntry('file')
       expect(screen.getByRole('heading', { level: 3 }).textContent).toBe('file')
-      expect(screen.queryByTestId('call-relationships')).toBeNull()
+      const panel = within(screen.getByTestId('call-relationships'))
+      expect(panel.getByRole('heading', { name: 'Top-level calls (2)' })).toBeDefined()
+      expect(panel.getByTitle('runner')).toBeDefined()
     })
   })
 

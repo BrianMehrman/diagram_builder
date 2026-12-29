@@ -350,6 +350,7 @@ describe('NodeDetails', () => {
       at('A', 'class'),
       at('A.run', 'method', 'A'),
       at('helper', 'function'),
+      at('limit', 'variable'),
     ]
     const callEdge = {
       id: 'A.run--calls--helper',
@@ -375,11 +376,14 @@ describe('NodeDetails', () => {
       expect(screen.getByTestId('call-relationships')).toBeDefined()
     })
 
-    it('shows no section for a file or a function', () => {
-      open('f')
-      expect(screen.queryByTestId('call-relationships')).toBeNull()
-      cleanup()
+    it('shows the section for a function and a file, and not for a variable', () => {
       open('helper')
+      expect(screen.getByRole('heading', { name: 'Called by (1)' })).toBeDefined()
+      cleanup()
+      open('f')
+      expect(screen.getByRole('heading', { name: 'Top-level calls (0)' })).toBeDefined()
+      cleanup()
+      open('limit')
       expect(screen.queryByTestId('call-relationships')).toBeNull()
     })
 

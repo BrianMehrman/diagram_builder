@@ -1,9 +1,10 @@
 /**
  * CallRelationships
  *
- * What a selected method or class calls and who calls it, for the detail panel. A call starts at
- * a method, function or file and never at a class, so a class shows the calls of its methods
- * (see callRelations). Each entry selects the other node and flies to it.
+ * What a selected node calls and who calls it, for the detail panel. A call starts at a method,
+ * function or file and never at a class, so a class shows the calls of its methods (see
+ * callRelations). A file starts only the calls outside its functions, and nothing calls a file.
+ * Each entry selects the other node and flies to it.
  */
 
 import { useId, useMemo } from 'react'
@@ -154,10 +155,19 @@ export function CallRelationships({ node, nodes }: CallRelationshipsProps) {
   }
   const common = { nodeMap, showOwn: node.type === 'class', onOpen: open }
 
+  const isFile = node.type === 'file'
+
   return (
     <div data-testid="call-relationships" className="space-y-3">
-      <Section title="Calls" entries={relations.calls} direction="calls" {...common} />
-      <Section title="Called by" entries={relations.calledBy} direction="calledBy" {...common} />
+      <Section
+        title={isFile ? 'Top-level calls' : 'Calls'}
+        entries={relations.calls}
+        direction="calls"
+        {...common}
+      />
+      {!isFile && (
+        <Section title="Called by" entries={relations.calledBy} direction="calledBy" {...common} />
+      )}
     </div>
   )
 }

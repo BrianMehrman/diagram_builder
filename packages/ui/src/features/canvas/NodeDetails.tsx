@@ -17,6 +17,9 @@ interface NodeDetailsProps {
   className?: string
 }
 
+/** What can start or receive a call */
+const TYPES_WITH_CALLS: ReadonlyArray<IVMNode['type']> = ['method', 'class', 'function', 'file']
+
 /** The method list replaces these entries, so the raw dump leaves them out */
 const LISTED_PROPERTIES = ['methods', 'methodCount']
 
@@ -143,7 +146,7 @@ export function NodeDetails({ nodes, className = '' }: NodeDetailsProps) {
           <MethodList structure={selectedNode} graph={graph} />
         )}
 
-        {(selectedNode.type === 'method' || selectedNode.type === 'class') && (
+        {TYPES_WITH_CALLS.includes(selectedNode.type) && (
           <CallRelationships node={selectedNode} nodes={nodes} />
         )}
 
