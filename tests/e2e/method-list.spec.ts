@@ -55,6 +55,31 @@ test.describe('Method list @P1', () => {
     await expect(dotOf('round')).toHaveCSS('background-color', 'rgb(107, 114, 128)')
     await expect(dotOf('empty')).toHaveCSS('background-color', 'rgb(167, 139, 250)')
 
+    // The signature of a method (story 14-2): below the Type row, so in view without scrolling
+    const selectMethod = (label: string) =>
+      page.evaluate((wanted) => {
+        const store = window.__canvasStore!()
+        const node = store.parseResult!.graph.nodes.find(
+          (n) => n.type === 'method' && n.metadata.label === wanted
+        )
+        store.selectNode(node!.id)
+      }, label)
+    await selectMethod('Invoice.tax')
+    const signature = page.getByTestId('method-signature')
+    await expect(signature).toBeInViewport()
+    await expect(signature).toContainText('tax()')
+    await expect(signature).toContainText('→ number')
+    await expect(signature.getByTitle('protected')).toBeVisible()
+    await selectMethod('Invoice.addLine')
+    await expect(signature).toContainText('addLine (1 param)')
+    await expect(signature).toContainText('→ void')
+    await expect(signature.getByTitle('public')).toBeVisible()
+    await expect(page.getByTestId('node-details').getByText('Parent class')).toBeVisible()
+    await page.getByRole('button', { name: 'Go to parent class Invoice' }).click()
+    await expect(page.getByRole('list', { name: 'Methods (9)' })).toBeVisible()
+    await expect(page.getByTestId('method-signature')).toHaveCount(0)
+    await expect(list.getByRole('listitem').first()).toBeInViewport()
+
     const inCity = await list.innerText()
     await page.keyboard.press('s')
     await expect(page).toHaveURL(/skin=gardener/)

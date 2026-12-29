@@ -285,10 +285,10 @@ development_status:
   epic-14: in-progress
   # Epic 14-A: Class & Method Detail Panel
   14-1-class-method-list-panel: review  # Method list with parameters, return types and tags; the API sends the stored details - COMPLETE (2026-12-29)
-  14-2-method-signature-detail-view: ready-for-dev
+  14-2-method-signature-detail-view: review  # Signature of a selected method, with a button to its class - COMPLETE (2026-12-29)
   14-3-file-metrics-panel: ready-for-dev
   # Epic 14-B: Call Graph Navigation (needs 12.5-6)
-  14-4-edge-index-utility: ready-for-dev
+  14-4-edge-index-utility: review  # Lookup of the edges of a node, cached per graph; used from 14-5 on - COMPLETE (2026-12-29)
   14-5-call-relationship-panel: ready-for-dev
   14-6-call-edge-canvas-highlighting: ready-for-dev
   14-7-call-node-navigation: ready-for-dev

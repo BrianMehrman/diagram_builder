@@ -3,7 +3,7 @@
  */
 
 import { describe, it, expect, beforeEach } from 'vitest'
-import { render, screen } from '@testing-library/react'
+import { render, screen, fireEvent } from '@testing-library/react'
 import { act } from 'react'
 import { NodeDetails } from './NodeDetails'
 import { useCanvasStore } from './store'
@@ -185,6 +185,91 @@ describe('NodeDetails', () => {
     it('does not crash without a graph in the store', () => {
       open('Shape', false)
       expect(screen.getByTestId('node-details')).toBeDefined()
+    })
+  })
+
+  describe('method signature', () => {
+    const cls: IVMNode = {
+      id: 'src/a b.ts:Shape',
+      type: 'class',
+      lod: 4,
+      position: { x: 0, y: 0, z: 0 },
+      metadata: { label: 'Shape', path: 'a.ts' },
+    }
+    const area: IVMNode = {
+      id: 'src/a b.ts:Shape.area',
+      type: 'method',
+      lod: 5,
+      position: { x: 0, y: 0, z: 0 },
+      parentId: cls.id,
+      metadata: {
+        label: 'Shape.area',
+        path: 'a.ts',
+        properties: {
+          visibility: 'protected',
+          isAsync: true,
+          isStatic: false,
+          isGenerator: false,
+          isConstructor: false,
+          parameters: 2,
+          returnType: 'number',
+          depth: 3,
+        },
+      },
+    }
+    const all = [cls, area]
+
+    function open(nodes: IVMNode[] = all) {
+      useCanvasStore.getState().setParseResult(toParseResult(createGraph(nodes, [])))
+      useCanvasStore.getState().selectNode(area.id)
+      return render(<NodeDetails nodes={nodes} />)
+    }
+
+    it('shows the signature right below the Type row', () => {
+      open()
+      const sig = screen.getByTestId('method-signature')
+      expect(sig.textContent).toContain('area (2 params)')
+      expect(sig.textContent).toContain('→ number')
+      const typeRow = screen.getByText('Type').parentElement as HTMLElement
+      expect(typeRow.nextElementSibling?.contains(sig)).toBe(true)
+    })
+
+    it('leaves the signature keys, Visibility and the raw Parent out of the dump', () => {
+      open()
+      const dump = screen.getByText('properties:').parentElement?.textContent ?? ''
+      for (const key of [
+        'visibility',
+        'isStatic',
+        'isAsync',
+        'isGenerator',
+        'isConstructor',
+        'parameters',
+        'returnType',
+      ]) {
+        expect(dump).not.toContain(key)
+      }
+      expect(dump).toContain('depth')
+      expect(screen.queryByText('Visibility')).toBeNull()
+      expect(screen.queryByText('Parent')).toBeNull()
+    })
+
+    it('the parent button selects the parent and requests the flight to it, nothing else', () => {
+      open()
+      fireEvent.click(screen.getByRole('button', { name: 'Go to parent class Shape' }))
+      expect(useCanvasStore.getState().selectedNodeId).toBe(cls.id)
+      expect(useCanvasStore.getState().pendingFlyToNodeId).toBe(cls.id)
+    })
+
+    it('has no parent row when the parent is not in the nodes', () => {
+      open([area])
+      expect(screen.getByTestId('method-signature')).toBeDefined()
+      expect(screen.queryByText('Parent class')).toBeNull()
+    })
+
+    it('shows no signature for a class', () => {
+      useCanvasStore.getState().selectNode(cls.id)
+      render(<NodeDetails nodes={all} />)
+      expect(screen.queryByTestId('method-signature')).toBeNull()
     })
   })
 })

@@ -9,6 +9,7 @@ import { useId } from 'react'
 import { methodsByParent } from '../interior/methodIndex'
 import { insideMethods } from '../interior/insideMethods'
 import { isConstructorMethod, methodColor } from '../interior/methodLook'
+import { methodDetails, modifierTags, parameterLabel } from './methodDetails'
 import type { InsideMethod } from '../interior/insideMethods'
 import type { IVMGraph, IVMNode } from '../../../shared/types'
 
@@ -23,20 +24,21 @@ const VISIBLE_ENTRIES = 6
 const TAG_CLASS = 'text-[10px] bg-gray-700/70 text-gray-300 px-1.5 py-0.5 rounded'
 
 function detailsOf({ name, node }: InsideMethod) {
-  const properties = node?.metadata.properties
-  const parameters = properties?.parameters
-  const returnType = properties?.returnType
+  const details = methodDetails(node)
   return {
-    visibility: typeof properties?.visibility === 'string' ? properties.visibility : 'public',
-    parameters: typeof parameters === 'number' && parameters > 0 ? parameters : 0,
-    returnType: typeof returnType === 'string' && returnType !== '' ? returnType : undefined,
-    tags: [
-      isConstructorMethod(name) ? 'ctor' : undefined,
-      properties?.isStatic === true ? 'static' : undefined,
-      properties?.isAsync === true ? 'async' : undefined,
-      properties?.isGenerator === true ? 'gen' : undefined,
-    ].filter((tag): tag is string => tag !== undefined),
+    visibility: details.visibility ?? rawVisibility(node),
+    parameters: details.parameters,
+    returnType: details.returnType,
+    tags: [isConstructorMethod(name) ? 'ctor' : undefined, ...modifierTags(details)].filter(
+      (tag): tag is string => tag !== undefined
+    ),
   }
+}
+
+/** The list shows any visibility word the node carries, and public when it has none */
+function rawVisibility(node: IVMNode | undefined): string {
+  const visibility = node?.metadata.properties?.visibility
+  return typeof visibility === 'string' ? visibility : 'public'
 }
 
 export function MethodList({ structure, graph }: MethodListProps) {
@@ -82,9 +84,7 @@ export function MethodList({ structure, graph }: MethodListProps) {
                   </span>
                 ))}
                 {parameters > 0 && (
-                  <span className="text-gray-400">
-                    ({parameters} {parameters === 1 ? 'param' : 'params'})
-                  </span>
+                  <span className="text-gray-400">{parameterLabel(parameters)}</span>
                 )}
                 {returnType && <span className="text-gray-400 break-all">→ {returnType}</span>}
               </li>

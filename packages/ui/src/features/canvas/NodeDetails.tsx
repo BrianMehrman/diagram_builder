@@ -6,6 +6,7 @@
 
 import { useCanvasStore } from './store'
 import { MethodList } from './components/MethodList'
+import { MethodSignature } from './components/MethodSignature'
 import type { IVMNode } from '../../shared/types'
 
 interface NodeDetailsProps {
@@ -42,13 +43,28 @@ function getNodeIcon(type: IVMNode['type']): string {
 /** The method list replaces these entries, so the raw dump leaves them out */
 const LISTED_PROPERTIES = ['methods', 'methodCount']
 
+/** The signature of a method shows these, so the raw dump leaves them out */
+const SIGNATURE_PROPERTIES = [
+  'visibility',
+  'isStatic',
+  'isAsync',
+  'isGenerator',
+  'isConstructor',
+  'parameters',
+  'returnType',
+]
+
 function dumpOf(node: IVMNode): Record<string, unknown> {
-  if (node.type !== 'class' && node.type !== 'interface') return { ...node.metadata }
+  const left =
+    node.type === 'class' || node.type === 'interface'
+      ? LISTED_PROPERTIES
+      : node.type === 'method'
+        ? SIGNATURE_PROPERTIES
+        : undefined
+  if (!left) return { ...node.metadata }
   const { properties, ...rest } = node.metadata
   if (!properties) return rest
-  const kept = Object.fromEntries(
-    Object.entries(properties).filter(([key]) => !LISTED_PROPERTIES.includes(key))
-  )
+  const kept = Object.fromEntries(Object.entries(properties).filter(([key]) => !left.includes(key)))
   return Object.keys(kept).length > 0 ? { ...rest, properties: kept } : rest
 }
 
@@ -58,6 +74,7 @@ function dumpOf(node: IVMNode): Record<string, unknown> {
 export function NodeDetails({ nodes, className = '' }: NodeDetailsProps) {
   const selectedNodeId = useCanvasStore((state) => state.selectedNodeId)
   const selectNode = useCanvasStore((state) => state.selectNode)
+  const requestFlyToNode = useCanvasStore((state) => state.requestFlyToNode)
   const layoutPositions = useCanvasStore((state) => state.layoutPositions)
   const graph = useCanvasStore((state) => state.parseResult?.graph)
 
@@ -66,6 +83,9 @@ export function NodeDetails({ nodes, className = '' }: NodeDetailsProps) {
   if (!selectedNode) {
     return null
   }
+
+  const isMethod = selectedNode.type === 'method'
+  const parent = isMethod ? nodes.find((n) => n.id === selectedNode.parentId) : undefined
 
   const handleClose = () => {
     selectNode(null)
@@ -112,6 +132,18 @@ export function NodeDetails({ nodes, className = '' }: NodeDetailsProps) {
           </div>
         </div>
 
+        {isMethod && (
+          <MethodSignature
+            method={selectedNode}
+            parent={parent}
+            onNavigateToParent={() => {
+              if (!parent) return
+              selectNode(parent.id)
+              requestFlyToNode(parent.id)
+            }}
+          />
+        )}
+
         {/* Ahead of the ID and the rest, so that it shows without scrolling */}
         {graph && (selectedNode.type === 'class' || selectedNode.type === 'interface') && (
           <MethodList structure={selectedNode} graph={graph} />
@@ -150,7 +182,7 @@ export function NodeDetails({ nodes, className = '' }: NodeDetailsProps) {
           </div>
         )}
 
-        {selectedNode.parentId && (
+        {selectedNode.parentId && !isMethod && (
           <div>
             <div className="text-xs font-semibold text-gray-400 uppercase tracking-wide">
               Parent
@@ -161,7 +193,7 @@ export function NodeDetails({ nodes, className = '' }: NodeDetailsProps) {
           </div>
         )}
 
-        {(selectedNode.metadata.properties?.visibility as string | undefined) && (
+        {!isMethod && (selectedNode.metadata.properties?.visibility as string | undefined) && (
           <div>
             <div className="text-xs font-semibold text-gray-400 uppercase tracking-wide">
               Visibility
