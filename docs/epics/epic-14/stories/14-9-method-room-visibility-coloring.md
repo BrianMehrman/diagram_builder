@@ -1,6 +1,6 @@
 # Story 14.9: Method Room Visibility Coloring — Unified Palette
 
-Status: ready-for-dev
+Status: review
 
 ## Story
 
@@ -11,117 +11,115 @@ Status: ready-for-dev
 **Phase:** 14-C: Ambient Visibility Encoding
 **Priority:** HIGH
 
-**Depends on:** 14-8 (visibilityPalette.ts must exist and be wired into both METHOD_ROOM_COLORS and VISIBILITY_COLORS)
+**Depends on:** 14-8 (the palette, wired into `VISIBILITY_COLORS` and `methodColor`); 14-1 Task 1 for the `isStatic` data of rooms
 
-**As a** developer looking at the 3D city view,
-**I want** the method room boxes and floor bands in class buildings to use the same consistent colors for each access modifier,
-**So that** the visual language is coherent — public blue means public everywhere, private gray means private everywhere.
+**As a** developer looking at the 3D world,
+**I want** the floors of a building, the rooms inside it and the leaf clusters inside a tree to use the same colour for each access modifier,
+**So that** the visual language is coherent: public blue means public everywhere, private gray means private everywhere.
 
 **Spec Reference:** `docs/specs/2026-05-16-epic-14-semantic-code-intelligence.md`
+
+> **Rechecked 2026-12-29 (after Epic 13).** What changed since 2026-05-16:
+>
+> - **The old premise is half right and half wrong.** `MethodRoom.getRoomColor` is gone; rooms (architect) and leaf clusters (gardener) both take their colour from `methodColor()` in `interior/methodLook.ts`, which uses `VISIBILITY_HEX` since 14-8. So the interiors of **both skins already agree**.
+> - **Real defect found: the floor bands on the outside of the buildings get no method data in real data.** `ClassBuilding`, `AbstractBuilding`, `InterfaceBuilding` and `BaseClassBuilding` colour floor `i` by `methods[i].metadata.properties.visibility`. Their `methods` come from `methodsByClass`, which `useCityFiltering(graph, …)` builds from `graph.nodes` — and `graph` is the Symbol tier the city is laid out from (`useCityLayout`). **That tier has no method nodes** (the parser puts them in the Detail tier; `interior/methodIndex.ts` says so). So in a real codebase every band falls back to the default (public blue) and visibility is never shown outside. The tests do not see this because their fixtures put methods into the layout graph. `InteriorHost` already solves it by reading the full graph (`parseResult.graph`).
+> - Method nodes carry `visibility` (a stored column, default `'public'`), so this data **is** available once the full graph is used. `isStatic` is not (see 14-1), so purple static rooms need 14-1 Task 1.
+> - The architect exterior has floor bands; the garden tree exterior has **none** (leaf colours come from the plant look and health). That is a product decision, below.
+> - Interface method names are shown inside (no nodes, so no visibility): they use the default colour in both skins.
+> - `isV2` and the v1 city are gone; there is one world with two skins.
 
 ---
 
 ## Context for Implementors
 
-### What already exists (before this story)
+### Files to modify
+- `packages/ui/src/features/canvas/layouts/city/useCityFiltering.ts` — `methodsByClass` is built from the full graph: `useCanvasStore((s) => s.parseResult?.graph ?? graph)` then `buildMethodChildMap(full.nodes)` in a `useMemo`. Same pattern as `InteriorHost`. The rest of the hook keeps using the layout graph
+- `packages/ui/src/features/canvas/layouts/city/useCityFiltering.test.ts`
+- `packages/ui/src/features/canvas/components/buildings/floorBandUtils.test.ts` and `cityViewUtils.test.ts` — only if 14-8 left a value in them
 
-Both floor bands and method room boxes are **already colored by visibility** — this was implemented in Epic 11. The problem is they use **different color values** for the same visibility level because they came from different constants.
+### Files to create
+- `packages/ui/src/features/canvas/skins/skinVisibility.test.tsx` — the check that both skins show the palette (see AC-5)
 
-After Story 14-8:
-- Floor bands: `floorBandUtils.VISIBILITY_COLORS` → now derives from `VISIBILITY_HEX` via `hexToRgb01`
-- Method room boxes: `heightUtils.METHOD_ROOM_COLORS` → now derives from `VISIBILITY_HEX`
-
-Story 14-9's job is to **verify the wire-up is correct end-to-end** and fix any gaps where visibility data isn't flowing through properly.
-
-### Key components that render visibility colors
-
-1. **Floor bands** (`ClassBuilding.tsx` lines ~64–75): calls `applyFloorBandColors(geo, floorCount, visibilities, height)` where `visibilities` is `sortedMethods.map(m => m.metadata?.properties?.visibility)`
-
-2. **Method rooms** (`MethodRoom.tsx` lines ~26–45): `getRoomColor(method)` reads `method.metadata?.properties?.visibility` and looks up `METHOD_ROOM_COLORS[vis]`
-
-3. **Other buildings** (`AbstractBuilding.tsx`, `InterfaceBuilding.tsx`, `BaseClassBuilding.tsx`): all call `applyFloorBandColors` via the same pattern as `ClassBuilding`
-
-### Files to examine and potentially modify
-- `packages/ui/src/features/canvas/components/buildings/MethodRoom.tsx`
-- `packages/ui/src/features/canvas/components/buildings/floorBandUtils.ts` (already updated in 14-8)
-- `packages/ui/src/features/canvas/components/buildings/ClassBuilding.tsx`
+### What the code does now (verified)
+- Floor bands: `applyFloorBandColors(geo, floorCount, visibilities, height)` with `visibilities = sortedMethods.map(m => m.metadata?.properties?.visibility)`; a missing entry gives `DEFAULT_VISIBILITY` (public). Materials use `vertexColors` only when `methodCount > 0` and the geometry then has a `color` attribute, so the district colour rule of the project is kept.
+- Floor order: `sortMethodsByVisibility` (public bottom → private top), the same order as `methodsByParent`.
+- Bands colour by visibility only. A constructor or static method has a room colour of its own (green, purple) but its floor band shows its visibility. This is accepted for now (the bands are about the access surface); do not change it in this story.
 
 ---
 
 ## Acceptance Criteria
 
-- **AC-1:** After 14-8 is merged, method room boxes (MethodRoom) and floor bands (applyFloorBandColors) use the same hex-derived colors for public/protected/private
-- **AC-2:** `getRoomColor()` in `MethodRoom.tsx` uses `METHOD_ROOM_COLORS` which now derives from `visibilityPalette.ts` — no direct hex strings in MethodRoom
-- **AC-3:** Floor band `visibilities` array in `ClassBuilding.tsx` correctly maps `sortedMethods` visibility strings — verify the data path from `sortedMethods[i].metadata?.properties?.visibility`
-- **AC-4:** A constructor method room renders with `#34d399` (emerald) — check that `isConstructor` detection in `getRoomColor()` still works after the palette change
-- **AC-5:** A static method renders with `#a78bfa` (purple) — verify `isStatic` still has a color in `METHOD_ROOM_COLORS.static`
-- **AC-6:** No existing `MethodRoom.test.tsx` or `floorBandUtils.test.ts` tests fail. If tests assert specific hex values, update them to use `VISIBILITY_HEX.*` constants from `visibilityPalette.ts`
-- **AC-7:** Manual verification: load the diagram_builder repo in city view at LOD 3+ and confirm method room boxes and floor bands on the same building share visually consistent colors
+- [x] **AC-1:** With a realistic parse result (methods only in the full graph, as `toRealisticParseResult` in `interior/interiorFixtures.ts` makes it), `useCityFiltering` gives `methodsByClass` with the methods of each class
+- [x] **AC-2:** The floor bands of a class with a public, a protected and a private method get the three palette colours in the order public, protected, private (bottom to top); this is tested on the geometry written by `applyFloorBandColors` for a class built from the realistic parse result, not from a layout graph with methods
+- [x] **AC-3:** A band and a room of the same visibility have the same colour (the 14-8 colour-space rule: both from `THREE.Color(hex)`)
+- [x] **AC-4:** The visibility sort order of the bands equals the order of the rooms (`methodsByParent`)
+- [x] **AC-5:** **Both skins:** an architect scene test checks the exterior bands and the interior rooms use the palette; a gardener scene test checks the interior clusters use the same palette for the same methods. Both use the same fixture class (public, protected, private, constructor, static methods)
+- [x] **AC-6:** A class with no method nodes (or an older graph) still draws with the default colour, no crash (`methods` undefined)
+- [x] **AC-7:** `ClassBuilding` heights and floor counts do not change for a class whose `methodCount` equals its number of method nodes (the usual case); a test pins this
+- [x] **AC-8:** No test keeps a fixed old colour value
+- [x] **AC-9:** Manual check, once, in each skin: open the diagram_builder codebase, go near a class with mixed methods. City: the outside floors and the rooms inside share the colours. Garden: the clusters inside the tree show the same colours. Write the result in the Dev Agent Record of this file
+- [x] **AC-11:** Each floor shows one flat colour with a sharp edge to the next. Today neighbouring floors share their vertices, so a floor fades from its own colour into the next one, and rounding can give a vertex to the wrong floor. Every triangle of a wall has one colour, that of the floor it is in (box, cylinder and cone)
+- [x] **AC-10:** Tests next to the source; no `any`; files ≤ 500 lines
 
 ---
 
 ## Tasks
 
-### Task 1: Verify getRoomColor still works after 14-8 (AC: 2, 4, 5)
+Each task starts with the failing test.
 
-Read `MethodRoom.tsx`'s `getRoomColor()` function:
+### Task 1: Full-graph methods for the bands (AC: 1, 6)
+Failing test in `useCityFiltering.test.ts`: a realistic parse result → `methodsByClass.get(classId)` has the methods. Then change the hook.
 
-```typescript
-function getRoomColor(method: IVMNode): string {
-  const name = (method.metadata.label ?? method.id).split('.').pop() ?? ''
-  if (name === 'constructor' || name === '__init__') {
-    return METHOD_ROOM_COLORS.constructor   // #34d399 via palette ✓
-  }
-  if (method.metadata?.properties?.isStatic === true) {
-    return METHOD_ROOM_COLORS.static        // #a78bfa via palette ✓
-  }
-  const vis = method.metadata?.properties?.visibility as string | undefined
-  if (vis && vis in METHOD_ROOM_COLORS) {
-    return METHOD_ROOM_COLORS[vis as keyof typeof METHOD_ROOM_COLORS]
-  }
-  return METHOD_ROOM_COLORS.default        // fallback = public blue ✓
-}
-```
+### Task 2: Band colours end to end (AC: 2–4, 7)
+Failing test on a real `ClassBuilding` render (or the geometry helper plus the hook output) with the realistic parse result; check bottom floor public, top floor private, and the heights unchanged.
 
-Verify that after 14-8, `METHOD_ROOM_COLORS` still satisfies `keyof typeof METHOD_ROOM_COLORS` indexing. If TypeScript errors appear due to the `as const` change, fix the type assertion in `getRoomColor`.
+### Task 3: Both skins (AC: 5)
+`skinVisibility.test.tsx`, with the harness of `skinConformance.test.tsx` and `interior/interiorFixtures.ts`.
 
-### Task 2: Verify floor band data path (AC: 3)
-
-In `ClassBuilding.tsx` lines ~64–72, the `visibilities` array is built as:
-```typescript
-sortedMethods && sortedMethods.length > 0
-  ? sortedMethods.map((m) => m.metadata?.properties?.visibility as string | undefined)
-  : ...
-```
-
-Confirm this maps correctly to keys in the updated `VISIBILITY_COLORS` (which now has `public`, `protected`, `private`, `static`). The fallback for `undefined` values in `applyFloorBandColors` is `DEFAULT_VISIBILITY` (now `hexToRgb01(VISIBILITY_HEX.unknown)`).
-
-No code change needed if the data path is already correct — just verify and document.
-
-### Task 3: Update test assertions (AC: 6)
-
-In `MethodRoom.test.tsx` and `floorBandUtils.test.ts`, find any tests that assert specific hex color strings like `'#60a5fa'` or RGB triplets like `[0.6, 0.8, 1.0]`.
-
-Update them to import from `visibilityPalette.ts`:
-```typescript
-import { VISIBILITY_HEX, hexToRgb01 } from '../../visibilityPalette'
-// Then use: VISIBILITY_HEX.public, hexToRgb01(VISIBILITY_HEX.public)
-```
-
-This makes the tests resilient to future palette changes — they test behavior, not hardcoded values.
-
-### Task 4: Smoke test verification note (AC: 7)
-
-Add a comment to the story checklist (or a test) documenting that visual verification was done:
-- Start dev server: `./scripts/init.sh` from project root
-- Load the diagram_builder codebase
-- Navigate to city view, zoom in to LOD 3 on a class building with mixed public/private methods
-- Confirm floor bands and method room boxes share the same color scheme
+### Task 4: Old values and manual check (AC: 8, 9)
 
 ---
 
-## Dev Notes
+## Decision
 
-This story is primarily a verification + test-update story after 14-8 does the heavy lifting. If the existing code is correct (data flows through properly) and tests don't hardcode hex values, this story may be very small.
+**Decided by the owner on 2026-12-29:** no. Visibility shows only inside a tree, as recommended below.
 
-The main risk is TypeScript type errors in `getRoomColor()` after `METHOD_ROOM_COLORS` changes from a literal const object to one derived at runtime. The `as keyof typeof METHOD_ROOM_COLORS` cast should still work, but verify the TypeScript output.
+**Does the garden show visibility on the outside of a tree?** Today only the inside does (leaf clusters per method). The city shows it outside (floor bands) and inside (rooms), so "both skins show every feature" asks for an answer.
+
+- **Recommendation:** keep the outside of the tree as it is and say so in the legend (14-10: "Leaf clusters inside a tree"). Reason: leaf colour already carries two other things (health: new growth yellow, withering brown; the plant kind), and a third colour code on the same leaves would make all three unreadable.
+- **Alternative if the owner wants it:** each tree clump (they come in method order: `methodClumps`/`plantMethodCount` in `skins/gardener/plantGrowth.ts`) is tinted toward `getVisibilityHex(visibility of its method)` by about 30 % before the health shading in `plantItems.ts`; the trees would need the full-graph methods like the bands do. A separate story.
+
+Build only the recommendation.
+
+
+---
+
+## Dev Agent Record
+
+### Completion Notes (2026-12-29)
+
+- **Hook:** `useCityFiltering` takes `methodsByClass` from `methodsByParent(parseResult?.graph ?? graph)` (the cached, sorted index; one build per graph). The rest of the hook stays on the layout graph. `methodsByClass` is now `MethodIndex` (readonly) in `CityDistricts`, `BuildingFactory`, and `methods` in `ClassBuildingProps` is `readonly IVMNode[]`. `buildMethodChildMap` had no users left and is removed with its tests (and its export in `buildings/index.ts`).
+- **AC-11:** `applyFloorBandColors` now returns a **non-indexed** geometry (`toNonIndexed`) and gives each triangle one flat colour: the floor of the y of its middle, clamped to `[0, floorCount-1]` (bottom face = lowest floor, top face = top floor; the middle of a triangle is never on a floor edge, so rounding cannot flip it). It disposes the geometry it was given; the four buildings use the returned one, so `useDispose(geometry)` disposes the right one (`skinDispose.test.tsx` passes). Normals are copied per vertex, so the smooth normals of cylinder and cone are unchanged (tested). Raycasting works (tested). No InstancedMesh or batched path uses this function (grep: only the four buildings).
+- **Floors do not change:** new `getBandCount(node, methods)` — the floors follow `methodCount` of the node (as the height does); the method nodes give the count only when the node has none. **When `methodCount` and the number of method nodes differ (old imports):** the number of floors and the height stay those of the node; with fewer nodes than floors the upper floors have the default colour (public), with more nodes than floors only the lowest ones in sort order show. Before this change the floors followed the number of method nodes passed in; in real data that was none (nodes were not passed), so nothing visible changes.
+- **Interface:** names only, no nodes: bands stay default colour, no crash (tested for all four buildings with no `methods`).
+- Focus, x-ray, transparent walls: the material code is untouched (same props); the wall tests and skin focus/x-ray tests pass.
+- AC-5: the interior colours of both skins were already tested in `skinInterior.test.tsx` (`Kinds`); `skinVisibility.test.tsx` adds only the exterior of the architect skin from a realistic parse result. The garden's outside is not changed (decided).
+- **AC-9, looked at in a browser on 2026-12-29** with the class `Invoice` of the fixture (public, protected and private methods), not with the whole diagram_builder codebase. City: blue, amber and gray floors with sharp edges, and the same colours in the rooms. Garden: amber and gray clusters inside the tree, the outside unchanged. An import of `packages/parser/src` (114 files) was seen from above only.
+- **Review:** the glow of a selected building had the colour of the building and turned protected pink and private blue. With floor bands it is white now (`selectionGlow`). The amber glow while the pointer is over a building is as before.
+
+### Tests that failed first
+- `floorBandUtils.test.ts`: 27 failed, because `applyFloorBandColors` returned nothing (no flat colours, no non-indexed geometry).
+- `useCityFiltering.test.ts` and `skinVisibility.test.tsx`: written after the helper; I checked afterwards that both fail (`methodsByClass.get('Trio')` undefined / no protected and private colours outside) when the hook reads the layout graph again, then restored the fix. `floorBands.test.tsx` was written after the code and not seen failing.
+
+### Checks (review)
+- 146 Chromium tests, 2,842 UI unit tests, type-check, lint and build pass.
+- Not measured: frame rate in a very large city (the walls have more vertices now, as floors no longer share them).
+
+### File List
+- `packages/ui/src/features/canvas/components/buildings/floorBandUtils.ts` (+ `.test.ts`)
+- `packages/ui/src/features/canvas/components/buildings/floorBands.test.tsx` (new)
+- `packages/ui/src/features/canvas/components/buildings/{ClassBuilding,BaseClassBuilding,AbstractBuilding,InterfaceBuilding}.tsx`
+- `packages/ui/src/features/canvas/components/buildings/{index,types}.ts`
+- `packages/ui/src/features/canvas/layouts/city/{useCityFiltering,CityDistricts}.ts(x)` and `useCityFiltering.test.ts`
+- `packages/ui/src/features/canvas/views/BuildingFactory.tsx`
+- `packages/ui/src/features/canvas/skins/skinVisibility.test.tsx` (new)

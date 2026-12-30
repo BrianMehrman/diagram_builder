@@ -4,7 +4,10 @@ import {
   calculateBlockFootprint,
   placeChildrenInGrid,
   buildFileBlockHierarchy,
+  chooseDrawnChildren,
+  MAX_DRAWN_CHILDREN,
 } from './blockLayoutUtils'
+import { getBuildingConfig } from '../../components/buildingGeometry'
 import { BUILDING_Y_OFFSET } from '../../views/cityViewUtils'
 import { createRepoGraph } from '../testing/repoGraph'
 
@@ -64,11 +67,26 @@ describe('calculateBlockFootprint', () => {
     expect(fp.width).toBe(6)
   })
 
-  it('clamps to maximum 20x20', () => {
-    const types: IVMNode['type'][] = Array(200).fill('class')
-    const fp = calculateBlockFootprint(200, types)
-    expect(fp.width).toBe(20)
-    expect(fp.depth).toBe(20)
+  it('is at most 20 wide up to 100 children, and at most 130 for any number', () => {
+    const sizeOf = (count: number, type: IVMNode['type'] = 'variable') =>
+      calculateBlockFootprint(count, Array<IVMNode['type']>(count).fill(type)).width
+    expect(sizeOf(100, 'class')).toBe(20)
+    expect(sizeOf(101)).toBeGreaterThan(20)
+    expect(sizeOf(MAX_DRAWN_CHILDREN)).toBe(130)
+    expect(sizeOf(10_000)).toBe(130)
+  })
+
+  // Golden numbers: stored cities have these sizes (14-15, AC-2)
+  it.each([
+    [1, 4],
+    [2, 6],
+    [10, 10],
+    [50, 18],
+    [81, 20],
+    [100, 20],
+  ])('gives a file with %i constants a plot of %i, as always', (count, size) => {
+    const types = Array<IVMNode['type']>(count).fill('variable')
+    expect(calculateBlockFootprint(count, types)).toEqual({ width: size, depth: size })
   })
 
   it('returns square footprints (width === depth)', () => {
@@ -280,5 +298,62 @@ describe('buildFileBlockHierarchy', () => {
 
     expect(result.fileBlocks.get('f1')!.map((n) => n.id)).toEqual(['c1'])
     expect(result.fileBlocks.get('f2')!.map((n) => n.id)).toEqual(['c2'])
+  })
+})
+
+// ---------------------------------------------------------------------------
+// Files with thousands of things (14-15)
+// ---------------------------------------------------------------------------
+
+describe('a file with very many children', () => {
+  const constants = (count: number) =>
+    Array.from({ length: count }, (_, i) => makeNode(`c${String(i).padStart(5, '0')}`, 'variable'))
+  const place = (children: IVMNode[]) =>
+    placeChildrenInGrid(
+      children,
+      calculateBlockFootprint(
+        children.length,
+        children.map(({ type }) => type)
+      )
+    )
+
+  it.each([101, 2000, MAX_DRAWN_CHILDREN])('shows %i constants without overlap', (count) => {
+    const children = constants(count)
+    const { width } = getBuildingConfig(children[0]!).geometry
+    const at = place(children).map(({ localPosition }) => localPosition)
+    let nearest = Infinity
+    for (const [i, a] of at.entries()) {
+      for (let j = i + 1; j < at.length; j++) {
+        nearest = Math.min(nearest, Math.hypot(a.x - at[j]!.x, a.z - at[j]!.z))
+      }
+    }
+    expect(nearest).toBeGreaterThanOrEqual(width)
+  })
+
+  it('keeps the places of 50 and of 100 children', () => {
+    const golden = (count: number, index: number) => place(constants(count))[index]!.localPosition
+    expect(golden(50, 0)).toEqual({ x: -7.875, y: BUILDING_Y_OFFSET, z: -7.875 })
+    expect(golden(50, 49)).toEqual({ x: -5.625, y: BUILDING_Y_OFFSET, z: 5.625 })
+    expect(golden(100, 0)).toEqual({ x: -9, y: BUILDING_Y_OFFSET, z: -9 })
+    expect(golden(100, 99)).toEqual({ x: 9, y: BUILDING_Y_OFFSET, z: 9 })
+  })
+
+  it('draws all children up to the maximum', () => {
+    const children = constants(MAX_DRAWN_CHILDREN)
+    expect(chooseDrawnChildren(children)).toEqual({ drawn: children, hidden: [] })
+  })
+
+  it('leaves out constants before classes and functions, whatever the order', () => {
+    const children = [
+      ...constants(MAX_DRAWN_CHILDREN),
+      makeNode('zClass', 'class'),
+      makeNode('zFunction', 'function'),
+    ]
+    const { drawn, hidden } = chooseDrawnChildren(children)
+    expect(drawn).toHaveLength(MAX_DRAWN_CHILDREN)
+    expect(drawn.map(({ id }) => id)).toEqual(expect.arrayContaining(['zClass', 'zFunction']))
+    expect(hidden.map(({ id }) => id)).toEqual(['c02702', 'c02703'])
+    const again = chooseDrawnChildren([...children].reverse())
+    expect(new Set(again.drawn)).toEqual(new Set(drawn))
   })
 })

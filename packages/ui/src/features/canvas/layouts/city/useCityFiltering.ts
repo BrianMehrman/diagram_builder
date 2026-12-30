@@ -7,7 +7,8 @@
  */
 
 import { useMemo } from 'react'
-import { buildMethodChildMap } from '../../components/buildings/floorBandUtils'
+import { useCanvasStore } from '../../store'
+import { methodsByParent, type MethodIndex } from '../../interior/methodIndex'
 import { useFocusNodeId } from '../../hooks/useFocusNodeId'
 import type { DistrictLayout } from '../../layout/types'
 import type { IVMEdge, IVMGraph, IVMNode, Position3D } from '../../../../shared/types'
@@ -25,8 +26,8 @@ export interface CityFilteringResult {
   internalNodes: IVMNode[]
   /** External library nodes */
   externalNodes: IVMNode[]
-  /** Class ID → method child nodes (always computed for floor bands) */
-  methodsByClass: Map<string, IVMNode[]>
+  /** Class ID → its method nodes in floor order, from the full graph (see `methodsByParent`) */
+  methodsByClass: MethodIndex
   /** Node ID → node lookup */
   nodeMap: Map<string, IVMNode>
   /**
@@ -39,7 +40,7 @@ export interface CityFilteringResult {
 /**
  * Filters and groups graph nodes for city rendering.
  *
- * @param graph - The full graph
+ * @param graph - The graph the city is laid out from
  * @param positions - Layout positions from useCityLayout
  * @param districts - Districts from useCityLayout
  */
@@ -64,8 +65,10 @@ export function useCityFiltering(
     [graph.nodes]
   )
 
-  // Build a map of class id -> method child nodes (always computed for floor bands)
-  const methodsByClass = useMemo(() => buildMethodChildMap(graph.nodes), [graph.nodes])
+  // The city is laid out from the Symbol tier, which has no methods: they are in the full graph,
+  // as for the interiors. The rest of this hook stays on the layout graph.
+  const fullGraph = useCanvasStore((s) => s.parseResult?.graph ?? graph)
+  const methodsByClass = useMemo(() => methodsByParent(fullGraph), [fullGraph])
 
   // Build node lookup for edge rendering
   const nodeMap = useMemo(() => {

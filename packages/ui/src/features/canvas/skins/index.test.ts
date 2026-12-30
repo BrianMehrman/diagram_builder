@@ -1,3 +1,4 @@
+// @vitest-environment jsdom
 import { describe, it, expect, beforeEach } from 'vitest'
 import { act, renderHook } from '@testing-library/react'
 import { skins, architectSkin, gardenerSkin, useSkin } from './index'
@@ -29,5 +30,20 @@ describe('skin registry', () => {
     const { result } = renderHook(() => useSkin())
     act(() => useCanvasStore.getState().setActiveSkin('gardener'))
     expect(result.current).toBe(gardenerSkin)
+  })
+})
+
+describe('visibility legend texts', () => {
+  it('each skin says what the method colours are drawn on', () => {
+    expect(architectSkin.texts.visibility).toEqual({
+      title: 'Method Visibility',
+      where: 'Floors and rooms',
+      constructorLabel: 'Constructor (rooms only)',
+    })
+    expect(gardenerSkin.texts.visibility).toEqual({
+      title: 'Method Visibility',
+      where: 'Leaf clusters inside a tree',
+      constructorLabel: 'Constructor',
+    })
   })
 })

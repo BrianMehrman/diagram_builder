@@ -64,6 +64,22 @@ export async function assertWorkspaceMember(
   }
 }
 
+type Role = WorkspaceMember['role']
+
+/** The member lists of the workspaces that own the repository */
+async function ownersOf(repositoryId: string): Promise<WorkspaceMember[][]> {
+  const rows = await runQuery<MembersRow>(
+    `
+    MATCH (w:Workspace)
+    WHERE EXISTS { (w)-[:CONTAINS]->(:Codebase)-[:PARSED_INTO]->(:Repository {id: $repositoryId}) }
+       OR EXISTS { (w)-[:HAS_REPOSITORY]->(:Repository {id: $repositoryId}) }
+    RETURN w.members AS members
+    `,
+    { repositoryId }
+  )
+  return rows.map((row) => parseMembers(row.members))
+}
+
 /**
  * Requires that the repository belongs to a workspace the user is a member of.
  * A workspace owns a repository when one of its codebases was parsed into it, or when the
@@ -77,24 +93,36 @@ export async function assertRepositoryAccess(
   repositoryId: string,
   userId: string | undefined
 ): Promise<void> {
+  await assertRepositoryRole(repositoryId, userId)
+}
+
+/**
+ * Like assertRepositoryAccess, and the user must also have one of `roles` in at least one of the
+ * workspaces that own the repository. A missing or unknown role has none. Without `roles`, any
+ * member passes.
+ *
+ * @throws ForbiddenError (403) when no owning workspace gives the user a sufficient role
+ */
+export async function assertRepositoryRole(
+  repositoryId: string,
+  userId: string | undefined,
+  roles?: readonly Role[]
+): Promise<void> {
   if (!userId) {
     throw new ForbiddenError('Access denied', 'User ID not found in token')
   }
 
-  const rows = await runQuery<MembersRow>(
-    `
-    MATCH (w:Workspace)
-    WHERE EXISTS { (w)-[:CONTAINS]->(:Codebase)-[:PARSED_INTO]->(:Repository {id: $repositoryId}) }
-       OR EXISTS { (w)-[:HAS_REPOSITORY]->(:Repository {id: $repositoryId}) }
-    RETURN w.members AS members
-    `,
-    { repositoryId }
+  const owners = await ownersOf(repositoryId)
+  const memberships = owners.flatMap((members) => members.filter((m) => m.userId === userId))
+  if (memberships.length > 0 && !roles) return
+  if (memberships.some((member) => roles?.includes(member.role))) return
+
+  const isMember = memberships.length > 0
+  log.warn('access denied to repository', { repositoryId, userId, owners: owners.length, isMember })
+  throw new ForbiddenError(
+    'Access denied',
+    isMember
+      ? 'Your role in this workspace does not allow this'
+      : 'You do not have permission to access this repository'
   )
-
-  if (rows.some((row) => includesUser(parseMembers(row.members), userId))) {
-    return
-  }
-
-  log.warn('access denied to repository', { repositoryId, userId, owners: rows.length })
-  throw new ForbiddenError('Access denied', 'You do not have permission to access this repository')
 }

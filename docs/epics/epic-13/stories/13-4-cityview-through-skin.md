@@ -1,6 +1,6 @@
 # Story 13.4: Route CityView Through the Architect Skin (Zero Visual Diff)
 
-Status: review
+Status: done
 
 ## Story
 

@@ -4,20 +4,29 @@
  */
 
 import { useCanvasStore } from '../store'
-import { METHOD_ROOM_COLORS } from '../views/heightUtils'
+import { getVisibilityHex, VISIBILITY_HEX } from '../visibilityPalette'
 import type { InsideMethod } from './insideMethods'
 import type { IVMNode } from '../../../shared/types'
 
+/** A constructor is named `constructor` (TypeScript, JavaScript) or `__init__` (Python) */
+export const isConstructorMethod = (name: string): boolean =>
+  name === 'constructor' || name === '__init__'
+
 /** Color picks the kind of method */
 export function methodColor({ name, node }: InsideMethod): string {
-  if (name === 'constructor' || name === '__init__') return METHOD_ROOM_COLORS.constructor
-  // The method of an interface has no node, so no visibility: it is the default color
-  if (node?.metadata.properties?.isStatic === true) return METHOD_ROOM_COLORS.static
-  const visibility = node?.metadata.properties?.visibility as string | undefined
-  if (visibility && visibility in METHOD_ROOM_COLORS) {
-    return METHOD_ROOM_COLORS[visibility as keyof typeof METHOD_ROOM_COLORS]
+  if (isConstructorMethod(name)) return VISIBILITY_HEX.constructor
+  // The method of an interface has no node, so no visibility: it is shown as public
+  if (node?.metadata.properties?.isStatic === true) return VISIBILITY_HEX.static
+  const visibility = node?.metadata.properties?.visibility
+  // `unknown` is the key of an entity without a visibility; a method is public then
+  if (
+    typeof visibility === 'string' &&
+    visibility !== 'unknown' &&
+    Object.hasOwn(VISIBILITY_HEX, visibility)
+  ) {
+    return getVisibilityHex(visibility)
   }
-  return METHOD_ROOM_COLORS.default
+  return VISIBILITY_HEX.public
 }
 
 /** The method's own name, without its class or file */

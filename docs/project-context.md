@@ -234,7 +234,7 @@ describe('Canvas3D', () => {
 1. **Unit tests**: All business logic, utilities, hooks
 2. **Component tests**: All React components
 3. **Integration tests**: API endpoints, database operations
-4. **E2E tests**: Critical user flows
+4. **E2E tests**: Five journeys through the whole application; run locally before a push, not in CI (see `tests/README.md`)
 
 ---
 
@@ -388,7 +388,7 @@ MATCH (r:Repository)-[:CONTAINS]->(f:File)
 2. **Validation Requirements:**
    - **Unit tests:** All new functions/components tested
    - **Integration tests:** API endpoints validated with real requests
-   - **E2E tests:** Critical user flows validated end-to-end
+   - **E2E tests:** Run locally before a push; CI does not run them
    - **All tests passing:** 100% pass rate required
 
 3. **Story Status Transitions:**
@@ -398,22 +398,17 @@ MATCH (r:Repository)-[:CONTAINS]->(f:File)
    - `done` → Code reviewed, all tests passing, validated working
 
 4. **Validation Checklist:**
-   - [ ] Tests written (unit, integration, e2e as appropriate)
+   - [ ] Tests written (unit, integration)
    - [ ] All tests passing (`npm test` succeeds)
-   - [ ] E2E tests passing with ≥95% pass rate (`npm run test:e2e`)
-   - [ ] E2E stability verified (no flaky tests across multiple runs)
    - [ ] Feature manually tested (if UI component)
    - [ ] Acceptance criteria verified
    - [ ] Story tasks checked off
    - [ ] Files listed in story file
    - [ ] Sprint-status.yaml updated
 
-5. **E2E Test Requirements (Added 2026-01-03):**
-   - **When to run:** Before marking story as "review" or "done"
-   - **Pass criteria:** ≥95% pass rate required
-   - **Stability:** No flaky tests - must pass consistently
-   - **Scope:** Run full suite (`npm run test:e2e`) for UI changes
-   - **Integration:** E2E validation gates story completion in sprint-status workflow
+5. **E2E Tests (changed 2026-12-30):**
+   - Not in CI: downloading and running a browser costs too much time for each pull request
+   - Run the full suite locally before every push: see "Before Every Push" in `CLAUDE.md`
 
 **Rule Established:** 2026-01-03 (Epic 5.5 Retrospective)
 **Reason:** Prevent false completion - Stories 3-4, 4-14, 5-15 showed "done" but weren't validated

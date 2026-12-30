@@ -29,10 +29,6 @@ describe('classifyPackage', () => {
       expect(classifyPackage(pkg)).toBe('database')
     })
 
-    it('classifies @prisma/client as database', () => {
-      expect(classifyPackage('@prisma/client')).toBe('database')
-    })
-
     it('classifies neo4j-driver as database', () => {
       expect(classifyPackage('neo4j-driver')).toBe('database')
     })

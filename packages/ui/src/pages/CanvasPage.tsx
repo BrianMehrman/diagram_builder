@@ -11,9 +11,11 @@ import { MiniMap } from '../features/minimap'
 import { Navigation } from '../features/navigation'
 import { ExportButton } from '../features/export'
 import { HUD } from '../features/navigation/HUD'
+import { useControlModeShortcut } from '../shared/hooks/useControlModeShortcut'
 import type { IVMNode } from '../shared/types'
 
 export function CanvasPage() {
+  useControlModeShortcut()
   // Panel states
   const [hudCollapsed, setHudCollapsed] = useState(false)
 

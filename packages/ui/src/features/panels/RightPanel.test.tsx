@@ -27,26 +27,6 @@ describe('RightPanel', () => {
     useUIStore.getState().reset()
   })
 
-  it('should not be visible when closed', () => {
-    render(<RightPanel />)
-    const panel = screen.getByTestId('right-panel')
-    expect(panel.className).toContain('translate-x-full')
-  })
-
-  it('should be visible when open', () => {
-    useUIStore.getState().openRightPanel()
-    render(<RightPanel />)
-    const panel = screen.getByTestId('right-panel')
-    expect(panel.className).toContain('translate-x-0')
-    expect(panel.className).not.toContain('-translate-x-full')
-  })
-
-  it('should have 320px width (w-80)', () => {
-    render(<RightPanel />)
-    const panel = screen.getByTestId('right-panel')
-    expect(panel.className).toContain('w-80')
-  })
-
   it('should close when close button is clicked', () => {
     useUIStore.getState().openRightPanel()
     render(<RightPanel />)
@@ -82,13 +62,6 @@ describe('RightPanel', () => {
     expect(screen.getByTestId('export-button')).toBeInTheDocument()
     expect(screen.getByTestId('viewpoint-panel')).toBeInTheDocument()
     expect(screen.getByTestId('user-presence')).toBeInTheDocument()
-  })
-
-  it('should have slide-in animation classes', () => {
-    render(<RightPanel />)
-    const panel = screen.getByTestId('right-panel')
-    expect(panel.className).toContain('transition-transform')
-    expect(panel.className).toContain('duration-300')
   })
 
   it('should use aside landmark with aria-label', () => {

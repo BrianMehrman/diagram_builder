@@ -103,4 +103,11 @@ export {
 } from './lod.js'
 
 // Stored city placements
-export { PLACEMENT_LIMITS, PLACEMENT_VERSION } from './placement.js'
+export {
+  PLACEMENT_LIMITS,
+  PLACEMENT_VERSION,
+  findPlacementProblem,
+  isValidPlacement,
+  type PlacementProblem,
+} from './placement.js'
+export { PLACEMENT_CASES, type PlacementCase } from './placementCases.js'

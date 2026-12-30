@@ -1,6 +1,6 @@
 # Story 13.10: Gardener Edge Components (Vines and Roots)
 
-Status: review
+Status: done
 
 ## Story
 

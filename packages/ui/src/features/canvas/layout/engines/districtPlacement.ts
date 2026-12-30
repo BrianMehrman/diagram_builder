@@ -77,7 +77,8 @@ export function plotsOverlap(a: PlacedPlot, b: PlacedPlot): boolean {
 export const farthestCorner = ({ x, z, size }: PlacedPlot) =>
   Math.hypot(Math.abs(x) + size / 2, Math.abs(z) + size / 2)
 
-function inCouplingOrder(files: PlotInput[], coupling: Coupling): PlotInput[] {
+/** The files in the order in which a folder is laid out; measure a folder with this order, too */
+export function inCouplingOrder(files: PlotInput[], coupling: Coupling): PlotInput[] {
   const byKey = new Map(files.map((file) => [file.key, file]))
   return orderByCoupling([...byKey.keys()], coupling).flatMap((key) => byKey.get(key) ?? [])
 }

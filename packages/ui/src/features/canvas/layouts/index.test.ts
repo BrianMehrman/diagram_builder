@@ -1,3 +1,4 @@
+// @vitest-environment jsdom
 // packages/ui/src/features/canvas/layouts/index.test.ts
 import { describe, it, expect } from 'vitest'
 import { renderHook } from '@testing-library/react'

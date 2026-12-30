@@ -73,6 +73,8 @@ export interface BlockLayout {
   position: Position3D
   footprint: { width: number; depth: number }
   children: { nodeId: string; localPosition: Position3D }[]
+  /** How many children the file has that are not drawn; absent when all of them are */
+  hiddenCount?: number
 }
 
 /** Layout of a district containing file blocks */

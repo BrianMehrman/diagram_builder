@@ -141,15 +141,3 @@ describe('VisualizationStyleRegistry', () => {
     expect(registry.has('city')).toBe(true)
   })
 })
-
-describe('Singleton exports', () => {
-  it('rendererRegistry is a RendererRegistry instance', async () => {
-    const { rendererRegistry } = await import('./registry')
-    expect(rendererRegistry).toBeInstanceOf(RendererRegistry)
-  })
-
-  it('visualizationStyleRegistry is a VisualizationStyleRegistry instance', async () => {
-    const { visualizationStyleRegistry } = await import('./registry')
-    expect(visualizationStyleRegistry).toBeInstanceOf(VisualizationStyleRegistry)
-  })
-})

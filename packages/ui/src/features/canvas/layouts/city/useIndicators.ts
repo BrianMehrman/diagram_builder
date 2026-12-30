@@ -54,7 +54,13 @@ export function useIndicators(graph: IVMGraph): Indicators {
 
     const incomingEdgeCounts = buildIncomingEdgeCounts(graph.edges)
     const baseClassIds = detectBaseClasses(graph.edges)
-    const nodes = internalNodes.filter((n) => BUILDING_TYPES.has(n.type) && positions.has(n.id))
+    // A very large file does not draw all it has: nothing is marked where nothing stands
+    const drawn = new Set(
+      districts.flatMap(({ blocks }) =>
+        blocks.flatMap(({ children }) => children.map(({ nodeId }) => nodeId))
+      )
+    )
+    const nodes = internalNodes.filter((n) => BUILDING_TYPES.has(n.type) && drawn.has(n.id))
     const mark = (node: IVMNode): MarkedNode[] => {
       const position = positions.get(node.id)
       if (!position) return []

@@ -1,6 +1,6 @@
 # Story 13.8: Placement Stability Across Re-Parses
 
-Status: review
+Status: done
 
 ## Story
 

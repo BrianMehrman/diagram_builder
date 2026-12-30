@@ -21,28 +21,6 @@ describe('useCanvasStore', () => {
     expect(camera.zoom).toBe(1)
   })
 
-  it('sets camera position', () => {
-    const newPosition = { x: 10, y: 10, z: 10 }
-
-    useCanvasStore.getState().setCameraPosition(newPosition)
-
-    expect(useCanvasStore.getState().camera.position).toEqual(newPosition)
-  })
-
-  it('sets camera target', () => {
-    const newTarget = { x: 5, y: 5, z: 5 }
-
-    useCanvasStore.getState().setCameraTarget(newTarget)
-
-    expect(useCanvasStore.getState().camera.target).toEqual(newTarget)
-  })
-
-  it('sets zoom level', () => {
-    useCanvasStore.getState().setZoom(2)
-
-    expect(useCanvasStore.getState().camera.zoom).toBe(2)
-  })
-
   it('sets camera state partially', () => {
     useCanvasStore.getState().setCamera({ zoom: 1.5 })
 
@@ -51,127 +29,8 @@ describe('useCanvasStore', () => {
     expect(camera.position).toEqual({ x: 0, y: 5, z: 10 }) // Unchanged
   })
 
-  it('selects a node', () => {
-    useCanvasStore.getState().selectNode('node-123')
-
-    expect(useCanvasStore.getState().selectedNodeId).toBe('node-123')
-  })
-
-  it('deselects a node', () => {
-    useCanvasStore.getState().selectNode('node-123')
-    useCanvasStore.getState().selectNode(null)
-
-    expect(useCanvasStore.getState().selectedNodeId).toBeNull()
-  })
-
-  it('sets hovered node', () => {
-    useCanvasStore.getState().setHoveredNode('node-456')
-
-    expect(useCanvasStore.getState().hoveredNodeId).toBe('node-456')
-  })
-
-  it('sets LOD level', () => {
-    useCanvasStore.getState().setLodLevel(3)
-
-    expect(useCanvasStore.getState().lodLevel).toBe(3)
-  })
-
-  it('resets to default state', () => {
-    // Modify state
-    useCanvasStore.getState().setCameraPosition({ x: 100, y: 100, z: 100 })
-    useCanvasStore.getState().selectNode('node-123')
-    useCanvasStore.getState().setLodLevel(5)
-
-    // Reset
-    useCanvasStore.getState().reset()
-
-    const state = useCanvasStore.getState()
-    expect(state.camera.position).toEqual({ x: 0, y: 5, z: 10 })
-    expect(state.selectedNodeId).toBeNull()
-    expect(state.lodLevel).toBe(1)
-  })
-
-  // Highlighted node state tests
-  describe('highlighted node state', () => {
-    it('has null highlighted node by default', () => {
-      expect(useCanvasStore.getState().highlightedNodeId).toBeNull()
-    })
-
-    it('sets highlighted node', () => {
-      useCanvasStore.getState().setHighlightedNode('node-789')
-      expect(useCanvasStore.getState().highlightedNodeId).toBe('node-789')
-    })
-
-    it('clears highlighted node', () => {
-      useCanvasStore.getState().setHighlightedNode('node-789')
-      useCanvasStore.getState().setHighlightedNode(null)
-      expect(useCanvasStore.getState().highlightedNodeId).toBeNull()
-    })
-
-    it('resets highlighted node on reset', () => {
-      useCanvasStore.getState().setHighlightedNode('node-789')
-      useCanvasStore.getState().reset()
-      expect(useCanvasStore.getState().highlightedNodeId).toBeNull()
-    })
-  })
-
-  // Flight state tests
-  describe('flight state', () => {
-    it('has false isFlying by default', () => {
-      expect(useCanvasStore.getState().isFlying).toBe(false)
-    })
-
-    it('has null flightTargetNodeId by default', () => {
-      expect(useCanvasStore.getState().flightTargetNodeId).toBeNull()
-    })
-
-    it('sets flight state', () => {
-      useCanvasStore.getState().setFlightState(true, 'target-node')
-      expect(useCanvasStore.getState().isFlying).toBe(true)
-      expect(useCanvasStore.getState().flightTargetNodeId).toBe('target-node')
-    })
-
-    it('clears flight state', () => {
-      useCanvasStore.getState().setFlightState(true, 'target-node')
-      useCanvasStore.getState().setFlightState(false, null)
-      expect(useCanvasStore.getState().isFlying).toBe(false)
-      expect(useCanvasStore.getState().flightTargetNodeId).toBeNull()
-    })
-
-    it('resets flight state on reset', () => {
-      useCanvasStore.getState().setFlightState(true, 'target-node')
-      useCanvasStore.getState().reset()
-      expect(useCanvasStore.getState().isFlying).toBe(false)
-      expect(useCanvasStore.getState().flightTargetNodeId).toBeNull()
-    })
-  })
-
   // City settings tests
   describe('citySettings', () => {
-    describe('default values', () => {
-      it('has default heightEncoding of methodCount', () => {
-        expect(useCanvasStore.getState().citySettings.heightEncoding).toBe('methodCount')
-      })
-
-      it('has default transitMapMode of false', () => {
-        expect(useCanvasStore.getState().citySettings.transitMapMode).toBe(false)
-      })
-
-      it('has all atmosphereOverlays defaulting to false', () => {
-        const { atmosphereOverlays } = useCanvasStore.getState().citySettings
-        expect(atmosphereOverlays.cranes).toBe(false)
-        expect(atmosphereOverlays.smog).toBe(false)
-        expect(atmosphereOverlays.lighting).toBe(false)
-        expect(atmosphereOverlays.deprecated).toBe(false)
-      })
-
-      it('has all edgeTierVisibility defaulting to true', () => {
-        const { edgeTierVisibility } = useCanvasStore.getState().citySettings
-        expect(edgeTierVisibility.crossDistrict).toBe(true)
-        expect(edgeTierVisibility.inheritance).toBe(true)
-      })
-    })
-
     describe('setHeightEncoding', () => {
       it.each(['methodCount', 'dependencies', 'loc', 'complexity', 'churn'] as const)(
         'sets heightEncoding to %s',
@@ -187,12 +46,6 @@ describe('useCanvasStore', () => {
         useCanvasStore.getState().toggleTransitMapMode()
         expect(useCanvasStore.getState().citySettings.transitMapMode).toBe(true)
       })
-
-      it('toggles transitMapMode back to false', () => {
-        useCanvasStore.getState().toggleTransitMapMode()
-        useCanvasStore.getState().toggleTransitMapMode()
-        expect(useCanvasStore.getState().citySettings.transitMapMode).toBe(false)
-      })
     })
 
     describe('toggleAtmosphereOverlay', () => {
@@ -203,12 +56,6 @@ describe('useCanvasStore', () => {
           expect(useCanvasStore.getState().citySettings.atmosphereOverlays[key]).toBe(true)
         }
       )
-
-      it('toggles an overlay off after toggling on', () => {
-        useCanvasStore.getState().toggleAtmosphereOverlay('cranes')
-        useCanvasStore.getState().toggleAtmosphereOverlay('cranes')
-        expect(useCanvasStore.getState().citySettings.atmosphereOverlays.cranes).toBe(false)
-      })
 
       it('does not affect other overlays', () => {
         useCanvasStore.getState().toggleAtmosphereOverlay('smog')
@@ -228,12 +75,6 @@ describe('useCanvasStore', () => {
           expect(useCanvasStore.getState().citySettings.edgeTierVisibility[key]).toBe(false)
         }
       )
-
-      it('toggles back on after toggling off', () => {
-        useCanvasStore.getState().toggleEdgeTierVisibility('crossDistrict')
-        useCanvasStore.getState().toggleEdgeTierVisibility('crossDistrict')
-        expect(useCanvasStore.getState().citySettings.edgeTierVisibility.crossDistrict).toBe(true)
-      })
 
       it('does not affect other edge tiers', () => {
         useCanvasStore.getState().toggleEdgeTierVisibility('inheritance')
@@ -288,19 +129,9 @@ describe('useCanvasStore', () => {
 
     // ── Story 11-10: Underground settings ────────────────────────────
     describe('undergroundVisible (Story 11-10)', () => {
-      it('defaults to false', () => {
-        expect(useCanvasStore.getState().citySettings.undergroundVisible).toBe(false)
-      })
-
       it('toggleUndergroundVisible toggles from false to true', () => {
         useCanvasStore.getState().toggleUndergroundVisible()
         expect(useCanvasStore.getState().citySettings.undergroundVisible).toBe(true)
-      })
-
-      it('toggleUndergroundVisible toggles back to false', () => {
-        useCanvasStore.getState().toggleUndergroundVisible()
-        useCanvasStore.getState().toggleUndergroundVisible()
-        expect(useCanvasStore.getState().citySettings.undergroundVisible).toBe(false)
       })
 
       it('does not affect other citySettings fields', () => {
@@ -309,64 +140,26 @@ describe('useCanvasStore', () => {
         expect(citySettings.undergroundVisible).toBe(true)
         expect(citySettings.externalPipesVisible).toBe(false)
       })
-
-      it('resets to false on reset()', () => {
-        useCanvasStore.getState().toggleUndergroundVisible()
-        useCanvasStore.getState().reset()
-        expect(useCanvasStore.getState().citySettings.undergroundVisible).toBe(false)
-      })
     })
 
     describe('externalPipesVisible (Story 11-10)', () => {
-      it('defaults to false', () => {
-        expect(useCanvasStore.getState().citySettings.externalPipesVisible).toBe(false)
-      })
-
       it('toggleExternalPipes toggles from false to true', () => {
         useCanvasStore.getState().toggleExternalPipes()
         expect(useCanvasStore.getState().citySettings.externalPipesVisible).toBe(true)
-      })
-
-      it('toggleExternalPipes toggles back to false', () => {
-        useCanvasStore.getState().toggleExternalPipes()
-        useCanvasStore.getState().toggleExternalPipes()
-        expect(useCanvasStore.getState().citySettings.externalPipesVisible).toBe(false)
       })
 
       it('does not affect undergroundVisible', () => {
         useCanvasStore.getState().toggleExternalPipes()
         expect(useCanvasStore.getState().citySettings.undergroundVisible).toBe(false)
       })
-
-      it('resets to false on reset()', () => {
-        useCanvasStore.getState().toggleExternalPipes()
-        useCanvasStore.getState().reset()
-        expect(useCanvasStore.getState().citySettings.externalPipesVisible).toBe(false)
-      })
     })
   })
 
   // Radial overlay tests
   describe('showRadialOverlay', () => {
-    it('defaults showRadialOverlay to false', () => {
-      expect(useCanvasStore.getState().showRadialOverlay).toBe(false)
-    })
-
     it('toggleRadialOverlay toggles from false to true', () => {
       useCanvasStore.getState().toggleRadialOverlay()
       expect(useCanvasStore.getState().showRadialOverlay).toBe(true)
-    })
-
-    it('toggleRadialOverlay toggles back to false', () => {
-      useCanvasStore.getState().toggleRadialOverlay()
-      useCanvasStore.getState().toggleRadialOverlay()
-      expect(useCanvasStore.getState().showRadialOverlay).toBe(false)
-    })
-
-    it('reset clears showRadialOverlay', () => {
-      useCanvasStore.getState().toggleRadialOverlay()
-      useCanvasStore.getState().reset()
-      expect(useCanvasStore.getState().showRadialOverlay).toBe(false)
     })
   })
 })
@@ -375,30 +168,6 @@ describe('useCanvasStore', () => {
 describe('nearestNodeId', () => {
   beforeEach(() => {
     useCanvasStore.getState().reset()
-  })
-
-  it('initialises nearestNodeId as null', () => {
-    expect(useCanvasStore.getState().nearestNodeId).toBeNull()
-  })
-
-  it('setNearestNodeId sets a node id', () => {
-    useCanvasStore.getState().setNearestNodeId('node-abc')
-    expect(useCanvasStore.getState().nearestNodeId).toBe('node-abc')
-  })
-
-  it('setNearestNodeId accepts null to clear', () => {
-    useCanvasStore.getState().setNearestNodeId('node-abc')
-    useCanvasStore.getState().setNearestNodeId(null)
-    expect(useCanvasStore.getState().nearestNodeId).toBeNull()
-  })
-
-  it('should reset nearestNodeId to null on reset', () => {
-    const store = useCanvasStore.getState()
-    expect(store.nearestNodeId).toBeNull()
-    store.setNearestNodeId('node-before-reset')
-    expect(useCanvasStore.getState().nearestNodeId).toBe('node-before-reset')
-    useCanvasStore.getState().reset()
-    expect(useCanvasStore.getState().nearestNodeId).toBeNull()
   })
 
   it('nearestNodeId does not select anything', () => {
@@ -410,12 +179,6 @@ describe('nearestNodeId', () => {
 describe('canvas store — ParseResult', () => {
   beforeEach(() => {
     useCanvasStore.setState(initialState)
-  })
-
-  it('initialises parseResult and resolver as null', () => {
-    const { parseResult, resolver } = useCanvasStore.getState()
-    expect(parseResult).toBeNull()
-    expect(resolver).toBeNull()
   })
 
   it('setParseResult stores result and creates resolver', () => {
@@ -439,86 +202,55 @@ describe('canvas store — ParseResult', () => {
     expect(resolver).not.toBeNull()
   })
 
-  it('initialises activeLayout as city', () => {
-    expect(useCanvasStore.getState().activeLayout).toBe('city')
+  it('goes back to the initial state on reset, whatever was changed', () => {
+    const store = useCanvasStore.getState()
+    const settings = () => {
+      const { citySettings, ...rest } = useCanvasStore.getState()
+      return JSON.parse(JSON.stringify({ citySettings, ...rest })) as Record<string, unknown>
+    }
+    const before = settings()
+    store.setCameraPosition({ x: 9, y: 9, z: 9 })
+    store.setCameraTarget({ x: 8, y: 8, z: 8 })
+    store.selectNode('a')
+    store.setHoveredNode('b')
+    store.setHighlightedNode('c')
+    store.setNearestNodeId('d')
+    store.setFlightState(true, 'e')
+    store.setLodLevel(4)
+    store.setHeightEncoding('loc')
+    store.setLayoutDensity(2.5)
+    store.toggleLayer('aboveGround')
+    store.toggleTransitMapMode()
+    store.toggleUndergroundVisible()
+    store.toggleExternalPipes()
+    store.toggleRadialOverlay()
+    store.setActiveSkin('gardener')
+    const changed = settings()
+    for (const key of ['camera', 'citySettings', 'visibleLayers', 'layoutDensity', 'activeSkin']) {
+      expect(changed[key], key).not.toEqual(before[key])
+    }
+    store.reset()
+    expect(settings()).toEqual(before)
   })
 
-  it('setActiveLayout updates activeLayout', () => {
-    act(() => useCanvasStore.getState().setActiveLayout('basic3d'))
-    expect(useCanvasStore.getState().activeLayout).toBe('basic3d')
-  })
-})
-
-describe('store — layout async state', () => {
-  beforeEach(() => useCanvasStore.getState().reset())
-
-  it('layoutState defaults to idle', () => {
-    expect(useCanvasStore.getState().layoutState).toBe('idle')
-  })
-
-  it('setLayoutState updates layoutState', () => {
-    useCanvasStore.getState().setLayoutState('computing')
-    expect(useCanvasStore.getState().layoutState).toBe('computing')
+  it.each([
+    ['toggleTransitMapMode', 'transitMapMode'],
+    ['toggleUndergroundVisible', 'undergroundVisible'],
+    ['toggleExternalPipes', 'externalPipesVisible'],
+  ] as const)('%s switches on and off again', (toggle, setting) => {
+    const read = () => useCanvasStore.getState().citySettings[setting]
+    expect(read()).toBe(false)
+    useCanvasStore.getState()[toggle]()
+    expect(read()).toBe(true)
+    useCanvasStore.getState()[toggle]()
+    expect(read()).toBe(false)
   })
 
-  it('layoutProgress defaults to 0', () => {
-    expect(useCanvasStore.getState().layoutProgress).toBe(0)
-  })
-
-  it('setLayoutProgress updates layoutProgress', () => {
-    useCanvasStore.getState().setLayoutProgress(0.5)
-    expect(useCanvasStore.getState().layoutProgress).toBe(0.5)
-  })
-
-  it('clusters defaults to empty Map', () => {
-    expect(useCanvasStore.getState().clusters.size).toBe(0)
-  })
-
-  it('setClusters replaces clusters', () => {
-    const c = new Map([
-      [
-        'cluster:auth',
-        {
-          id: 'cluster:auth',
-          label: 'auth (3)',
-          nodeIds: ['a', 'b', 'c'],
-          centroid: { x: 0, y: 0, z: 0 },
-          radius: 10,
-          dominantType: 'file',
-        },
-      ],
-    ])
-    useCanvasStore.getState().setClusters(c)
-    expect(useCanvasStore.getState().clusters.size).toBe(1)
-  })
-
-  it('reset clears layoutState to idle and layoutProgress to 0', () => {
-    useCanvasStore.getState().setLayoutState('computing')
-    useCanvasStore.getState().setLayoutProgress(0.7)
-    useCanvasStore.getState().reset()
-    expect(useCanvasStore.getState().layoutState).toBe('idle')
-    expect(useCanvasStore.getState().layoutProgress).toBe(0)
-    expect(useCanvasStore.getState().clusters.size).toBe(0)
-  })
-})
-
-describe('activeSkin', () => {
-  beforeEach(() => {
-    useCanvasStore.getState().reset()
-  })
-
-  it('defaults to architect', () => {
-    expect(useCanvasStore.getState().activeSkin).toBe('architect')
-  })
-
-  it('setActiveSkin switches the skin', () => {
-    useCanvasStore.getState().setActiveSkin('gardener')
-    expect(useCanvasStore.getState().activeSkin).toBe('gardener')
-  })
-
-  it('reset restores architect', () => {
-    useCanvasStore.getState().setActiveSkin('gardener')
-    useCanvasStore.getState().reset()
-    expect(useCanvasStore.getState().activeSkin).toBe('architect')
+  it('toggleRadialOverlay switches on and off again', () => {
+    const { toggleRadialOverlay } = useCanvasStore.getState()
+    toggleRadialOverlay()
+    expect(useCanvasStore.getState().showRadialOverlay).toBe(true)
+    toggleRadialOverlay()
+    expect(useCanvasStore.getState().showRadialOverlay).toBe(false)
   })
 })

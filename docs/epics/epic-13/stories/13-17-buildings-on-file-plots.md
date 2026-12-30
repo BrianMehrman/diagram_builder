@@ -1,6 +1,6 @@
 # Story 13.17: Buildings on the Plot of Their File
 
-Status: review
+Status: done
 
 ## Story
 

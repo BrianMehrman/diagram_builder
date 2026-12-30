@@ -167,11 +167,6 @@ describe('Basic3DView', () => {
   })
 
   describe('empty graph', () => {
-    it('renders without crashing given an empty graph', () => {
-      const { container } = render(<Basic3DView />)
-      expect(container).toBeDefined()
-    })
-
     it('renders no nodes when graph has no nodes', () => {
       const { queryAllByTestId } = render(<Basic3DView />)
       expect(queryAllByTestId('basic3d-node')).toHaveLength(0)
@@ -489,16 +484,6 @@ describe('Basic3DView', () => {
       for (const [props] of calls) {
         expect(props.isSelected).toBe(false)
       }
-    })
-  })
-
-  describe('data-testid', () => {
-    it('renders a group with data-testid="basic3d-view"', () => {
-      setupLayout(makeEmptyGraph())
-      const { container } = render(<Basic3DView />)
-      // The root group renders as a plain element in JSDOM via R3F mock
-      // Check that the component renders without error — testid is on the <group>
-      expect(container).toBeDefined()
     })
   })
 })

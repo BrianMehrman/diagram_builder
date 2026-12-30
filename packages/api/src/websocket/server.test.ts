@@ -865,92 +865,36 @@ describe('WebSocket Server', () => {
       ])
     })
 
-    it('should batch multiple position updates within 50ms window', async () => {
-      return new Promise<void>((resolve, reject) => {
-        let batchCount = 0
-        const startTime = Date.now()
-
-        // Listen for batched position updates
-        client2.on('positions.sync', (data) => {
-          batchCount++
-          const elapsed = Date.now() - startTime
-
-          // Should receive only 1 batch after 50ms window
-          if (batchCount === 1) {
-            expect(elapsed).toBeGreaterThanOrEqual(50)
-            expect(elapsed).toBeLessThan(150) // Allow buffer
-            expect(data.positions.length).toBe(1) // Only latest update from user-123
-
-            // Verify it's the last update (position z: 30)
-            const position = data.positions.find((p) => p.userId === 'user-123')
-            expect(position?.position.z).toBe(30)
-
-            // Wait a bit to ensure no more batches arrive
-            setTimeout(() => {
-              expect(batchCount).toBe(1)
-              resolve()
-            }, 100)
-          } else {
-            reject(new Error(`Expected 1 batch, received ${batchCount}`))
-          }
-        })
-
-        // Send multiple updates rapidly (should be batched)
-        client1.emit('position.update', {
-          position: { x: 10, y: 20, z: 10 },
-          target: { x: 0, y: 0, z: 0 },
-        })
-
-        client1.emit('position.update', {
-          position: { x: 10, y: 20, z: 20 },
-          target: { x: 0, y: 0, z: 0 },
-        })
-
-        client1.emit('position.update', {
-          position: { x: 10, y: 20, z: 30 },
-          target: { x: 0, y: 0, z: 0 },
-        })
-
-        setTimeout(() => reject(new Error('Batching test timeout')), 3000)
+    // The exact window is tested with a clock of its own, in position-batcher.test.ts
+    const sendZ = (z: number) =>
+      client1.emit('position.update', {
+        position: { x: 10, y: 20, z },
+        target: { x: 0, y: 0, z: 0 },
       })
+    /** The z of each position in each batch that the other user gets */
+    const batchesOf = (client: typeof client2) => {
+      const batches: number[][] = []
+      client.on('positions.sync', ({ positions }) =>
+        batches.push(positions.map(({ position }) => position.z))
+      )
+      return batches
+    }
+
+    it('should send rapid position updates as one batch with the latest', async () => {
+      const batches = batchesOf(client2)
+      for (const z of [10, 20, 30]) sendZ(z)
+      await vi.waitFor(() => expect(batches.length).toBeGreaterThan(0), { timeout: 3000 })
+      // Long enough for another batch to arrive, if there were one
+      await new Promise((resolve) => setTimeout(resolve, 150))
+      expect(batches).toEqual([[30]])
     })
 
-    it('should send separate batches when updates span multiple 50ms windows', async () => {
-      return new Promise<void>((resolve, reject) => {
-        let batchCount = 0
-        const receivedBatches: number[] = []
-
-        client2.on('positions.sync', (data) => {
-          batchCount++
-          const position = data.positions.find((p) => p.userId === 'user-123')
-          if (position) {
-            receivedBatches.push(position.position.z)
-          }
-
-          // After receiving 2 batches, verify behavior
-          if (batchCount === 2) {
-            expect(receivedBatches).toContain(10) // First batch
-            expect(receivedBatches).toContain(20) // Second batch
-            resolve()
-          }
-        })
-
-        // Send first update
-        client1.emit('position.update', {
-          position: { x: 10, y: 20, z: 10 },
-          target: { x: 0, y: 0, z: 0 },
-        })
-
-        // Wait 100ms (> 50ms batch window), then send second update
-        setTimeout(() => {
-          client1.emit('position.update', {
-            position: { x: 10, y: 20, z: 20 },
-            target: { x: 0, y: 0, z: 0 },
-          })
-        }, 100)
-
-        setTimeout(() => reject(new Error('Multiple batch test timeout')), 3000)
-      })
+    it('should send a separate batch for an update after the first one was sent', async () => {
+      const batches = batchesOf(client2)
+      sendZ(10)
+      await vi.waitFor(() => expect(batches).toEqual([[10]]), { timeout: 3000 })
+      sendZ(20)
+      await vi.waitFor(() => expect(batches).toEqual([[10], [20]]), { timeout: 3000 })
     })
   })
 })

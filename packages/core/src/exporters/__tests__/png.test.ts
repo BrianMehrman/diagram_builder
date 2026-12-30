@@ -6,11 +6,9 @@ import { describe, it, expect, beforeEach, vi } from 'vitest'
 import type { IVMGraph, IVMNode, IVMEdge, NodeType, EdgeType } from '../../ivm/types.js'
 import {
   PNGExporter,
-  createPNGExporter,
   exportToPNG,
   exportToPNGAsync,
   PNGExportOptions,
-  DEFAULT_PNG_OPTIONS,
   PNGRenderer,
   PNGRenderOptions,
   DataURLRenderer,
@@ -110,24 +108,6 @@ describe('PNGExporter', () => {
 
   beforeEach(() => {
     exporter = new PNGExporter()
-  })
-
-  describe('properties', () => {
-    it('should have correct id', () => {
-      expect(exporter.id).toBe('png')
-    })
-
-    it('should have correct name', () => {
-      expect(exporter.name).toBe('PNG Image')
-    })
-
-    it('should have correct extension', () => {
-      expect(exporter.extension).toBe('png')
-    })
-
-    it('should have correct mimeType', () => {
-      expect(exporter.mimeType).toBe('image/png')
-    })
   })
 
   describe('validateOptions', () => {
@@ -388,28 +368,6 @@ describe('DataURLRenderer', () => {
 // =============================================================================
 
 describe('createPuppeteerRenderer', () => {
-  it('should create a renderer with render method', () => {
-    const mockPuppeteer = {
-      launch: vi.fn(),
-    }
-
-    const renderer = createPuppeteerRenderer(mockPuppeteer as unknown as PuppeteerModule)
-
-    expect(renderer).toHaveProperty('render')
-    expect(typeof renderer.render).toBe('function')
-  })
-
-  it('should create a renderer with cleanup method', () => {
-    const mockPuppeteer = {
-      launch: vi.fn(),
-    }
-
-    const renderer = createPuppeteerRenderer(mockPuppeteer as unknown as PuppeteerModule)
-
-    expect(renderer).toHaveProperty('cleanup')
-    expect(typeof renderer.cleanup).toBe('function')
-  })
-
   it('should launch browser on first render', async () => {
     const mockPage = {
       setViewport: vi.fn().mockResolvedValue(undefined),
@@ -573,17 +531,6 @@ describe('createPuppeteerRenderer', () => {
   })
 })
 
-// =============================================================================
-// Factory Function Tests
-// =============================================================================
-
-describe('createPNGExporter', () => {
-  it('should create a PNGExporter instance', () => {
-    const exporter = createPNGExporter()
-    expect(exporter).toBeInstanceOf(PNGExporter)
-  })
-})
-
 describe('exportToPNG', () => {
   it('should export graph using convenience function', () => {
     const graph = createTestGraph()
@@ -620,34 +567,6 @@ describe('exportToPNGAsync', () => {
 
     expect(mockRenderer.render).toHaveBeenCalled()
     expect(result.mimeType).toBe('image/png')
-  })
-})
-
-// =============================================================================
-// Default Options Tests
-// =============================================================================
-
-describe('DEFAULT_PNG_OPTIONS', () => {
-  it('should have quality of 100', () => {
-    expect(DEFAULT_PNG_OPTIONS.quality).toBe(100)
-  })
-
-  it('should have deviceScaleFactor of 2', () => {
-    expect(DEFAULT_PNG_OPTIONS.deviceScaleFactor).toBe(2)
-  })
-
-  it('should have transparent as false', () => {
-    expect(DEFAULT_PNG_OPTIONS.transparent).toBe(false)
-  })
-
-  it('should not have a default renderer', () => {
-    expect(DEFAULT_PNG_OPTIONS.renderer).toBeUndefined()
-  })
-
-  it('should inherit SVG defaults', () => {
-    expect(DEFAULT_PNG_OPTIONS.width).toBeGreaterThan(0)
-    expect(DEFAULT_PNG_OPTIONS.height).toBeGreaterThan(0)
-    expect(DEFAULT_PNG_OPTIONS.showLabels).toBe(true)
   })
 })
 

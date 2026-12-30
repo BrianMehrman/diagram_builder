@@ -12,6 +12,7 @@ import { useMemo, useState } from 'react'
 import { Billboard } from '@react-three/drei'
 import * as THREE from 'three'
 import { LabelText } from '../../components/labels/LabelText'
+import { MoreLabel } from '../../components/labels/MoreLabel'
 import type { InsideMethod } from '../../interior/insideMethods'
 import { MARK_COLOR, methodColor, useIsMarked } from '../../interior/methodLook'
 import { useCanvasStore } from '../../store'
@@ -100,16 +101,30 @@ function Cluster({ method, targetId, clump, fade }: ClusterProps) {
   )
 }
 
-export function GardenerInterior({ node, graph, envelope, methods, crossFade }: SkinInteriorProps) {
+export function GardenerInterior({
+  node,
+  graph,
+  envelope,
+  methods,
+  hiddenCount,
+  crossFade,
+}: SkinInteriorProps) {
   const { min, max } = envelope
   const width = max.x - min.x
   const height = max.y - min.y
   const { rootPath } = graph.metadata
   // The clusters are those of the tree: as many as the tree grew, one for each method
   const clumps = useMemo(
-    () => methodClumps(node, { width, height }, plantMethodCount(node, methods), rootPath),
-    [node, width, height, methods, rootPath]
+    () =>
+      methodClumps(
+        node,
+        { width, height },
+        plantMethodCount(node, { length: methods.length + hiddenCount }),
+        rootPath
+      ),
+    [node, width, height, methods.length, hiddenCount, rootPath]
   )
+  const top = clumps[methods.length - 1]
 
   return (
     <group name="gardener-interior" position={[(min.x + max.x) / 2, min.y, (min.z + max.z) / 2]}>
@@ -126,6 +141,15 @@ export function GardenerInterior({ node, graph, envelope, methods, crossFade }: 
           />
         ) : null
       })}
+      {top && (
+        <MoreLabel
+          count={hiddenCount}
+          what="methods"
+          position={[0, top.center[1] + top.scale[1], 0]}
+          fontSize={0.25}
+          opacity={crossFade}
+        />
+      )}
     </group>
   )
 }

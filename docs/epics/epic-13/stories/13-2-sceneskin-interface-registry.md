@@ -1,6 +1,6 @@
 # Story 13.2: SceneSkin Interface, Registry, and activeSkin Store Field
 
-Status: review
+Status: done
 
 ## Story
 

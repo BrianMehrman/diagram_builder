@@ -242,6 +242,12 @@ describe('Viewpoint Management Endpoints', () => {
       expect(response.status).toBe(401)
     })
 
+    it('should return 401 for unauthenticated GET /api/viewpoints/repository/:id', async () => {
+      const response = await request(app).get('/api/viewpoints/repository/any-repo')
+
+      expect(response.status).toBe(401)
+    })
+
     it('should return 401 for unauthenticated PUT /api/viewpoints/:id', async () => {
       const response = await request(app)
         .put(`/api/viewpoints/${mockViewpointId}`)

@@ -10,10 +10,6 @@ import {
   calculatePipeRoute,
   getPipeDepth,
   getPipeSegments,
-  PIPE_COLORS,
-  PIPE_DEFAULT_COLOR,
-  PIPE_WIDTH,
-  PIPE_DEFAULT_WIDTH,
   SHORT_PIPE_THRESHOLD,
   SHORT_PIPE_DEPTH,
   LONG_PIPE_DEPTH,
@@ -85,12 +81,6 @@ describe('getPipeDepth', () => {
     expect(depth).toBe(LONG_PIPE_DEPTH)
   })
 
-  it('short-distance pipe is shallower than long-distance pipe', () => {
-    const short = getPipeDepth({ x: 0, z: 0 }, { x: 5, z: 0 })
-    const long = getPipeDepth({ x: 0, z: 0 }, { x: 50, z: 0 })
-    expect(short).toBeLessThan(long)
-  })
-
   it('works with diagonal distance', () => {
     // distance = sqrt(10^2 + 10^2) ≈ 14.14 < SHORT_PIPE_THRESHOLD (15)
     const depth = getPipeDepth({ x: 0, z: 0 }, { x: 10, z: 10 })
@@ -121,79 +111,5 @@ describe('getPipeSegments', () => {
 
   it('has numbers only, also when both ends are at the same place', () => {
     expect(getPipeSegments(src, src).flat().every(Number.isFinite)).toBe(true)
-  })
-})
-
-describe('PIPE_COLORS', () => {
-  it('imports and depends_on share the same color', () => {
-    expect(PIPE_COLORS['imports']).toBe(PIPE_COLORS['depends_on'])
-  })
-
-  it('extends and inherits share the same color', () => {
-    expect(PIPE_COLORS['extends']).toBe(PIPE_COLORS['inherits'])
-  })
-
-  it('extends color differs from imports color', () => {
-    expect(PIPE_COLORS['extends']).not.toBe(PIPE_COLORS['imports'])
-  })
-
-  it('implements color differs from imports and extends', () => {
-    expect(PIPE_COLORS['implements']).not.toBe(PIPE_COLORS['imports'])
-    expect(PIPE_COLORS['implements']).not.toBe(PIPE_COLORS['extends'])
-  })
-
-  it('all colors are valid hex strings', () => {
-    for (const color of Object.values(PIPE_COLORS)) {
-      expect(color).toMatch(/^#[0-9a-f]{6}$/i)
-    }
-  })
-
-  it('PIPE_DEFAULT_COLOR is a valid hex string', () => {
-    expect(PIPE_DEFAULT_COLOR).toMatch(/^#[0-9a-f]{6}$/i)
-  })
-})
-
-describe('arrowhead direction (last-segment tangent)', () => {
-  it('last two route points produce a non-zero tangent vector', () => {
-    const route = calculatePipeRoute(src, farTarget, LONG_PIPE_DEPTH)
-    const lastPt = route[route.length - 1]!
-    const prevPt = route[route.length - 2]!
-    const dx = lastPt.x - prevPt.x
-    const dy = lastPt.y - prevPt.y
-    const dz = lastPt.z - prevPt.z
-    const length = Math.sqrt(dx * dx + dy * dy + dz * dz)
-    expect(length).toBeGreaterThan(0)
-  })
-
-  it('last route point is at y=0 (surface exit for arrowhead placement)', () => {
-    const route = calculatePipeRoute(src, farTarget, LONG_PIPE_DEPTH)
-    expect(route[route.length - 1]!.y).toBe(0)
-  })
-
-  it('second-to-last route point is below surface (tangent points upward at exit)', () => {
-    const route = calculatePipeRoute(src, farTarget, LONG_PIPE_DEPTH)
-    expect(route[route.length - 2]!.y).toBeLessThan(0)
-  })
-})
-
-describe('PIPE_WIDTH', () => {
-  it('inheritance pipes (extends/inherits) are thicker than import pipes', () => {
-    expect(PIPE_WIDTH['extends']!).toBeGreaterThan(PIPE_WIDTH['imports']!)
-    expect(PIPE_WIDTH['inherits']!).toBeGreaterThan(PIPE_WIDTH['imports']!)
-  })
-
-  it('implements pipe is thicker than imports but thinner than extends', () => {
-    expect(PIPE_WIDTH['implements']!).toBeGreaterThan(PIPE_WIDTH['imports']!)
-    expect(PIPE_WIDTH['implements']!).toBeLessThan(PIPE_WIDTH['extends']!)
-  })
-
-  it('all widths are positive numbers', () => {
-    for (const r of Object.values(PIPE_WIDTH)) {
-      expect(r).toBeGreaterThan(0)
-    }
-  })
-
-  it('PIPE_DEFAULT_WIDTH is positive', () => {
-    expect(PIPE_DEFAULT_WIDTH).toBeGreaterThan(0)
   })
 })

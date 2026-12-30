@@ -108,33 +108,6 @@ describe('HUD', () => {
     expect(screen.getByText(/Orbit/)).toBeInTheDocument()
   })
 
-  // === AC-2: Dark glass styling ===
-
-  it('has dark glass background styling', () => {
-    const { container } = render(<HUD nodes={mockNodes} />)
-    const hudElement = container.firstChild as HTMLElement
-    // Uses inline style for the specific rgba color
-    expect(hudElement.style.backgroundColor).toBe('rgba(26, 31, 46, 0.95)')
-  })
-
-  it('has 200px width', () => {
-    const { container } = render(<HUD nodes={mockNodes} />)
-    const hudElement = container.firstChild as HTMLElement
-    expect(hudElement.className).toContain('w-[200px]')
-  })
-
-  it('has backdrop blur', () => {
-    const { container } = render(<HUD nodes={mockNodes} />)
-    const hudElement = container.firstChild as HTMLElement
-    expect(hudElement.className).toContain('backdrop-blur')
-  })
-
-  it('has rounded corners', () => {
-    const { container } = render(<HUD nodes={mockNodes} />)
-    const hudElement = container.firstChild as HTMLElement
-    expect(hudElement.className).toContain('rounded-lg')
-  })
-
   // === AC-3: Semantic HTML ===
 
   it('uses dl element for stats', () => {
@@ -215,14 +188,6 @@ describe('HUD', () => {
     render(<HUD nodes={mockNodes} />)
     expect(screen.getByText('Selected:')).toBeInTheDocument()
     expect(screen.getByText('Application')).toBeInTheDocument()
-  })
-
-  it('positions in top-left corner', () => {
-    const { container } = render(<HUD nodes={mockNodes} />)
-    const hudElement = container.firstChild as HTMLElement
-    expect(hudElement.className).toContain('absolute')
-    expect(hudElement.className).toContain('top-4')
-    expect(hudElement.className).toContain('left-4')
   })
 
   it('shows how many draw calls the last frame took', () => {

@@ -349,7 +349,7 @@ describe('Export Endpoints', () => {
       expect(response.body.content).toContain('</svg>')
     })
 
-    it('should export graph as PNG', async () => {
+    it('should send the SVG that the page draws a PNG from', async () => {
       const response = await request(app)
         .post('/api/export/image')
         .set('Authorization', `Bearer ${authToken}`)
@@ -358,6 +358,9 @@ describe('Export Endpoints', () => {
       expect(response.status).toBe(200)
       expect(response.body).toHaveProperty('content')
       expect(response.body).toHaveProperty('filename')
+      const [head, data] = (response.body.content as string).split(',')
+      expect(head).toBe('data:image/svg+xml;base64')
+      expect(Buffer.from(data!, 'base64').toString()).toMatch(/^<\?xml|^<svg/)
     })
 
     it('should return 400 when format is missing', async () => {

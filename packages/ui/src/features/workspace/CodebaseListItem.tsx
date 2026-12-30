@@ -76,6 +76,7 @@ export function CodebaseListItem({
         }
       }}
       aria-label={repoName}
+      aria-current={selected}
     >
       <div className="flex items-start gap-2">
         {/* Status Indicator */}

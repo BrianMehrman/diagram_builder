@@ -1,6 +1,6 @@
 # Story 13.18: Interface Edges and Edges Inside a Folder
 
-Status: review
+Status: done
 
 ## Story
 

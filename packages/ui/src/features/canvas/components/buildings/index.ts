@@ -16,6 +16,5 @@ export {
   getFloorCount,
   VISIBILITY_COLORS,
   applyFloorBandColors,
-  buildMethodChildMap,
 } from './floorBandUtils'
 export type { TypedBuildingProps, ClassBuildingProps } from './types'

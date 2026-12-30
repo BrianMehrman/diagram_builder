@@ -23,7 +23,7 @@ interface CitySkyProps {
 }
 
 export function CitySky({ graph }: CitySkyProps) {
-  const { edges, positions, nodeMap } = useOverheadEdges(graph)
+  const { edges, positions, nodeMap, highlightOf } = useOverheadEdges(graph)
   const focusNodeId = useFocusNodeId()
 
   return (
@@ -44,6 +44,7 @@ export function CitySky({ graph }: CitySkyProps) {
               sourceHeight={sourceHeight}
               targetHeight={targetHeight}
               edgeType={edge.type}
+              highlight={highlightOf(edge)}
             />
             <GroundShadow edge={edge} sourcePosition={srcPos} targetPosition={tgtPos} />
             {(edge.source === focusNodeId || edge.target === focusNodeId) && (

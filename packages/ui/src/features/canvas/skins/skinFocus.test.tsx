@@ -29,11 +29,12 @@ vi.mock('@react-three/drei', async (importActual) => ({
 
 const store = () => useCanvasStore.getState()
 
+/** Not a call: a real call never starts at a class, and calls have a highlight of their own */
 const link: IVMEdge = {
-  id: 'Trio--calls--Single',
+  id: 'Trio--composes--Single',
   source: 'Trio',
   target: 'Single',
-  type: 'calls',
+  type: 'composes',
   lod: SemanticTier.Symbol,
   metadata: {},
 }

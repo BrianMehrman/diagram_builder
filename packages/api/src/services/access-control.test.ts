@@ -1,5 +1,9 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest'
-import { assertRepositoryAccess, assertWorkspaceMember } from './access-control'
+import {
+  assertRepositoryAccess,
+  assertRepositoryRole,
+  assertWorkspaceMember,
+} from './access-control'
 import * as queryUtils from '../database/query-utils'
 import { ForbiddenError, NotFoundError } from '../errors'
 
@@ -75,5 +79,75 @@ describe('assertRepositoryAccess', () => {
 
   it('denies a request that has no user', async () => {
     await expect(assertRepositoryAccess('repo-1', undefined)).rejects.toBeInstanceOf(ForbiddenError)
+  })
+})
+
+describe('assertRepositoryRole', () => {
+  beforeEach(() => vi.clearAllMocks())
+  const EDITORS = ['owner', 'admin', 'editor'] as const
+  const workspace = (userId: string, role: string) => ({
+    members: JSON.stringify([{ userId, role, joinedAt: 'now' }]),
+  })
+  const check = (userId: string | undefined, roles = EDITORS) =>
+    assertRepositoryRole('repo-1', userId, roles)
+
+  it.each(['owner', 'admin', 'editor'])('allows %s', async (role) => {
+    vi.mocked(queryUtils.runQuery).mockResolvedValue([workspace('alice', role)])
+    await expect(check('alice')).resolves.toBeUndefined()
+  })
+
+  it('denies a viewer with 403', async () => {
+    vi.mocked(queryUtils.runQuery).mockResolvedValue([workspace('alice', 'viewer')])
+    await expect(check('alice')).rejects.toBeInstanceOf(ForbiddenError)
+  })
+
+  it.each([undefined, 'superuser', ''])('denies the role %j', async (role) => {
+    const member = JSON.stringify([{ userId: 'alice', role, joinedAt: 'now' }])
+    vi.mocked(queryUtils.runQuery).mockResolvedValue([{ members: member }])
+    await expect(check('alice')).rejects.toBeInstanceOf(ForbiddenError)
+  })
+
+  it('allows when any of several workspaces gives a sufficient role', async () => {
+    vi.mocked(queryUtils.runQuery).mockResolvedValue([
+      workspace('alice', 'viewer'),
+      workspace('alice', 'editor'),
+    ])
+    await expect(check('alice')).resolves.toBeUndefined()
+  })
+
+  it('does not take the role of another member or another user', async () => {
+    vi.mocked(queryUtils.runQuery).mockResolvedValue([
+      {
+        members: JSON.stringify([
+          { userId: 'bob', role: 'owner', joinedAt: 'now' },
+          { userId: 'alice', role: 'viewer', joinedAt: 'now' },
+        ]),
+      },
+    ])
+    await expect(check('alice')).rejects.toBeInstanceOf(ForbiddenError)
+  })
+
+  it('gives a non-member the same 403 as assertRepositoryAccess', async () => {
+    vi.mocked(queryUtils.runQuery).mockResolvedValue([workspace('alice', 'owner')])
+    const expected = await assertRepositoryAccess('repo-1', 'mallory').catch((e: unknown) => e)
+    const actual = await check('mallory').catch((e: unknown) => e)
+    expect(actual).toBeInstanceOf(ForbiddenError)
+    expect(actual).toMatchObject({
+      status: 403,
+      message: (expected as Error).message,
+      detail: (expected as ForbiddenError).detail,
+    })
+  })
+
+  it('denies a repository nobody owns, and a request without a user', async () => {
+    vi.mocked(queryUtils.runQuery).mockResolvedValue([])
+    await expect(check('alice')).rejects.toBeInstanceOf(ForbiddenError)
+    await expect(check(undefined)).rejects.toBeInstanceOf(ForbiddenError)
+  })
+
+  it('asks the database once', async () => {
+    vi.mocked(queryUtils.runQuery).mockResolvedValue([workspace('alice', 'editor')])
+    await check('alice')
+    expect(queryUtils.runQuery).toHaveBeenCalledTimes(1)
   })
 })

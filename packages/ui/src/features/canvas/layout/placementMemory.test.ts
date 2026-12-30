@@ -1,4 +1,4 @@
-import { PLACEMENT_LIMITS } from '@diagram-builder/core'
+import { PLACEMENT_CASES, PLACEMENT_LIMITS } from '@diagram-builder/core'
 import { describe, expect, it, vi } from 'vitest'
 import { withDensity } from './engines/cityDensity'
 import type { Coupling } from './engines/couplingOrder'
@@ -11,7 +11,7 @@ import {
   type PlacedPlot,
   type PlotInput,
 } from './engines/districtPlacement'
-import { compareKeys } from './engines/layoutKeys'
+import { compareKeys, isRootOverflow } from './engines/layoutKeys'
 import {
   parsePlacement,
   PLACEMENT_VERSION,
@@ -407,7 +407,19 @@ describe('the place of a new file in the center', () => {
     const expected = bySearchingEverything(example)
     const plan = planFromMemory(inputsOf(example), couplingOf(example), memoryOf(example))
     if (!expected) {
-      expect(plan).toBeNull()
+      // No room in the center for every new file: since 14-13 the files without room go to an
+      // extra district of the root, and nothing known moves (before, the city was planned again)
+      expect(plan).not.toBeNull()
+      const moves = example.old.filter(
+        ({ key, x, z }) => plan?.plots.get(key)?.x !== x || plan?.plots.get(key)?.z !== z
+      )
+      expect(moves).toEqual([])
+      const extra = example.added.filter(({ key }) => plan?.plots.get(key)?.district !== '.')
+      expect(extra.length).toBeGreaterThan(0)
+      expect(extra.every(({ key }) => isRootOverflow(plan?.plots.get(key)?.district ?? ''))).toBe(
+        true
+      )
+      expect(overlapsIn(plan ?? { plots: new Map(), districts: new Map() })).toEqual([])
       return
     }
     expect(plan).not.toBeNull()
@@ -477,5 +489,9 @@ describe('parsePlacement', () => {
     { ...memory, libraries: [['external:react', 0, -1e9]] },
   ])('rejects damaged data %#', (value) => {
     expect(parsePlacement(value)).toBeNull()
+  })
+
+  it.each(PLACEMENT_CASES)('gives the verdict of the shared check on $name', ({ value, valid }) => {
+    expect(parsePlacement(value) !== null).toBe(valid)
   })
 })

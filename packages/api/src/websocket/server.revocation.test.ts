@@ -130,13 +130,14 @@ describe('deleting a workspace', () => {
 
 describe('token expiry', () => {
   it('closes the socket when its token expires', async () => {
-    const token = jwt.sign({ userId: 'short' }, SECRET, { expiresIn: 1 })
+    // Tokens count in whole seconds: one of 1 second can end before the socket is connected
+    const token = jwt.sign({ userId: 'short' }, SECRET, { expiresIn: 2 })
     const socket = await connect(token)
     const reasons: string[] = []
     socket.on('disconnect', (reason) => reasons.push(reason))
 
-    await vi.waitFor(() => expect(reasons).toEqual(['io server disconnect']), { timeout: 3500 })
-  })
+    await vi.waitFor(() => expect(reasons).toEqual(['io server disconnect']), { timeout: 8000 })
+  }, 10_000)
 })
 
 describe('payload checks', () => {

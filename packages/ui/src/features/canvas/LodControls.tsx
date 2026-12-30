@@ -56,6 +56,7 @@ export function LodControls() {
             onClick={() => handleSelectLevel(level.value)}
             title={level.label}
             aria-label={`LOD ${level.value}: ${level.label}`}
+            aria-pressed={lodLevel === level.value}
             className={`py-1 text-xs font-mono rounded transition-colors ${
               lodLevel === level.value
                 ? 'bg-blue-600 text-white'

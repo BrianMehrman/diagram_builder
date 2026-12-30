@@ -20,7 +20,7 @@ import {
 } from '../../views/colorUtils'
 import { getNodeFocusOpacity } from '../../views/focusUtils'
 import { sortMethodsByVisibility } from '../../views/methodUtils'
-import { getFloorCount, applyFloorBandColors, getMethodCount } from './floorBandUtils'
+import { getFloorCount, applyFloorBandColors, getBandCount, selectionGlow } from './floorBandUtils'
 import { useTransitMapStyle } from '../../hooks/useTransitMapStyle'
 import { useFocusedConnections } from '../../hooks/useFocusedConnections'
 import type { ClassBuildingProps } from './types'
@@ -57,20 +57,25 @@ export function InterfaceBuilding({
     [methods]
   )
 
-  const methodCount = sortedMethods?.length ?? getMethodCount(node)
+  const methodCount = getBandCount(node, sortedMethods)
   const floorCount = getFloorCount(methodCount > 0 ? methodCount : undefined)
 
   const geometry = useMemo(() => {
-    const geo = new THREE.CylinderGeometry(width / 2, width / 2, height, 8, floorCount)
+    let geo: THREE.BufferGeometry = new THREE.CylinderGeometry(
+      width / 2,
+      width / 2,
+      height,
+      8,
+      floorCount
+    )
 
     if (methodCount > 0) {
-      const visibilities: Array<string | undefined> =
-        sortedMethods && sortedMethods.length > 0
-          ? sortedMethods.map((m) => m.metadata?.properties?.visibility as string | undefined)
-          : ([] as Array<string | undefined>).concat(
-              Array.from({ length: floorCount }, () => undefined)
-            )
-      applyFloorBandColors(geo, floorCount, visibilities, height)
+      // A floor without a method node (interface, older graph) gets the default colour
+      const visibilities = (sortedMethods ?? []).map(
+        (m) => m.metadata?.properties?.visibility as string | undefined
+      )
+      // The result is the geometry to use and dispose, the one given is disposed here
+      geo = applyFloorBandColors(geo, floorCount, visibilities, height)
     }
 
     return geo
@@ -79,6 +84,7 @@ export function InterfaceBuilding({
 
   const hasFloorBands = methodCount > 0
   const wall = useWall(node.id)
+  const glow = selectionGlow(hasFloorBands, color, 0.3)
 
   return (
     <group position={[position.x, position.y, position.z]}>
@@ -121,9 +127,15 @@ export function InterfaceBuilding({
           }
           depthWrite={!wall.isFading}
           emissive={
-            hovered ? '#f59e0b' : isSelected ? color : isBaseClass ? BASE_CLASS_EMISSIVE : '#000000'
+            hovered
+              ? '#f59e0b'
+              : isSelected
+                ? glow.color
+                : isBaseClass
+                  ? BASE_CLASS_EMISSIVE
+                  : '#000000'
           }
-          emissiveIntensity={hovered ? 0.4 : isSelected ? 0.3 : isBaseClass ? 0.15 : 0}
+          emissiveIntensity={hovered ? 0.4 : isSelected ? glow.intensity : isBaseClass ? 0.15 : 0}
           roughness={config.material.roughness}
           metalness={config.material.metalness}
         />

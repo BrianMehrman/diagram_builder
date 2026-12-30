@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest'
-import { hasInterior, interiorStructures } from './interiorStructures'
+import { hasInterior, interiorStructures, MAX_ROOMS } from './interiorStructures'
 import { classWithMethods, interiorGraph } from './interiorFixtures'
 import { createGraph } from '../skins/conformanceFixtures'
 import type { IVMNode } from '../../../shared/types'
@@ -69,6 +69,34 @@ describe('interiorStructures', () => {
     }
     const graph = createGraph([...interiorGraph.nodes, shape], [])
     expect(interiorStructures(graph).get('Shape')!.methods).toHaveLength(2)
+  })
+
+  it('holds the first 100 of 5,000 methods, public first, and says how many are left', () => {
+    const visibility = ['private', 'protected', 'public']
+    const many = Array.from({ length: 5000 }, (_, i) => ({
+      name: `m${i}`,
+      visibility: i < 4970 ? visibility[i % 2]! : 'public',
+    }))
+    const huge = interiorStructures(createGraph(classWithMethods('Huge', many), [])).get('Huge')!
+    expect(MAX_ROOMS).toBe(100)
+    expect(huge.methods).toHaveLength(100)
+    expect(huge.hiddenCount).toBe(4900)
+    const kinds = huge.methods.map(({ node }) => node?.metadata.properties?.visibility)
+    expect(kinds.slice(0, 30)).toEqual(Array(30).fill('public'))
+    expect(kinds.slice(30)).toEqual(Array(70).fill('protected'))
+  })
+
+  it('hides nothing of a class with 100 methods, and limits an interface too', () => {
+    const hundred = Array.from({ length: 100 }, (_, i) => ({ name: `m${i}` }))
+    const names = Array.from({ length: 101 }, (_, i) => `n${i}`)
+    const wide = { ...kind('interface', { methodCount: 101, methods: names }), id: 'Wide' }
+    const structures = interiorStructures(
+      createGraph([...classWithMethods('Full', hundred), wide], [])
+    )
+    expect(structures.get('Full')).toMatchObject({ hiddenCount: 0 })
+    expect(structures.get('Full')!.methods).toHaveLength(100)
+    expect(structures.get('Wide')).toMatchObject({ hiddenCount: 1 })
+    expect(structures.get('Wide')!.methods).toHaveLength(100)
   })
 
   it('is built once for a graph', () => {

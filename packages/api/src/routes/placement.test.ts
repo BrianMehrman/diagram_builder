@@ -8,6 +8,7 @@ import request from 'supertest'
 
 vi.mock('../services/access-control', () => ({
   assertRepositoryAccess: vi.fn(async () => undefined),
+  assertRepositoryRole: vi.fn(async () => undefined),
   assertWorkspaceMember: vi.fn(async () => undefined),
 }))
 vi.mock('../services/placement-service')
@@ -15,12 +16,14 @@ vi.mock('../services/placement-service')
 import { PLACEMENT_LIMITS, PLACEMENT_VERSION } from '@diagram-builder/core'
 import app from '../index'
 import { generateToken } from '../auth/jwt'
+import { ForbiddenError } from '../errors'
+import { assertRepositoryAccess, assertRepositoryRole } from '../services/access-control'
 import { getPlacement, savePlacement } from '../services/placement-service'
 import { startTestServer } from '../test-utils/test-server'
 
 const URL = '/api/graph/repo-1/placement'
 const placement = {
-  version: 1,
+  version: PLACEMENT_VERSION,
   plots: [['src/a.ts', 1.5, -2, 4]],
   districts: [['.', 0, 6.28, 0, 16]],
   libraries: [['external:react', 30, -4.5]],
@@ -84,9 +87,11 @@ describe('placement routes', () => {
     ['a missing coordinate', { ...placement, plots: [['a', 1, 2]] }],
     [
       'a number that is not finite',
-      '{"version":1,"plots":[["a",1e999,0,4]],"districts":[],"libraries":[]}',
+      `{"version":${PLACEMENT_VERSION},"plots":[["a",1e999,0,4]],"districts":[],"libraries":[]}`,
     ],
     ['a version the server does not know', { ...placement, version: PLACEMENT_VERSION + 1 }],
+    ['an older version', { ...placement, version: 1 }],
+    ['no center district', { ...placement, districts: [['src', 0, 3, 20, 40]] }],
     ['a plot too far away', { ...placement, plots: [['a', PLACEMENT_LIMITS.distance + 1, 0, 4]] }],
     ['a plot without a size', { ...placement, plots: [['a', 0, 0, 0]] }],
     [
@@ -97,9 +102,35 @@ describe('placement routes', () => {
     ['a library too far away', { ...placement, libraries: [['external:react', 0, -1e9]] }],
     ['an unknown field', { ...placement, workspaceId: 'someone-elses' }],
     ['no libraries', { ...placement, libraries: undefined }],
-    ['damaged JSON', '{"version":1,'],
+    ['damaged JSON', '{"version":2,'],
   ])('PUT answers 400 for %s', async (_name, body) => {
     expectProblem(await put(body), 400)
+  })
+
+  it('PUT says which field is wrong', async () => {
+    const res = await put({ ...placement, districts: [['src', 0, 3, 20, 40]] })
+    expect(res.status).toBe(400)
+    expect(res.body.detail).toMatch(/^districts: .*center/)
+    expect((await put({ ...placement, version: 1 })).body.detail).toMatch(/^version:/)
+  })
+
+  it('PUT asks for the role of an editor, GET only for access', async () => {
+    vi.mocked(savePlacement).mockResolvedValue(placement as never)
+    await put(placement)
+    expect(assertRepositoryRole).toHaveBeenCalledWith('repo-1', 'alice', [
+      'owner',
+      'admin',
+      'editor',
+    ])
+    vi.mocked(getPlacement).mockResolvedValue({ own: null, previous: null })
+    await request(server).get(URL).set('Authorization', auth)
+    expect(assertRepositoryAccess).toHaveBeenCalledWith('repo-1', 'alice')
+    expect(assertRepositoryRole).toHaveBeenCalledTimes(1)
+  })
+
+  it('PUT answers 403 when the role is not enough', async () => {
+    vi.mocked(assertRepositoryRole).mockRejectedValueOnce(new ForbiddenError('Access denied'))
+    expectProblem(await put(placement), 403)
   })
 
   const ofSize = (bytes: number) => {

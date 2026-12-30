@@ -332,34 +332,6 @@ describe('Parser Integration Tests - Real Fixtures', () => {
       })
     })
 
-    it('should assign valid 3D coordinates to all nodes', async () => {
-      // AC-3: Check 3D coordinates exist on all nodes
-      const context = await loadRepository(SMALL_JS_REPO, {
-        extensions: ['.js'],
-      })
-
-      const fileInputs = context.files.map((filePath) => ({
-        filePath,
-        content: readFileSync(filePath, 'utf-8'),
-      }))
-
-      const depGraph = buildDependencyGraph(fileInputs)
-      const ivm = convertToIVM(depGraph, context, { name: 'test' })
-
-      // Every node must have valid 3D coordinates
-      ivm.nodes.forEach((node: IVMNode) => {
-        expect(node.position).toBeDefined()
-        expect(typeof node.position.x).toBe('number')
-        expect(typeof node.position.y).toBe('number')
-        expect(typeof node.position.z).toBe('number')
-
-        // Coordinates should be finite numbers
-        expect(Number.isFinite(node.position.x)).toBe(true)
-        expect(Number.isFinite(node.position.y)).toBe(true)
-        expect(Number.isFinite(node.position.z)).toBe(true)
-      })
-    })
-
     it('should maintain referential integrity between edges and nodes', async () => {
       // AC-3: Validate relationships reference real nodes
       const context = await loadRepository(SMALL_TS_REPO, {

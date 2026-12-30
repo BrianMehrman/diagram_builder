@@ -1,3 +1,4 @@
+// @vitest-environment jsdom
 /**
  * useImportProgress Hook Tests
  *

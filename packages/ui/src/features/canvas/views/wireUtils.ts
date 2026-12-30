@@ -92,3 +92,23 @@ export function isEdgeVisibleForLod(
 export function getWireColor(edgeType: string): string {
   return WIRE_COLORS[edgeType] ?? WIRE_DEFAULT_COLOR
 }
+
+export type WireHighlight = 'highlighted' | 'dimmed' | 'default'
+
+export const CALL_HIGHLIGHT_COLOR = '#22d3ee'
+export const HIGHLIGHT_OPACITY = 1
+export const DIMMED_OPACITY = 0.12
+
+/** Colour and opacity of a wire or vine in each state; both skins use it */
+export function resolveWireLook(
+  _edgeType: string,
+  state: WireHighlight,
+  baseColor: string,
+  baseOpacity: number
+): { color: string; opacity: number } {
+  if (state === 'highlighted') {
+    return { color: CALL_HIGHLIGHT_COLOR, opacity: HIGHLIGHT_OPACITY }
+  }
+  if (state === 'dimmed') return { color: baseColor, opacity: DIMMED_OPACITY }
+  return { color: baseColor, opacity: baseOpacity }
+}

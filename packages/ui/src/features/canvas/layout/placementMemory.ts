@@ -5,7 +5,7 @@
  * every file that is still there keeps its place.
  */
 
-import { PLACEMENT_LIMITS, PLACEMENT_VERSION } from '@diagram-builder/core'
+import { isValidPlacement, PLACEMENT_VERSION } from '@diagram-builder/core'
 import { angleIn } from './engines/cityDensity'
 import type { Coupling } from './engines/couplingOrder'
 import {
@@ -13,6 +13,7 @@ import {
   cellOf,
   farthestCorner,
   fitRing,
+  inCouplingOrder,
   MAX_FOLDER_GAP,
   placeFolder,
   RING_GAP,
@@ -23,7 +24,8 @@ import {
   type PlotInput,
 } from './engines/districtPlacement'
 import type { LibrarySpot } from './engines/externalZones'
-import { compareKeys, TOP_FOLDER } from './engines/layoutKeys'
+import { compareKeys, isRootOverflow, TOP_FOLDER } from './engines/layoutKeys'
+import { placeInNewOverflow, splitRootFiles } from './centerOverflow'
 
 export { PLACEMENT_VERSION }
 
@@ -56,7 +58,7 @@ const stepFor = (width: number, depth: number) =>
   Math.max(STEP, Math.sqrt(width * depth) / MAX_STEPS)
 /** Stored positions are rounded, so neighbors can be this much closer than planned */
 const TOLERANCE = 0.05
-/** No two cells of the largest size reach farther than this */
+/** About the cell of a plot of size 20, the largest that a file has up to 100 children */
 const GRID = 30
 /** For so many sizes the center remembers where they do not fit */
 const MAX_BLOCKED_SIZES = 16
@@ -79,43 +81,9 @@ export function toPlacement(
   }
 }
 
-type Range = readonly [min: number, max: number]
-const { distance, angle } = PLACEMENT_LIMITS
-const COORDINATE: Range = [-distance, distance]
-const LENGTH: Range = [0, distance]
-const SIZE: Range = [Number.MIN_VALUE, distance]
-const ARC: Range = [0, angle]
-
-/** True for a list of [name, number, ...] with a number in each of these ranges */
-const isRowList = (value: unknown, ranges: Range[]): boolean =>
-  Array.isArray(value) &&
-  value.every(
-    (row: unknown) =>
-      Array.isArray(row) &&
-      row.length === ranges.length + 1 &&
-      typeof row[0] === 'string' &&
-      ranges.every(([min, max], i) => {
-        const number: unknown = row[i + 1]
-        return typeof number === 'number' && number >= min && number <= max
-      })
-  )
-
-/** Null for anything that is not a valid placement of this version */
+/** Null for anything that is not a valid placement of this version; the API checks the same */
 export function parsePlacement(value: unknown): Placement | null {
-  if (typeof value !== 'object' || value === null) return null
-  const { version, plots, districts, libraries } = value as Partial<
-    Record<keyof Placement, unknown>
-  >
-  if (
-    version !== PLACEMENT_VERSION ||
-    !isRowList(plots, [COORDINATE, COORDINATE, SIZE]) ||
-    !isRowList(districts, [ARC, ARC, LENGTH, LENGTH]) ||
-    !isRowList(libraries, [COORDINATE, COORDINATE])
-  )
-    return null
-  const placement = value as Placement
-  // Without the center there is no city to continue
-  return placement.districts.some(([id]) => id === TOP_FOLDER) ? placement : null
+  return isValidPlacement(value) ? (value as Placement) : null
 }
 
 /** One number for a cell of the grid; the cells lie within 700 of each other */
@@ -151,6 +119,8 @@ class Ground {
   private readonly grid = new Map<number, PlacedPlot[]>()
   /** Per size, the grid points of the center where such a plot does not fit; see `findInCenter` */
   private readonly blocked = new Map<number, Uint8Array>()
+  /** The widest cell on this ground: plots this far away can still be too close */
+  private widestCell = 0
 
   constructor(
     private readonly id: string,
@@ -163,6 +133,7 @@ class Ground {
 
   add(key: string, plot: PlacedPlot) {
     this.plots.set(key, plot)
+    this.widestCell = Math.max(this.widestCell, cellOf(plot.size))
     const cell = cellKey(Math.floor(plot.x / GRID), Math.floor(plot.z / GRID))
     const others = this.grid.get(cell)
     if (others) others.push(plot)
@@ -175,8 +146,9 @@ class Ground {
    */
   private isFree(plot: PlacedPlot): boolean {
     const [column, row] = [Math.floor(plot.x / GRID), Math.floor(plot.z / GRID)]
-    for (let i = column - 1; i <= column + 1; i++) {
-      for (let j = row - 1; j <= row + 1; j++) {
+    const reach = Math.ceil((cellOf(plot.size) + this.widestCell) / 2 / GRID)
+    for (let i = column - reach; i <= column + reach; i++) {
+      for (let j = row - reach; j <= row + reach; j++) {
         for (const other of this.grid.get(cellKey(i, j)) ?? []) {
           const [dx, dz] = [Math.abs(plot.x - other.x), Math.abs(plot.z - other.z)]
           const distance = this.isCenter ? Math.max(dx, dz) : Math.hypot(dx, dz)
@@ -360,6 +332,13 @@ export function planFromMemory(
     if (members) members.push(file)
     else folders.set(file.district, [file])
   }
+  // Root files that are remembered outside the center belong to an extra district of the root
+  const root = splitRootFiles(folders.get(TOP_FOLDER) ?? [], remembered, areas)
+  if (root.overflow.size > 0) {
+    if (root.stay.length > 0) folders.set(TOP_FOLDER, root.stay)
+    else folders.delete(TOP_FOLDER)
+    for (const [id, members] of root.overflow) folders.set(id, members)
+  }
   const ordered = [...folders].sort(([a], [b]) => compareKeys(a, b))
 
   // First all files that stay, so that new ones can go close to them, whatever their folder
@@ -401,6 +380,8 @@ export function planFromMemory(
 
   const districts = new Map<string, DistrictArea>([[TOP_FOLDER, center]])
   const outside: PlotInput[][] = []
+  /** Root files that have no room on their ground: the center, or an extra district of the root */
+  const spill: PlotInput[] = []
   for (const [id, members] of ordered) {
     const ground = grounds.get(id)
     const area = areas.get(id)
@@ -408,6 +389,10 @@ export function planFromMemory(
     for (const file of (hasRoom && waiting.get(id)) || []) {
       const plot = ground?.findPlace(file.size, targetOf(file))
       if (!plot) {
+        if (id === TOP_FOLDER || isRootOverflow(id)) {
+          spill.push(file)
+          continue
+        }
         hasRoom = false
         break
       }
@@ -417,24 +402,42 @@ export function planFromMemory(
     if (hasRoom && area) {
       districts.set(id, area)
     } else {
-      // The center cannot go outside
-      if (id === TOP_FOLDER) return null
       for (const { key } of members) placed.delete(key)
       outside.push(members)
     }
   }
 
   for (const members of outside) {
-    const { ring, arcStart } = ringFor(members, districts)
+    const { ring, arcStart } = ringFor(members, coupling, districts)
     const { plots, area } = placeFolder(members, coupling, { ...ring, arcStart })
     districts.set(members[0]?.district ?? '', area)
     for (const [key, plot] of plots) placed.set(key, plot)
   }
+
+  // Spilled root files: free room in an extra district first, then a new one behind all others
+  const homeless = spill.filter((file) => {
+    for (const [id, ground] of grounds) {
+      const plot =
+        isRootOverflow(id) && districts.has(id) ? ground.findPlace(file.size, targetOf(file)) : null
+      if (!plot) continue
+      ground.add(file.key, plot)
+      placed.set(file.key, plot)
+      return false
+    }
+    return true
+  })
+  for (const [key, plot] of placeInNewOverflow(homeless, coupling, districts, ringFor)) {
+    placed.set(key, plot)
+  }
   return { plots: placed, districts }
 }
 
-/** Where a new folder goes: behind the last folder of the outermost ring, or on a new ring */
-function ringFor(files: PlotInput[], districts: Map<string, DistrictArea>) {
+/**
+ * Where a new folder goes: behind the last folder of the outermost ring, or on a new ring.
+ * It is measured as it is placed, with the real coupling: the order of the files makes the
+ * columns, and so the length of the arc.
+ */
+function ringFor(files: PlotInput[], coupling: Coupling, districts: Map<string, DistrictArea>) {
   const areas = [...districts].filter(([id]) => id !== TOP_FOLDER).map(([, area]) => area)
   const innerRadius = Math.max(0, ...areas.map((area) => area.innerRadius))
   const outermost = areas.filter((area) => area.innerRadius === innerRadius)
@@ -445,7 +448,7 @@ function ringFor(files: PlotInput[], districts: Map<string, DistrictArea>) {
   if (last) {
     const width = last.outerRadius - last.innerRadius
     const arcStart = last.arcEnd + MAX_FOLDER_GAP
-    const { area } = placeFolder(files, new Map(), { arcStart, innerRadius, width })
+    const { area } = placeFolder(files, coupling, { arcStart, innerRadius, width })
     const isNarrower = files.every(({ size }) => cellOf(size) <= width)
     if (isNarrower && area.arcEnd <= 2 * Math.PI - MAX_FOLDER_GAP) {
       return { ring: { innerRadius, width }, arcStart }
@@ -453,6 +456,10 @@ function ringFor(files: PlotInput[], districts: Map<string, DistrictArea>) {
   }
   const edge = Math.max(...[...districts.values()].map((area) => area.outerRadius)) + RING_GAP
   const usableAngle = 2 * Math.PI - MAX_FOLDER_GAP
-  const { innerRadius: newRadius, width } = fitRing([files], edge, usableAngle)
+  const { innerRadius: newRadius, width } = fitRing(
+    [inCouplingOrder(files, coupling)],
+    edge,
+    usableAngle
+  )
   return { ring: { innerRadius: newRadius, width }, arcStart: 0 }
 }

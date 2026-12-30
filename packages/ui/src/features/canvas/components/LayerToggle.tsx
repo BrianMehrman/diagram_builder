@@ -10,6 +10,7 @@
 
 import { useCanvasStore } from '../store'
 import { useSkin } from '../skins'
+import { VisibilityLegend } from './VisibilityLegend'
 
 export function LayerToggle() {
   const visibleLayers = useCanvasStore((s) => s.visibleLayers)
@@ -19,6 +20,7 @@ export function LayerToggle() {
   const toggleUndergroundVisible = useCanvasStore((s) => s.toggleUndergroundVisible)
   const toggleExternalPipes = useCanvasStore((s) => s.toggleExternalPipes)
 
+  const activeLayout = useCanvasStore((s) => s.activeLayout)
   const { overhead } = useSkin().texts
 
   return (
@@ -84,6 +86,8 @@ export function LayerToggle() {
           </div>
         </div>
       </div>
+      {/* Visibility colours exist only in the city/garden world */}
+      {activeLayout === 'city' && <VisibilityLegend />}
     </div>
   )
 }

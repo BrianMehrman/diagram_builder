@@ -5,6 +5,11 @@
  */
 
 import { useCanvasStore } from './store'
+import { FileMetrics } from './components/FileMetrics'
+import { CallRelationships } from './components/CallRelationships'
+import { getNodeIcon } from './components/nodeIcon'
+import { MethodList } from './components/MethodList'
+import { MethodSignature } from './components/MethodSignature'
 import type { IVMNode } from '../../shared/types'
 
 interface NodeDetailsProps {
@@ -12,30 +17,50 @@ interface NodeDetailsProps {
   className?: string
 }
 
-/**
- * Get node type icon
- */
-function getNodeIcon(type: IVMNode['type']): string {
-  switch (type) {
-    case 'file':
-      return '📄'
-    case 'class':
-      return '🏛️'
-    case 'function':
-      return '⚡'
-    case 'method':
-      return '🔧'
-    case 'variable':
-      return '📦'
-    case 'interface':
-      return '🔗'
-    case 'enum':
-      return '📋'
-    case 'namespace':
-      return '🏗️'
-    default:
-      return '❓'
-  }
+/** What can start or receive a call */
+const TYPES_WITH_CALLS: ReadonlyArray<IVMNode['type']> = ['method', 'class', 'function', 'file']
+
+/** The method list replaces these entries, so the raw dump leaves them out */
+const LISTED_PROPERTIES = ['methods', 'methodCount']
+
+/** The signature of a method shows these, so the raw dump leaves them out */
+const SIGNATURE_PROPERTIES = [
+  'visibility',
+  'isStatic',
+  'isAsync',
+  'isGenerator',
+  'isConstructor',
+  'parameters',
+  'returnType',
+]
+
+interface Shown {
+  /** Direct keys of the metadata */
+  metadata?: string[]
+  /** Keys of `metadata.properties` */
+  properties?: string[]
+}
+
+/** What the panel shows in its own place, per node type: the raw dump leaves it out */
+const SHOWN_ELSEWHERE: Partial<Record<IVMNode['type'], Shown>> = {
+  class: { properties: LISTED_PROPERTIES },
+  interface: { properties: LISTED_PROPERTIES },
+  method: { properties: SIGNATURE_PROPERTIES },
+  file: { metadata: ['loc', 'complexity', 'path'], properties: ['metrics', 'parseError'] },
+}
+
+function dumpOf(node: IVMNode): Record<string, unknown> {
+  const shown = SHOWN_ELSEWHERE[node.type]
+  if (!shown) return { ...node.metadata }
+  const { properties, ...direct } = node.metadata
+  const rest = Object.fromEntries(
+    Object.entries(direct).filter(([key]) => !shown.metadata?.includes(key))
+  )
+  if (!properties) return rest
+  const kept = Object.fromEntries(
+    Object.entries(properties).filter(([key]) => !shown.properties?.includes(key))
+  )
+  return Object.keys(kept).length > 0 ? { ...rest, properties: kept } : rest
 }
 
 /**
@@ -44,13 +69,18 @@ function getNodeIcon(type: IVMNode['type']): string {
 export function NodeDetails({ nodes, className = '' }: NodeDetailsProps) {
   const selectedNodeId = useCanvasStore((state) => state.selectedNodeId)
   const selectNode = useCanvasStore((state) => state.selectNode)
+  const requestFlyToNode = useCanvasStore((state) => state.requestFlyToNode)
   const layoutPositions = useCanvasStore((state) => state.layoutPositions)
+  const graph = useCanvasStore((state) => state.parseResult?.graph)
 
   const selectedNode = nodes.find((n) => n.id === selectedNodeId)
 
   if (!selectedNode) {
     return null
   }
+
+  const isMethod = selectedNode.type === 'method'
+  const parent = isMethod ? nodes.find((n) => n.id === selectedNode.parentId) : undefined
 
   const handleClose = () => {
     selectNode(null)
@@ -97,6 +127,29 @@ export function NodeDetails({ nodes, className = '' }: NodeDetailsProps) {
           </div>
         </div>
 
+        {isMethod && (
+          <MethodSignature
+            method={selectedNode}
+            parent={parent}
+            onNavigateToParent={() => {
+              if (!parent) return
+              selectNode(parent.id)
+              requestFlyToNode(parent.id)
+            }}
+          />
+        )}
+
+        {selectedNode.type === 'file' && <FileMetrics node={selectedNode} />}
+
+        {/* Ahead of the ID and the rest, so that it shows without scrolling */}
+        {graph && (selectedNode.type === 'class' || selectedNode.type === 'interface') && (
+          <MethodList structure={selectedNode} graph={graph} />
+        )}
+
+        {TYPES_WITH_CALLS.includes(selectedNode.type) && (
+          <CallRelationships node={selectedNode} nodes={nodes} />
+        )}
+
         <div>
           <div className="text-xs font-semibold text-gray-400 uppercase tracking-wide">ID</div>
           <div className="text-sm text-gray-200 font-mono mt-1 break-all">{selectedNode.id}</div>
@@ -130,7 +183,7 @@ export function NodeDetails({ nodes, className = '' }: NodeDetailsProps) {
           </div>
         )}
 
-        {selectedNode.parentId && (
+        {selectedNode.parentId && !isMethod && (
           <div>
             <div className="text-xs font-semibold text-gray-400 uppercase tracking-wide">
               Parent
@@ -141,24 +194,13 @@ export function NodeDetails({ nodes, className = '' }: NodeDetailsProps) {
           </div>
         )}
 
-        {(selectedNode.metadata.properties?.visibility as string | undefined) && (
+        {!isMethod && (selectedNode.metadata.properties?.visibility as string | undefined) && (
           <div>
             <div className="text-xs font-semibold text-gray-400 uppercase tracking-wide">
               Visibility
             </div>
             <div className="text-sm text-gray-200 capitalize mt-1">
               {selectedNode.metadata.properties?.visibility as string | undefined}
-            </div>
-          </div>
-        )}
-
-        {(selectedNode.metadata.properties?.methodCount as number | undefined) !== undefined && (
-          <div>
-            <div className="text-xs font-semibold text-gray-400 uppercase tracking-wide">
-              Methods
-            </div>
-            <div className="text-sm text-gray-200 mt-1">
-              {selectedNode.metadata.properties?.methodCount as number | undefined}
             </div>
           </div>
         )}
@@ -195,7 +237,7 @@ export function NodeDetails({ nodes, className = '' }: NodeDetailsProps) {
               Metadata
             </div>
             <div className="text-sm text-gray-200 mt-1 space-y-1">
-              {Object.entries(selectedNode.metadata || {}).map(([key, value]) => (
+              {Object.entries(dumpOf(selectedNode)).map(([key, value]) => (
                 <div key={key} className="flex justify-between gap-3">
                   <span className="text-gray-400 shrink-0">{key}:</span>
                   <span className="font-medium min-w-0 break-all text-right">

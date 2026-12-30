@@ -121,6 +121,7 @@ function TreeNodeComponent({
     <div>
       <div
         onClick={handleClick}
+        aria-current={isSelected}
         className={`flex items-center gap-2 py-1 px-2 cursor-pointer hover:bg-gray-100 rounded transition-colors ${
           isSelected ? 'bg-primary-100 text-primary-900' : 'text-gray-700'
         }`}

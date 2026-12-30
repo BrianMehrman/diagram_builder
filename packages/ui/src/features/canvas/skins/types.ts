@@ -29,8 +29,10 @@ export interface SkinInteriorProps {
   crossFade: number
   /** The box of the structure in the world: the interior fills it */
   envelope: Envelope
-  /** The methods of the structure in the order of the floors, public first; may be empty */
+  /** The methods to draw in the order of the floors, public first; may be empty */
   methods: readonly InsideMethod[]
+  /** How many more the structure has, on the floors above: they are counted and not drawn */
+  hiddenCount: number
   /** How much of the outer wall is left, as the host decides it (it is also faint in x-ray) */
   wallOpacity: number
 }
@@ -51,6 +53,11 @@ export interface SkinTexts {
   indicators: Record<AtmosphereOverlayKey, { label: string; description: string }>
   /** The legend of the edges above the ground */
   overhead: { title: string; calls: string; composes: string }
+  /**
+   * The legend of the method colours: its title, where they are drawn, and the row of the
+   * constructor, which has a colour of its own only where the skin draws single methods
+   */
+  visibility: { title: string; where: string; constructorLabel: string }
 }
 
 /**

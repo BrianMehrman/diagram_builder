@@ -1,5 +1,8 @@
 import { describe, it, expect, afterEach } from 'vitest'
+import { execFileSync, spawn } from 'node:child_process'
 import fs from 'node:fs/promises'
+import { createServer } from 'node:http'
+import type { AddressInfo } from 'node:net'
 import os from 'node:os'
 import path from 'node:path'
 import {
@@ -13,6 +16,44 @@ import { ImportCancelledError } from './import-scheduler'
 import { scratchRoot } from './import-scratch'
 
 const FIXTURE = path.resolve(__dirname, '../../../../tests/fixtures/repositories/small-ts-repo')
+
+/** Serves the Git repositories of a folder over HTTP, as a Git host does */
+async function serveGit(folder: string): Promise<{ url: string; close: () => Promise<void> }> {
+  const server = createServer((req, res) => {
+    const { pathname, search } = new URL(req.url ?? '/', 'http://git')
+    const git = spawn('git', ['http-backend'], {
+      env: {
+        PATH: process.env.PATH,
+        GIT_PROJECT_ROOT: folder,
+        GIT_HTTP_EXPORT_ALL: '1',
+        REQUEST_METHOD: req.method,
+        PATH_INFO: pathname,
+        QUERY_STRING: search.slice(1),
+        CONTENT_TYPE: req.headers['content-type'] ?? '',
+        HTTP_CONTENT_ENCODING: req.headers['content-encoding'] ?? '',
+        GIT_PROTOCOL: String(req.headers['git-protocol'] ?? ''),
+      },
+    })
+    req.pipe(git.stdin)
+    const parts: Buffer[] = []
+    git.stdout.on('data', (part: Buffer) => parts.push(part))
+    git.on('close', () => {
+      const answer = Buffer.concat(parts)
+      const end = answer.indexOf('\r\n\r\n')
+      for (const line of answer.subarray(0, end).toString().split('\r\n')) {
+        const [name = '', value = ''] = line.split(': ')
+        if (name === 'Status') res.statusCode = parseInt(value, 10)
+        else res.setHeader(name, value)
+      }
+      res.end(answer.subarray(end + 4))
+    })
+  })
+  await new Promise<void>((resolve) => server.listen(0, '127.0.0.1', resolve))
+  return {
+    url: `http://127.0.0.1:${(server.address() as AddressInfo).port}`,
+    close: () => new Promise((resolve) => server.close(() => resolve())),
+  }
+}
 
 const processExists = (pid: number): boolean => {
   try {
@@ -126,6 +167,32 @@ describe('runParseInChild', () => {
     process.kill(pid as number, 'SIGKILL')
     await expect(run).rejects.toThrow(/stopped unexpectedly \(signal SIGKILL\)/)
   }, 30000)
+
+  it('clones a Git repository on its default branch, and removes the clone afterwards', async () => {
+    const before = await leftoverClones()
+    const folder = await fs.mkdtemp(path.join(os.tmpdir(), 'git-host-'))
+    const git = (...args: string[]) => execFileSync('git', ['-C', folder, ...args])
+    const repository = path.join(folder, 'project')
+    await fs.cp(FIXTURE, repository, { recursive: true })
+    git('init', '-q', '-b', 'trunk', 'project')
+    git('-C', 'project', 'add', '.')
+    const author = ['-c', 'user.name=Test', '-c', 'user.email=test@example.com']
+    git('-C', 'project', ...author, '-c', 'commit.gpgsign=false', 'commit', '-qm', 'First')
+    const host = await serveGit(folder)
+    try {
+      const url = `${host.url}/project/.git`
+      const cloned = await runParseInChild({ url }, 'project', { timeoutMs: 60000 })
+      const local = await runParseInChild({ path: FIXTURE }, 'project', { timeoutMs: 60000 })
+      expect(cloned.nodes.length).toBeGreaterThan(0)
+      expect(cloned.nodes.map((n) => n.metadata.label)).toEqual(
+        local.nodes.map((n) => n.metadata.label)
+      )
+      expect(await leftoverClones()).toEqual(before)
+    } finally {
+      await host.close()
+      await fs.rm(folder, { recursive: true, force: true })
+    }
+  }, 90000)
 
   it('removes the clone directory when a Git import fails, and keeps the token out of the error', async () => {
     const before = await leftoverClones()

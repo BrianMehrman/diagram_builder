@@ -1,9 +1,10 @@
 #!/usr/bin/env bash
 # Starts the two built images in production mode, with their own Neo4j and Redis, and signs in
-# through the UI in a browser. A build cannot show a blank page or an API that exits at start-up.
+# through the UI's nginx. A build cannot show a missing page or an API that exits at start-up.
+# It does not run the page's JavaScript: that would need a browser.
 #
 # Usage: ./scripts/smoke-docker.sh <api image> <ui image>
-# Needs Docker, `npm ci` and Playwright's Chromium. Uses a free port and its own container names,
+# Needs Docker and curl. Uses a free port and its own container names,
 # so it can run beside a running copy of the app. Everything it starts is removed at the end.
 set -euo pipefail
 
@@ -12,9 +13,8 @@ api_image=${1:?api image}
 ui_image=${2:?ui image}
 run="diagram-builder-smoke-$$"
 
-export SMOKE_EMAIL=smoke@example.com
+SMOKE_EMAIL=smoke@example.com
 SMOKE_PASSWORD="smoke-$(openssl rand -hex 12)"
-export SMOKE_PASSWORD
 neo4j_password="smoke-$(openssl rand -hex 12)"
 
 cleanup() {
@@ -64,7 +64,26 @@ docker run -d --name "$run-ui" --network "$run" -p 127.0.0.1::80 "$ui_image" >/d
 
 wait_for 60 "API is healthy" docker exec "$run-api" wget -qO- http://127.0.0.1:8741/health
 SMOKE_URL="http://$(docker port "$run-ui" 80/tcp | head -1)"
-export SMOKE_URL
 wait_for 30 "UI is served" curl -fsS "$SMOKE_URL/"
 
-node scripts/smoke-docker.mjs
+# The page names its script, and the script is there (not the page again, nginx's answer to most
+# unknown addresses)
+script=$(curl -fsS "$SMOKE_URL/" | grep -oE '/assets/[^"]+\.js' | head -1 || true)
+[ -n "$script" ] || { echo "FAIL the page names no script"; exit 1; }
+type=$(curl -fsS -o /dev/null -w '%{content_type}' "$SMOKE_URL$script")
+[[ "$type" == *javascript* ]] || { echo "FAIL $script is served as '$type'"; exit 1; }
+echo "ok   the page and its script are served"
+
+# Nobody gets in without a token; signing in gives one that works
+workspaces() {
+  curl -sS -o /dev/null -w '%{http_code}' "$@" "$SMOKE_URL/api/workspaces"
+}
+code=$(workspaces)
+[ "$code" = 401 ] || { echo "FAIL signed out: expected 401, got $code"; exit 1; }
+token=$(curl -fsS -H 'Content-Type: application/json' \
+  -d "{\"email\":\"$SMOKE_EMAIL\",\"password\":\"$SMOKE_PASSWORD\"}" \
+  "$SMOKE_URL/api/auth/login" | sed -nE 's/.*"token":"([^"]+)".*/\1/p')
+[ -n "$token" ] || { echo "FAIL signing in gave no token"; exit 1; }
+code=$(workspaces -H "Authorization: Bearer $token")
+[ "$code" = 200 ] || { echo "FAIL signed in: expected 200, got $code"; exit 1; }
+echo "ok   signing in works, and the API answers with data from Neo4j"

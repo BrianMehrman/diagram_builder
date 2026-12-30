@@ -22,6 +22,7 @@ import {
 import { getBuildingConfig } from '../components/buildingGeometry'
 import { Building } from './Building'
 import type { IVMGraph, IVMNode } from '../../../shared/types'
+import type { MethodIndex } from '../interior/methodIndex'
 import type { EncodedHeightOptions } from './heightUtils'
 
 /** Types that can contain nested type definitions */
@@ -34,7 +35,7 @@ const CONTAINER_TYPES = new Set(['class', 'file'])
  */
 export function createBuildingElementAtOrigin(
   node: IVMNode,
-  methodsByClass: Map<string, IVMNode[]>,
+  methodsByClass: MethodIndex,
   graph: IVMGraph,
   encodingOptions?: EncodedHeightOptions,
   baseClassIds?: Set<string>
@@ -84,7 +85,7 @@ export function createBuildingElement(
   node: IVMNode,
   position: { x: number; y: number; z: number },
   nestedMap: Map<string, IVMNode[]>,
-  methodsByClass: Map<string, IVMNode[]>,
+  methodsByClass: MethodIndex,
   graph: IVMGraph,
   encodingOptions?: EncodedHeightOptions,
   baseClassIds?: Set<string>

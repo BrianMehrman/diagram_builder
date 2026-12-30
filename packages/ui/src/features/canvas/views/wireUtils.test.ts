@@ -1,20 +1,15 @@
 import { describe, it, expect } from 'vitest'
 import {
-  classifyEdgeRouting,
   calculateWireArcPeak,
   isWireVisible,
   getWireColor,
   isEdgeVisibleForLod,
   WIRE_LOD_MIN,
+  CALL_HIGHLIGHT_COLOR,
+  HIGHLIGHT_OPACITY,
+  DIMMED_OPACITY,
+  resolveWireLook,
 } from './wireUtils'
-
-describe('classifyEdgeRouting', () => {
-  it('calls -> overhead', () => expect(classifyEdgeRouting('calls')).toBe('overhead'))
-  it('composes -> overhead', () => expect(classifyEdgeRouting('composes')).toBe('overhead'))
-  it('imports -> underground', () => expect(classifyEdgeRouting('imports')).toBe('underground'))
-  it('extends -> underground', () => expect(classifyEdgeRouting('extends')).toBe('underground'))
-  it('case insensitive', () => expect(classifyEdgeRouting('CALLS')).toBe('overhead'))
-})
 
 describe('calculateWireArcPeak', () => {
   it('clears the taller rooftop', () => {
@@ -113,5 +108,38 @@ describe('isEdgeVisibleForLod with null cameraPos', () => {
     const from = { x: 0, y: 0, z: 0 }
     const to = { x: 10, y: 0, z: 0 }
     expect(isEdgeVisibleForLod('a', 'b', null, 4, from, to, null)).toBe(false)
+  })
+})
+
+describe('resolveWireLook', () => {
+  it('leaves the default look as it is', () => {
+    expect(resolveWireLook('calls', 'default', '#34d399', 0.7)).toEqual({
+      color: '#34d399',
+      opacity: 0.7,
+    })
+    expect(resolveWireLook('composes', 'default', '#a78bfa', 0.7)).toEqual({
+      color: '#a78bfa',
+      opacity: 0.7,
+    })
+  })
+  it('highlights in cyan at full opacity, for every edge type', () => {
+    for (const type of ['calls', 'composes']) {
+      expect(resolveWireLook(type, 'highlighted', '#34d399', 0.7)).toEqual({
+        color: CALL_HIGHLIGHT_COLOR,
+        opacity: HIGHLIGHT_OPACITY,
+      })
+    }
+    expect(CALL_HIGHLIGHT_COLOR).toBe('#22d3ee')
+    expect(HIGHLIGHT_OPACITY).toBe(1)
+  })
+  it('dims to a low opacity and keeps the colour', () => {
+    expect(resolveWireLook('calls', 'dimmed', '#34d399', 0.7)).toEqual({
+      color: '#34d399',
+      opacity: DIMMED_OPACITY,
+    })
+    expect(resolveWireLook('composes', 'dimmed', '#a78bfa', 1)).toEqual({
+      color: '#a78bfa',
+      opacity: 0.12,
+    })
   })
 })

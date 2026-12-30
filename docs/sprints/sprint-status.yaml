@@ -4,7 +4,7 @@
 
 project_name: diagram_builder
 sprint_start: "2025-12-29"
-current_phase: "Epic 12.5: Stabilization — done (20 stories, merged in PR #19 on 2026-12-26). Next, in this order (owner decision, 2026-12-26): Epic 13 One World, Two Skins first (spec: docs/specs/2026-07-07-one-world-two-skins-design.md), then Epic 14 Semantic Code Intelligence (spec: docs/specs/2026-05-16-epic-14-semantic-code-intelligence.md)"
+current_phase: "Epic 13: One World, Two Skins — done (20 stories, merged in PR #21 on 2026-12-29, after an independent review). Epic 14: Semantic Code Intelligence is current (spec: docs/specs/2026-05-16-epic-14-semantic-code-intelligence.md). Epic 14 runs on one branch, feat/epic-14-semantic-code-intelligence, with one PR at the end; that PR also carries the Epic 13 close-out (owner decision, 2026-12-29, to save CI runs)"
 
 # Epic and Story Status Tracking
 development_status:
@@ -254,48 +254,54 @@ development_status:
   12.5-20-top-level-files-missing: done  # Top-folder files drawn as plots; rings move out to make room - COMPLETE (2026-12-26)
 
   # Epic 13: One World, Two Skins — single canonical layout, pluggable visual skins
-  epic-13: in-progress
+  epic-13: done  # 20 stories, PR #21, 2026-12-29
   # Epic 13-A: Skin Seam (zero visual change)
-  13-1-close-review-backlog: review  # Baseline green; regression suite covers v1 only, so 13-16 added; plan corrected - COMPLETE (2026-12-26)
-  13-16-v2-city-regression-suite: review  # CityView suite runs on v2 and fails when a part goes missing - COMPLETE (2026-12-26)
-  13-2-sceneskin-interface-registry: review  # SceneSkin type, skins registry, useSkin(), activeSkin store field - COMPLETE (2026-12-26)
-  13-3-delete-cityversion-v1: review  # v1 city and its unused parts deleted; U key toggles the underground pipes - COMPLETE (2026-12-26)
-  13-4-cityview-through-skin: review  # CityView draws through the skin slots, 0 pixels changed; basic3d frozen as a debug view - COMPLETE (2026-12-26)
-  13-5-skin-conformance-harness: review  # Every skin must draw each node kind and edge tier; last story of Phase A - COMPLETE (2026-12-26)
+  13-1-close-review-backlog: done  # Baseline green; regression suite covers v1 only, so 13-16 added; plan corrected - COMPLETE (2026-12-26)
+  13-16-v2-city-regression-suite: done  # CityView suite runs on v2 and fails when a part goes missing - COMPLETE (2026-12-26)
+  13-2-sceneskin-interface-registry: done  # SceneSkin type, skins registry, useSkin(), activeSkin store field - COMPLETE (2026-12-26)
+  13-3-delete-cityversion-v1: done  # v1 city and its unused parts deleted; U key toggles the underground pipes - COMPLETE (2026-12-26)
+  13-4-cityview-through-skin: done  # CityView draws through the skin slots, 0 pixels changed; basic3d frozen as a debug view - COMPLETE (2026-12-26)
+  13-5-skin-conformance-harness: done  # Every skin must draw each node kind and edge tier; last story of Phase A - COMPLETE (2026-12-26)
   # Epic 13-B: Deterministic Semantic Layout
-  13-17-buildings-on-file-plots: review  # Each building stands on its own file's plot, also in existing imports - COMPLETE (2026-12-26)
-  13-6-deterministic-layout-ordering: review  # Same repository, same city, from any folder; one plot per file - COMPLETE (2026-12-26)
-  13-7-coupling-proximity-default: review  # Plots in coupling order, no overlap at any setting of the density slider - COMPLETE (2026-12-26)
-  13-8-placement-stability-reparse: review  # Files keep their place across imports, same city for everyone, stored on the server - COMPLETE (2026-12-26)
-  13-19-all-node-kinds-in-imports: review  # Interfaces, enums, variables and external libraries in real imports - COMPLETE (2026-12-26)
+  13-17-buildings-on-file-plots: done  # Each building stands on its own file's plot, also in existing imports - COMPLETE (2026-12-26)
+  13-6-deterministic-layout-ordering: done  # Same repository, same city, from any folder; one plot per file - COMPLETE (2026-12-26)
+  13-7-coupling-proximity-default: done  # Plots in coupling order, no overlap at any setting of the density slider - COMPLETE (2026-12-26)
+  13-8-placement-stability-reparse: done  # Files keep their place across imports, same city for everyone, stored on the server - COMPLETE (2026-12-26)
+  13-19-all-node-kinds-in-imports: done  # Interfaces, enums, variables and external libraries in real imports - COMPLETE (2026-12-26)
   # Between 13-B and 13-C: edges that can be seen
-  13-20-visible-underground-pipes: review  # Pipes that stand out from the ground, also from far away - COMPLETE (2026-12-26)
-  13-18-structural-edges-in-imports: review  # Draw implements edges; leave out edges inside a folder - COMPLETE (2026-12-26)
+  13-20-visible-underground-pipes: done  # Pipes that stand out from the ground, also from far away - COMPLETE (2026-12-26)
+  13-18-structural-edges-in-imports: done  # Draw implements edges; leave out edges inside a folder - COMPLETE (2026-12-26)
   # Epic 13-C: Gardener Skin
-  13-9-gardener-node-components: review  # Trees/saplings/groves for every node kind, drawn in batches - COMPLETE (2026-12-27)
-  13-10-gardener-edge-components: review  # Vines (calls), roots (imports/inheritance), meadow; one visibility rule for both skins - COMPLETE (2026-12-27)
-  13-11-gardener-indicators: review  # New growth/bare/fireflies/blight/fruit; one rule for both skins - COMPLETE (2026-12-27)
-  13-12-skin-toggle-ui: review  # Buttons in the top bar + S key; nothing else changes; in the URL and remembered - COMPLETE (2026-12-27)
+  13-9-gardener-node-components: done  # Trees/saplings/groves for every node kind, drawn in batches - COMPLETE (2026-12-27)
+  13-10-gardener-edge-components: done  # Vines (calls), roots (imports/inheritance), meadow; one visibility rule for both skins - COMPLETE (2026-12-27)
+  13-11-gardener-indicators: done  # New growth/bare/fireflies/blight/fruit; one rule for both skins - COMPLETE (2026-12-27)
+  13-12-skin-toggle-ui: done  # Buttons in the top bar + S key; nothing else changes; in the URL and remembered - COMPLETE (2026-12-27)
   # Epic 13-D: Continuous World
-  13-13-derived-viewmode: review  # viewMode derived from the camera; scene swap deleted; search fly-in and Home move the camera - COMPLETE (2026-12-27)
-  13-14-membrane-interiors: review  # Interiors per skin, membrane crossfade, shared InteriorHost, x-ray reuses interiors - COMPLETE (2026-12-27)
-  13-15-interior-camera-scaling: review  # Near plane, fly speed and zoom speed scale with the distance to the nearest structure (log ramp, exact defaults beyond 25) - COMPLETE (2026-12-27)
+  13-13-derived-viewmode: done  # viewMode derived from the camera; scene swap deleted; search fly-in and Home move the camera - COMPLETE (2026-12-27)
+  13-14-membrane-interiors: done  # Interiors per skin, membrane crossfade, shared InteriorHost, x-ray reuses interiors - COMPLETE (2026-12-27)
+  13-15-interior-camera-scaling: done  # Near plane, fly speed and zoom speed scale with the distance to the nearest structure (log ramp, exact defaults beyond 25) - COMPLETE (2026-12-27)
 
   # Epic 14: Semantic Code Intelligence — signatures, call paths, visibility encoding (follows Epic 13)
-  epic-14: planned
+  epic-14: in-progress
   # Epic 14-A: Class & Method Detail Panel
-  14-1-class-method-list-panel: ready-for-dev
-  14-2-method-signature-detail-view: ready-for-dev
-  14-3-file-metrics-panel: ready-for-dev
+  14-1-class-method-list-panel: review  # Method list with parameters, return types and tags; the API sends the stored details - COMPLETE (2026-12-29)
+  14-2-method-signature-detail-view: review  # Signature of a selected method, with a button to its class - COMPLETE (2026-12-29)
+  14-3-file-metrics-panel: review  # Size and complexity of a selected file, or why it could not be parsed - COMPLETE (2026-12-29)
   # Epic 14-B: Call Graph Navigation (needs 12.5-6)
-  14-4-edge-index-utility: ready-for-dev
-  14-5-call-relationship-panel: ready-for-dev
-  14-6-call-edge-canvas-highlighting: ready-for-dev
-  14-7-call-node-navigation: ready-for-dev
+  14-4-edge-index-utility: review  # Lookup of the edges of a node, cached per graph; used from 14-5 on - COMPLETE (2026-12-29)
+  14-5-call-relationship-panel: review  # What a method or class calls and who calls it, each entry selects and flies - COMPLETE (2026-12-29)
+  14-6-call-edge-canvas-highlighting: review  # Calls of the selection in cyan, the rest dimmed, in both skins; a selected method lights its building - COMPLETE (2026-12-29)
+  14-7-call-node-navigation: review  # From a click on a call to the end of the flight, tested in both skins; no new production code - COMPLETE (2026-12-29)
   # Epic 14-C: Ambient Visibility Encoding
-  14-8-visibility-color-constants: ready-for-dev
-  14-9-method-room-visibility-coloring: ready-for-dev
-  14-10-visibility-legend: ready-for-dev
+  14-8-visibility-color-constants: review  # One palette for floor bands, rooms, leaf clusters and the method list - COMPLETE (2026-12-29)
+  14-9-method-room-visibility-coloring: review  # The floors of a building show the visibility of its methods, with sharp edges - COMPLETE (2026-12-29)
+  14-10-visibility-legend: review  # What the method colors mean, in the layer panel, in the words of the skin - COMPLETE (2026-12-29)
+  # Epic 14-D: Follow-ups from the Epic 13 review
+  14-11-latest-codebase-click-wins: review  # The last click or finished import decides the city, whoever answers last - COMPLETE (2026-12-29)
+  14-12-placement-server-hardening: review  # Server keeps only placements the app can use, editors and above save, failed saves are tried again; deploy the API before the UI - COMPLETE (2026-12-29)
+  14-13-stable-city-for-big-new-file: review  # A big new root file goes to an extra district of the root on the outer ring, so no known file moves - COMPLETE (2026-12-29)
+  14-14-store-every-city: review  # ringFor measures a new folder as it places it, and a city too large to remember is said once - COMPLETE (2026-12-29)
+  14-15-huge-files-stay-readable: review  # Large files get plots of up to 130, interiors at most 100 rooms, and a marker counts the rest - COMPLETE (2026-12-29)
 
 # Status Definitions:
 # - not-started: Story exists but work hasn't begun
@@ -708,7 +714,7 @@ epics:
     dependencies:
       - "Epic 10/11 review backlog closed (Story 13-1 gate)"
     notes:
-      - "4 sub-epics: 13-A (Skin Seam, zero visual change), 13-B (Deterministic Layout), 13-C (Gardener Skin), 13-D (Continuous World)"
+      - "4 sub-epics (all done): 13-A (Skin Seam, zero visual change), 13-B (Deterministic Layout), 13-C (Gardener Skin), 13-D (Continuous World)"
       - "All stories go on one branch, feat/epic-13-one-world-two-skins, with one PR at the end (decided 2026-12-26)"
       - "Each sub-epic is independently shippable; 13-A is protected by the CityView regression suite once 13-16 moves it to the v2 city"
       - "basic3d frozen in 13-4: debug-only, no new features; possible future rebirth as a wireframe skin"
@@ -716,7 +722,7 @@ epics:
 
   epic-14:
     name: "Semantic Code Intelligence — Signatures, Call Paths & Visibility Encoding"
-    description: "Make the visualization useful for code comprehension, not just topology. Three sub-epics: (A) rich method signature and file metrics panels replacing the raw metadata dump; (B) call graph navigation: trace who calls what from the detail panel with canvas highlighting and fly-to; (C) ambient visibility encoding: colour floor bands by access modifier so the public API surface is readable at a glance."
+    description: "Make the visualization useful for code comprehension, not just topology. Four sub-epics: (A) rich method signature and file metrics panels replacing the raw metadata dump; (B) call graph navigation: trace who calls what from the detail panel with canvas highlighting and fly-to; (C) ambient visibility encoding: colour floor bands by access modifier so the public API surface is readable at a glance; (D) follow-ups from the Epic 13 review (placement and loading robustness)."
     spec: "docs/specs/2026-05-16-epic-14-semantic-code-intelligence.md"
     stories:
       # 14-A: Class & Method Detail Panel
@@ -732,13 +738,22 @@ epics:
       - 14-8-visibility-color-constants
       - 14-9-method-room-visibility-coloring
       - 14-10-visibility-legend
+      # 14-D: Follow-ups from the Epic 13 review
+      - 14-11-latest-codebase-click-wins
+      - 14-12-placement-server-hardening
+      - 14-13-stable-city-for-big-new-file
+      - 14-14-store-every-city
+      - 14-15-huge-files-stay-readable
     dependencies:
       - "12.5-6 (call edges from callers) for 14-4 to 14-7"
       - "Epic 11: Vertical Layering (MethodRoom components, overhead wire rendering)"
-      - "Epic 13 comes first (owner decision, 2026-12-26); Epic 13 changes the layout and skins that 14-6, 14-8, 14-9 and 14-10 draw on, so recheck those stories when Epic 13 is done"
+      - "Epic 13 came first (owner decision, 2026-12-26) and is done (PR #21, 2026-12-29); Epic 13 changed the layout and skins that 14-6, 14-8, 14-9 and 14-10 draw on, so recheck those stories before building them"
+      - "14-11 to 14-15 come from the independent review of Epic 13 (findings 5 to 9); all low"
     notes:
       - "Numbered 13 in the original spec; renumbered to 14 on 2026-12-26 because Epic 13 is One World, Two Skins"
-      - "10 stories: 14-A (3), 14-B (4), 14-C (3)"
+      - "15 stories: 14-A (3), 14-B (4), 14-C (3), 14-D (5)"
+      - "All stories go on one branch, feat/epic-14-semantic-code-intelligence, with one PR at the end; that PR also carries the Epic 13 close-out (owner decision, 2026-12-29)"
+      - "14-D (follow-ups from the Epic 13 review) is independent of 14-A to 14-C; 14-12 changes the API and must be deployable before the UI"
       - "Critical path: 14-1, 14-2, 14-3 | 14-4, 14-5, 14-7 and 14-4, 14-6 | 14-8, 14-9, 14-10"
       - "14-A, 14-B and 14-C can run in parallel: independent files and components"
       - "Deferred: new AST constructs (decorators, enums, type aliases), edge filtering/search, layout changes"

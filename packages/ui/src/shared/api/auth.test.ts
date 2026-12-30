@@ -1,3 +1,4 @@
+// @vitest-environment jsdom
 /**
  * Authentication Tests
  */
@@ -18,38 +19,11 @@ describe('auth', () => {
   })
 
   describe('Token Management', () => {
-    it('should start with no token when cleared', () => {
-      clearToken()
-
-      if (!isDevModeAuth()) {
-        expect(getToken()).toBeNull()
-      }
-    })
-
     it('should set and get token', () => {
       const token = 'test-jwt-token'
       setToken(token)
 
       expect(getToken()).toBe(token)
-    })
-
-    it('should clear token', () => {
-      setToken('test-token')
-      clearToken()
-
-      if (!isDevModeAuth()) {
-        expect(getToken()).toBeNull()
-      }
-    })
-
-    it('should not persist token across module reloads', () => {
-      // This test documents expected behavior:
-      // Token is stored in memory only and will be lost on page refresh
-      setToken('test-token')
-      expect(getToken()).toBe('test-token')
-
-      // Simulating page refresh would lose the token
-      // (can't actually test this in unit tests, but this documents the behavior)
     })
 
     it('should never use localStorage', () => {

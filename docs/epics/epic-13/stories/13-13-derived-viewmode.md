@@ -1,6 +1,6 @@
 # Story 13.13: Derived viewMode — Retire the Scene Swap
 
-Status: review
+Status: done
 
 ## Story
 

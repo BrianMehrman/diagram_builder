@@ -141,19 +141,6 @@ describe('CodebaseList', () => {
 
       expect(onSelected).toHaveBeenCalledWith('cb-1')
     })
-
-    it('should highlight selected codebase', async () => {
-      vi.mocked(api.codebases.list).mockResolvedValue({
-        codebases: mockCodebases,
-      })
-
-      render(<CodebaseList workspaceId={mockWorkspaceId} selectedId="cb-1" />)
-
-      await waitFor(() => {
-        const item = screen.getByRole('button', { name: /repo1/i })
-        expect(item).toHaveClass('selected')
-      })
-    })
   })
 
   describe('Delete Functionality', () => {

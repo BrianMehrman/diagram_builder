@@ -55,14 +55,6 @@ describe('LodControls', () => {
     expect(useCanvasStore.getState().lodManualOverride).toBe(false)
   })
 
-  it('highlights the active LOD level button', () => {
-    render(<LodControls />)
-
-    // Default lodLevel is 1
-    const activeButton = screen.getByRole('button', { name: /LOD 1/ })
-    expect(activeButton.className).toContain('bg-blue-600')
-  })
-
   it('shows level label below buttons', () => {
     render(<LodControls />)
 
@@ -75,5 +67,13 @@ describe('LodControls', () => {
     act(() => useCanvasStore.getState().setActiveSkin('gardener'))
     expect(screen.getByText('Garden (clusters)')).toBeDefined()
     expect(screen.queryByText(/city|district|street/i)).toBeNull()
+  })
+
+  it('marks the active level', () => {
+    act(() => useCanvasStore.getState().setLodLevel(3))
+    render(<LodControls />)
+    expect(screen.getByRole('button', { name: /^LOD/, pressed: true })).toHaveAccessibleName(
+      /^LOD 3/
+    )
   })
 })

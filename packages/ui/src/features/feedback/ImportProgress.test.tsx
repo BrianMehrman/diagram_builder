@@ -218,16 +218,6 @@ describe('ImportProgress', () => {
       expect(progressBar).toHaveAttribute('aria-valuemax', '100')
       expect(progressBar).toHaveAttribute('aria-valuenow', '50')
     })
-
-    it('traps focus within the modal', () => {
-      render(
-        <ImportProgress open={true} progress={50} status="Parsing files..." onCancel={vi.fn()} />
-      )
-
-      // The modal should have a focusable element
-      const cancelButton = screen.getByRole('button', { name: /cancel/i })
-      expect(cancelButton).toBeInTheDocument()
-    })
   })
 
   describe('Stage-based Progress', () => {

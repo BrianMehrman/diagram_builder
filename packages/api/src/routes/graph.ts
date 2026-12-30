@@ -20,7 +20,7 @@ import {
 import { getPlacement, savePlacement } from '../services/placement-service'
 import { placementSchema } from '../validation/placement-schema'
 import { ValidationError, NotFoundError } from '../errors'
-import { assertRepositoryAccess } from '../services/access-control'
+import { assertRepositoryAccess, assertRepositoryRole } from '../services/access-control'
 import { asyncHandler } from '../utils/async-handler'
 import { createViewResolver } from '@diagram-builder/core'
 import type { SemanticTier } from '@diagram-builder/core'
@@ -210,6 +210,8 @@ graphRouter.get(
   })
 )
 
+const PLACEMENT_WRITERS = ['owner', 'admin', 'editor'] as const
+
 /**
  * PUT /api/graph/:repoId/placement
  * Store the city of this repository. The first one saved is kept: the answer has the stored one,
@@ -222,14 +224,15 @@ graphRouter.put(
     const { repoId } = req.params
     if (!repoId) throw new ValidationError('Invalid request', 'Repository ID is required')
 
-    await assertRepositoryAccess(repoId, req.user?.userId)
+    // A placement is stored for everybody: viewers read it, editors and above save it
+    await assertRepositoryRole(repoId, req.user?.userId, PLACEMENT_WRITERS)
 
     const validation = placementSchema.safeParse(req.body)
     if (!validation.success) {
       const [issue] = validation.error.issues
       throw new ValidationError(
         'Invalid placement',
-        issue ? `${issue.path.join('.')}: ${issue.message}` : undefined
+        issue ? `${issue.path.join('.') || 'placement'}: ${issue.message}` : undefined
       )
     }
 

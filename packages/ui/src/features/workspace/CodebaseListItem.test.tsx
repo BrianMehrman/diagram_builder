@@ -206,36 +206,6 @@ describe('CodebaseListItem', () => {
 
       expect(onSelect).toHaveBeenCalledTimes(1)
     })
-
-    it('should apply selected class when selected', () => {
-      render(
-        <CodebaseListItem
-          codebase={mockCodebase}
-          selected={true}
-          onSelect={vi.fn()}
-          onDelete={vi.fn()}
-          onRetry={vi.fn()}
-        />
-      )
-
-      const item = screen.getByRole('button', { name: /test-repo/i })
-      expect(item).toHaveClass('selected')
-    })
-
-    it('should not apply selected class when not selected', () => {
-      render(
-        <CodebaseListItem
-          codebase={mockCodebase}
-          selected={false}
-          onSelect={vi.fn()}
-          onDelete={vi.fn()}
-          onRetry={vi.fn()}
-        />
-      )
-
-      const item = screen.getByRole('button', { name: /test-repo/i })
-      expect(item).not.toHaveClass('selected')
-    })
   })
 
   describe('Delete Button', () => {
@@ -414,5 +384,21 @@ describe('CodebaseListItem', () => {
 
       expect(screen.queryByText(/should not show/i)).not.toBeInTheDocument()
     })
+  })
+
+  it.each([true, false])('says whether it is selected: %s', (selected) => {
+    render(
+      <CodebaseListItem
+        codebase={mockCodebase}
+        selected={selected}
+        onSelect={vi.fn()}
+        onDelete={vi.fn()}
+        onRetry={vi.fn()}
+      />
+    )
+    expect(screen.getByRole('button', { name: /test-repo/i })).toHaveAttribute(
+      'aria-current',
+      String(selected)
+    )
   })
 })

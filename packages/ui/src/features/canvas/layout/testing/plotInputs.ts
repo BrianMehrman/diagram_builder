@@ -57,11 +57,12 @@ export const REPOSITORIES: Record<string, PlotInput[]> = {
 export function overlapsIn({ plots }: CityPlan): string[] {
   // Sorted by x, so each plot is only compared with those that can reach it
   const sorted = [...plots].sort(([, a], [, b]) => a.x - b.x)
+  const largest = Math.max(0, ...sorted.map(([, { size }]) => size))
   const found: string[] = []
   sorted.forEach(([key, plot], i) => {
     for (let j = i + 1; j < sorted.length; j++) {
       const [other, next] = sorted[j] ?? [key, plot]
-      if (next.x - plot.x > 20) break
+      if (next.x - plot.x > largest) break
       if (plotsOverlap(plot, next)) found.push(`${key} and ${other}`)
     }
   })

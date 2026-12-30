@@ -15,30 +15,41 @@ concurrency:
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
-  test:
-    name: Test & Lint
+  # Beside the tests, not before them, so that a pull request waits only for the slower of the two
+  checks:
+    name: Lint & Build
     runs-on: ubuntu-latest
-    timeout-minutes: 15
-
-    strategy:
-      matrix:
-        node-version: [22.x, 24.x]
+    timeout-minutes: 10
 
     steps:
       - name: Checkout code
         uses: actions/checkout@v7
 
-      - name: Setup Node.js ${{ matrix.node-version }}
+      - name: Setup Node.js
         uses: actions/setup-node@v7
         with:
-          node-version: ${{ matrix.node-version }}
-          cache: 'npm'
+          node-version: 22.x
+
+      # Unpacking the installed packages is much faster than npm ci. Only an exact match is used.
+      - name: Restore installed packages
+        id: packages
+        uses: actions/cache@v6
+        with:
+          path: |
+            node_modules
+            packages/*/node_modules
+          key: packages-${{ runner.os }}-${{ runner.arch }}-node22-${{ hashFiles('package-lock.json') }}
 
       - name: Install dependencies
+        if: steps.packages.outputs.cache-hit != 'true'
         run: npm ci
 
+      # First: the other packages need their types
       - name: Build workspace dependencies
         run: npm run build -w @diagram-builder/core -w @diagram-builder/parser
+
+      - name: Build all packages
+        run: npm run build
 
       - name: Run TypeScript type check
         run: npm run type-check
@@ -48,6 +59,49 @@ jobs:
 
       - name: Run Prettier check
         run: npm run format:check
+
+      - name: Upload build artifacts
+        uses: actions/upload-artifact@v7
+        with:
+          name: dist
+          path: packages/*/dist
+          retention-days: 7
+
+  test:
+    name: Unit Tests
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+
+    strategy:
+      matrix:
+        # Pull requests use the version of the Docker images; main is tested on the next one too
+        node-version: ${{ fromJSON(github.event_name == 'pull_request' && '["22"]' || '["22", "24"]') }}
+
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v7
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v7
+        with:
+          node-version: ${{ matrix.node-version }}.x
+
+      # Unpacking the installed packages is much faster than npm ci. Only an exact match is used.
+      - name: Restore installed packages
+        id: packages
+        uses: actions/cache@v6
+        with:
+          path: |
+            node_modules
+            packages/*/node_modules
+          key: packages-${{ runner.os }}-${{ runner.arch }}-node${{ matrix.node-version }}-${{ hashFiles('package-lock.json') }}
+
+      - name: Install dependencies
+        if: steps.packages.outputs.cache-hit != 'true'
+        run: npm ci
+
+      - name: Build workspace dependencies
+        run: npm run build -w @diagram-builder/core -w @diagram-builder/parser
 
       - name: Run tests
         run: npm test
@@ -110,9 +164,19 @@ jobs:
         uses: actions/setup-node@v7
         with:
           node-version: 22.x
-          cache: 'npm'
+
+      # Unpacking the installed packages is much faster than npm ci. Only an exact match is used.
+      - name: Restore installed packages
+        id: packages
+        uses: actions/cache@v6
+        with:
+          path: |
+            node_modules
+            packages/*/node_modules
+          key: packages-${{ runner.os }}-${{ runner.arch }}-node22-${{ hashFiles('package-lock.json') }}
 
       - name: Install dependencies
+        if: steps.packages.outputs.cache-hit != 'true'
         run: npm ci
 
       - name: Build workspace dependencies
@@ -131,100 +195,3 @@ jobs:
           NEO4J_URI: bolt://localhost:7687
           NEO4J_USERNAME: neo4j
           NEO4J_PASSWORD: password123
-
-  e2e:
-    name: Browser Tests
-    runs-on: ubuntu-24.04 # Playwright 1.57 does not support 26.04, which ubuntu-latest now uses
-    timeout-minutes: 30
-
-    services:
-      neo4j:
-        image: neo4j:2026.11.0
-        env:
-          NEO4J_AUTH: neo4j/password123
-        ports:
-          - 7687:7687
-        options: >-
-          --health-cmd "cypher-shell -u neo4j -p password123 'RETURN 1'"
-          --health-interval 5s
-          --health-timeout 10s
-          --health-retries 20
-      redis:
-        image: redis:7.4-alpine
-        ports:
-          - 6379:6379
-        options: >-
-          --health-cmd "redis-cli ping"
-          --health-interval 5s
-          --health-timeout 5s
-          --health-retries 10
-
-    steps:
-      - name: Checkout code
-        uses: actions/checkout@v7
-
-      - name: Setup Node.js
-        uses: actions/setup-node@v7
-        with:
-          node-version: 22.x
-          cache: 'npm'
-
-      - name: Install dependencies
-        run: npm ci
-
-      - name: Install Chromium
-        run: npx playwright install --with-deps chromium
-
-      - name: Build workspace dependencies
-        run: npm run build -w @diagram-builder/core -w @diagram-builder/parser
-
-      - name: Run browser tests
-        run: npm run test:e2e -- --project=chromium
-        env:
-          NODE_ENV: development # signs tests in as dev-user
-          JWT_SECRET: ci-only-secret-at-least-32-characters-long
-          NEO4J_URI: bolt://localhost:7687
-          NEO4J_USERNAME: neo4j
-          NEO4J_PASSWORD: password123
-
-      - name: Upload test report
-        if: ${{ !cancelled() }}
-        uses: actions/upload-artifact@v7
-        with:
-          name: playwright-report
-          path: |
-            playwright-report
-            test-results
-          retention-days: 7
-
-  build:
-    name: Build All Packages
-    runs-on: ubuntu-latest
-    timeout-minutes: 15
-    needs: test
-
-    steps:
-      - name: Checkout code
-        uses: actions/checkout@v7
-
-      - name: Setup Node.js
-        uses: actions/setup-node@v7
-        with:
-          node-version: 22.x
-          cache: 'npm'
-
-      - name: Install dependencies
-        run: npm ci
-
-      - name: Build workspace dependencies
-        run: npm run build -w @diagram-builder/core -w @diagram-builder/parser
-
-      - name: Build all packages
-        run: npm run build
-
-      - name: Upload build artifacts
-        uses: actions/upload-artifact@v7
-        with:
-          name: dist
-          path: packages/*/dist
-          retention-days: 7

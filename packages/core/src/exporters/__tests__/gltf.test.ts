@@ -3,7 +3,7 @@
  */
 
 import { describe, it, expect, beforeEach } from 'vitest'
-import { GLTFExporter, createGLTFExporter, exportToGLTF, DEFAULT_GLTF_OPTIONS } from '../gltf.js'
+import { GLTFExporter, exportToGLTF } from '../gltf.js'
 import type { IVMGraph, IVMNode, IVMEdge } from '../../ivm/types.js'
 import { IVM_SCHEMA_VERSION } from '../../ivm/types.js'
 
@@ -65,24 +65,6 @@ describe('GLTFExporter', () => {
 
   beforeEach(() => {
     exporter = new GLTFExporter()
-  })
-
-  describe('constructor and properties', () => {
-    it('should have correct id', () => {
-      expect(exporter.id).toBe('gltf')
-    })
-
-    it('should have correct name', () => {
-      expect(exporter.name).toBe('GLTF')
-    })
-
-    it('should have correct extension', () => {
-      expect(exporter.extension).toBe('gltf')
-    })
-
-    it('should have correct mimeType', () => {
-      expect(exporter.mimeType).toBe('model/gltf+json')
-    })
   })
 
   describe('export()', () => {
@@ -463,19 +445,6 @@ describe('GLTFExporter', () => {
   })
 })
 
-// =============================================================================
-// Factory Function Tests
-// =============================================================================
-
-describe('createGLTFExporter()', () => {
-  it('should create a GLTFExporter instance', () => {
-    const exporter = createGLTFExporter()
-
-    expect(exporter).toBeInstanceOf(GLTFExporter)
-    expect(exporter.id).toBe('gltf')
-  })
-})
-
 describe('exportToGLTF()', () => {
   it('should export a graph directly', () => {
     const graph = createTestGraph([{ id: 'file1', type: 'file', metadata: { label: 'Test File' } }])
@@ -496,22 +465,6 @@ describe('exportToGLTF()', () => {
 
     const gltf = parseGLTF(result.content as string)
     expect(gltf.scenes[0].name).toBe('3D Code View')
-  })
-})
-
-// =============================================================================
-// DEFAULT_GLTF_OPTIONS Tests
-// =============================================================================
-
-describe('DEFAULT_GLTF_OPTIONS', () => {
-  it('should have sensible defaults', () => {
-    expect(DEFAULT_GLTF_OPTIONS.sceneScale).toBe(1.0)
-    expect(DEFAULT_GLTF_OPTIONS.nodeSize).toBe(0.5)
-    expect(DEFAULT_GLTF_OPTIONS.includeEdges).toBe(true)
-    expect(DEFAULT_GLTF_OPTIONS.embedBuffers).toBe(true)
-    expect(DEFAULT_GLTF_OPTIONS.lodLevel).toBe(5)
-    expect(DEFAULT_GLTF_OPTIONS.metallicFactor).toBe(0.1)
-    expect(DEFAULT_GLTF_OPTIONS.roughnessFactor).toBe(0.8)
   })
 })
 

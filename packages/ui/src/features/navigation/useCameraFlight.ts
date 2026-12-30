@@ -111,8 +111,13 @@ export function useCameraFlight(): UseCameraFlightReturn {
    * Handle arrival at target node
    */
   const handleArrival = useCallback(
-    (nodeId: string, position: Position3D) => {
+    (nodeId: string, position: Position3D, selectedAtStart: string | null) => {
       settleCamera(position)
+      setFlightState(false, null)
+      animationFrameRef.current = null
+
+      // What the user picked (or closed) during the flight stays
+      if (useCanvasStore.getState().selectedNodeId !== selectedAtStart) return
 
       // Select the node
       selectNode(nodeId)
@@ -128,10 +133,6 @@ export function useCameraFlight(): UseCameraFlightReturn {
         setHighlightedNode(null)
         highlightTimeoutRef.current = null
       }, HIGHLIGHT_DURATION_MS)
-
-      // Clear flight state
-      setFlightState(false, null)
-      animationFrameRef.current = null
     },
     [settleCamera, selectNode, setHighlightedNode, setFlightState]
   )
@@ -205,7 +206,7 @@ export function useCameraFlight(): UseCameraFlightReturn {
 
   const flyToNode = useCallback(
     (nodeId: string, nodePosition?: Position3D) => {
-      const { parseResult, envelopes, activeSkin } = useCanvasStore.getState()
+      const { parseResult, envelopes, activeSkin, selectedNodeId } = useCanvasStore.getState()
       const view = planFlight({
         node: parseResult?.graph.nodes.find((node) => node.id === nodeId),
         position: nodePosition,
@@ -214,7 +215,7 @@ export function useCameraFlight(): UseCameraFlightReturn {
         skin: activeSkin,
       })
       if (!view) return
-      flyTo(view, nodeId, () => handleArrival(nodeId, view.position))
+      flyTo(view, nodeId, () => handleArrival(nodeId, view.position, selectedNodeId))
     },
     [flyTo, handleArrival]
   )

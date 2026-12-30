@@ -114,6 +114,72 @@ describe('getParseResult', () => {
     for (const tier of holding) expect(methodsIn(tier)).toEqual(['area', 'area'])
   })
 
+  it('puts the stored detail of methods, functions and files into their properties', async () => {
+    const makeRecord = (fields: Record<string, unknown>) => ({
+      keys: Object.keys(fields),
+      get: (key: string) => fields[key],
+      toObject: () => fields,
+    })
+    const node = (id: string, type: string, extra: Record<string, unknown> = {}) =>
+      makeRecord({ id, type, label: id, path: 'a.ts', lod: 4, ...extra })
+    const detail = (properties: unknown) => JSON.stringify({ label: 'x', properties })
+    mockRun.mockResolvedValueOnce({
+      records: [makeRecord({ id: 'repo-1', name: 'r', rootPath: '/r', parsedAt: 'now' })],
+    })
+    mockRun.mockResolvedValueOnce({
+      records: [
+        node('file:a.ts', 'file', {
+          lod: 3,
+          detailMetadata: detail({
+            metrics: {
+              loc: 9,
+              classCount: 1,
+              functionCount: 1,
+              averageComplexity: 1,
+              maxComplexity: 2,
+              maxNestingDepth: 1,
+            },
+          }),
+        }),
+        node('method:a.ts:A.run', 'method', {
+          parentId: 'file:a.ts',
+          visibility: 'public',
+          detailMetadata: detail({
+            parameters: 2,
+            returnType: 'Promise<void>',
+            isAsync: true,
+            isStatic: 'nope',
+            visibility: 'private',
+          }),
+        }),
+        node('function:a.ts:go', 'function', {
+          parentId: 'file:a.ts',
+          detailMetadata: detail({ parameters: 0, isGenerator: true }),
+        }),
+        node('method:a.ts:A.broken', 'method', {
+          parentId: 'file:a.ts',
+          detailMetadata: '{"properties": {',
+        }),
+      ],
+    })
+    mockRun.mockResolvedValueOnce({ records: [] })
+
+    const graph = await getFullGraph('repo-1')
+    const props = (id: string) =>
+      graph?.nodes.find((n) => n.id === id)?.metadata.properties as Record<string, unknown>
+    expect(props('method:a.ts:A.run')).toEqual({
+      visibility: 'public',
+      parameters: 2,
+      returnType: 'Promise<void>',
+      isAsync: true,
+    })
+    expect(props('function:a.ts:go')).toEqual({ parameters: 0, isGenerator: true })
+    expect(props('file:a.ts')).toHaveProperty('metrics.loc', 9)
+    expect(props('method:a.ts:A.broken')).toEqual({})
+    const nodesQuery = String(mockRun.mock.calls[1]?.[0])
+    expect(nodesQuery).toContain("n.type IN ['method', 'function', 'file']")
+  })
+
   it('returns cached ParseResult without hitting Neo4j', async () => {
     const cachedResult = { graph: {}, hierarchy: {}, tiers: {} }
     mockCacheGet.mockResolvedValueOnce(cachedResult)

@@ -118,6 +118,19 @@ const docs = {
 
 ## 🧪 Testing & Quality
 
+### What to Test, and Where
+
+Test what the application does for its user. A change that keeps the behavior must not break a test.
+
+- **Do not write** tests that repeat a constant, type or CSS class, check only that something is
+  defined, repeat the code's calculation, test a library, or cannot fail (`expect(true).toBe(true)`).
+- **Use the fastest test that can find the problem**: a function, then a component, then the real 3D
+  scene without a graphics card (`packages/ui/src/features/canvas/skins/conformanceHarness.tsx`), then
+  a route.
+- **CI runs no browser.** Pull requests are checked by linters and Vitest only; do not add Playwright
+  to a workflow. A feature must be covered by a fast test. The 5 journeys in `tests/e2e/` run
+  only on your machine, before a push. See `tests/README.md`.
+
 ### Test Requirements
 
 1. **Unit Tests**: Co-located with source (`.test.ts`)
@@ -125,22 +138,29 @@ const docs = {
    - Test edge cases
    - Test error handling
    - Run with: `npm test`
+   - UI: a `.test.tsx` file runs with a simulated browser, a `.test.ts` file without. If a `.test.ts`
+     file needs it, start it with `// @vitest-environment jsdom`
 
-2. **E2E Tests**: Located in `tests/e2e/`
+2. **E2E Tests**: Located in `tests/e2e/`, before a push, not in CI
    - Use Playwright
-   - Test critical user flows
+   - Five journeys through the whole application (see above before you add to them)
    - Services auto-start via `./scripts/init.sh` (or `./scripts/init.sh --mode=local`)
    - Run with: `npm run test:e2e`
 
-### After Code Changes
+### Before Every Push: the Full Test Suite, Locally
 
-Run all four checks **in this order** before every push — this mirrors CI exactly:
+Run **all six** on your machine, **in this order**, before you push a branch. All must pass. CI does
+not run the browser tests, so nothing else will find what they find. Do not push to see if CI passes.
 
 - ✅ `npm run type-check` — TypeScript (all workspaces)
 - ✅ `npm run lint` — ESLint (all workspaces)
 - ✅ `npm run format:check` — Prettier (must be run — subagents forget this)
 - ✅ `npm test` — Vitest unit tests
-- ✅ Update tests if behavior changed
+- ✅ `npm run test:neo4j` — live database tests, in a throwaway Neo4j (needs Docker)
+- ✅ `npm run test:e2e -- --project=chromium` — the browser journeys (uses the running app, or starts it)
+
+If one cannot run, say so and ask before you push. After each code change, the first four are enough.
+Update tests if behavior changed.
 
 ### ARIA / Test Selector Rule
 
@@ -332,7 +352,7 @@ Only apply a fix after identifying **which layer owns the defect**.
 
 - I know which layer the defect lives in (not just where I first see it)
 - I've checked whether the fix could affect other callers of the same code
-- See **Testing & Quality → After Code Changes** for the full post-fix checklist
+- See **Testing & Quality → Before Every Push** for the full post-fix checklist
 
 ### Constant/Default Drift Rule
 
@@ -403,6 +423,7 @@ npm run dev -w @diagram-builder/ui    # UI only
 
 # Testing
 npm test                 # Unit tests
+npm run test:neo4j       # Live database tests, in a throwaway Neo4j
 npm run test:e2e         # E2E tests
 npm run test:e2e:ui      # E2E with UI
 

@@ -350,7 +350,10 @@ npm test
 # Run tests for specific package
 npm test --workspace=@diagram-builder/core
 
-# Run E2E tests (Playwright)
+# Run the live database tests in a throwaway Neo4j (needs Docker)
+npm run test:neo4j
+
+# Run E2E tests (Playwright; before a push; CI does not run them)
 npm run test:e2e
 
 # Run E2E tests with UI
@@ -372,7 +375,7 @@ npm run perf -- <workspaceId> --min-fps=60
 **E2E Test Setup:**
 - Playwright automatically starts all required services via `./scripts/init.sh`
 - Tests run against the full stack (UI, API, Neo4j, Redis)
-- Database is seeded with test data before tests run
+- Five journeys; see `tests/README.md` before you add one
 - Services are reused if already running for faster test execution
 
 ### Type Checking

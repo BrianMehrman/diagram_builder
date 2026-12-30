@@ -1,6 +1,6 @@
 # Story 13.1: Verify Phase A Foundations (was: Close Epic 10/11 Review Backlog)
 
-Status: review
+Status: done
 
 > **Rescoped 2026-07-08.** This story was written against a stale local `main`
 > that still showed ~38 Epic 10/11 stories in `review`. PR #15 (merged

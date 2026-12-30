@@ -9,9 +9,14 @@ import type { IVMGraph, IVMNode } from '../../../shared/types'
 
 export interface InteriorStructure {
   node: IVMNode
-  /** In the order of the floors; empty for a structure without methods */
+  /** The ones that are drawn, in the order of the floors; empty for a structure without methods */
   methods: readonly InsideMethod[]
+  /** How many more methods it has, above the ones that are drawn */
+  hiddenCount: number
 }
+
+/** At most this many methods of one structure are drawn: each is a few draw calls */
+export const MAX_ROOMS = 100
 
 const NO_METHODS: readonly IVMNode[] = []
 
@@ -40,7 +45,11 @@ export function interiorStructures(graph: IVMGraph): ReadonlyMap<string, Interio
     const own = insideMethods(node, methods.get(node.id) ?? NO_METHODS)
     // An interface without names would show an empty box: it has no interior
     if (node.type === 'interface' && own.length === 0) continue
-    structures.set(node.id, { node, methods: own })
+    structures.set(node.id, {
+      node,
+      methods: own.length > MAX_ROOMS ? own.slice(0, MAX_ROOMS) : own,
+      hiddenCount: Math.max(0, own.length - MAX_ROOMS),
+    })
   }
   cache.set(graph, structures)
   return structures

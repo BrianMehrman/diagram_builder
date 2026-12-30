@@ -117,7 +117,7 @@ describe('ImportCodebaseModal', () => {
     expect((screen.getByTestId('type-local') as HTMLInputElement).checked).toBe(false)
   })
 
-  it('should show branch input for git type', () => {
+  it('should show the branch input for git only', () => {
     render(<ImportCodebaseModal {...defaultProps} />)
 
     // Branch input should not be visible for local type
@@ -129,6 +129,9 @@ describe('ImportCodebaseModal', () => {
 
     // Branch input should now be visible
     expect(screen.getByTestId('branch-input')).toBeInTheDocument()
+
+    fireEvent.click(screen.getByTestId('type-local'))
+    expect(screen.queryByTestId('branch-input')).not.toBeInTheDocument()
   })
 
   it('should show validation error for empty source', async () => {

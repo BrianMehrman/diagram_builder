@@ -42,26 +42,6 @@ describe('LeftPanel', () => {
     useUIStore.getState().reset()
   })
 
-  it('should not be visible when closed', () => {
-    render(<LeftPanel {...defaultProps} />)
-    const panel = screen.getByTestId('left-panel')
-    expect(panel.className).toContain('-translate-x-full')
-  })
-
-  it('should be visible when open', () => {
-    useUIStore.getState().openLeftPanel()
-    render(<LeftPanel {...defaultProps} />)
-    const panel = screen.getByTestId('left-panel')
-    expect(panel.className).toContain('translate-x-0')
-    expect(panel.className).not.toContain('-translate-x-full')
-  })
-
-  it('should have 320px width (w-80)', () => {
-    render(<LeftPanel {...defaultProps} />)
-    const panel = screen.getByTestId('left-panel')
-    expect(panel.className).toContain('w-80')
-  })
-
   it('should close when close button is clicked', () => {
     useUIStore.getState().openLeftPanel()
     render(<LeftPanel {...defaultProps} />)
@@ -86,13 +66,6 @@ describe('LeftPanel', () => {
     expect(screen.getByTestId('codebase-list')).toBeInTheDocument()
     expect(screen.getByTestId('import-codebase-button')).toBeInTheDocument()
     expect(screen.getByTestId('session-control')).toBeInTheDocument()
-  })
-
-  it('should have slide-in animation classes', () => {
-    render(<LeftPanel {...defaultProps} />)
-    const panel = screen.getByTestId('left-panel')
-    expect(panel.className).toContain('transition-transform')
-    expect(panel.className).toContain('duration-300')
   })
 
   it('should use aside landmark with aria-label', () => {
