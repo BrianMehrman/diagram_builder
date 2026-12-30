@@ -6,7 +6,7 @@
 
 import { useState, useEffect } from 'react'
 import { useExportStore, EXPORT_FORMATS, getFormatInfo } from './store'
-import type { GraphFilters } from './types'
+import type { ExportResult, GraphFilters } from './types'
 
 interface ExportDialogProps {
   repositoryId?: string
@@ -29,7 +29,7 @@ function formatFileSize(bytes: number): string {
 /**
  * Download content as file
  */
-function downloadFile(content: string | Buffer, filename: string, mimeType: string): void {
+function downloadFile(content: ExportResult['content'], filename: string, mimeType: string): void {
   const blob = new Blob([content as BlobPart], { type: mimeType })
   const url = URL.createObjectURL(blob)
   const link = document.createElement('a')
@@ -259,7 +259,7 @@ export function ExportDialog({
               </button>
               {showPreview && (
                 <pre className="mt-2 p-3 bg-gray-50 border border-gray-200 rounded-md text-xs overflow-x-auto max-h-64 overflow-y-auto">
-                  {result.content.toString()}
+                  {typeof result.content === 'string' ? result.content : ''}
                 </pre>
               )}
             </div>

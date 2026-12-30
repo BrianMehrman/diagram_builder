@@ -98,6 +98,7 @@ export function MiniMap({ nodes = [], className = '' }: MiniMapProps) {
             <div className="flex gap-1 bg-white rounded p-1">
               <button
                 onClick={() => setViewMode('tree')}
+                aria-pressed={viewMode === 'tree'}
                 className={`px-3 py-1 text-xs font-medium rounded transition-colors ${
                   viewMode === 'tree'
                     ? 'bg-primary-600 text-white'
@@ -108,6 +109,7 @@ export function MiniMap({ nodes = [], className = '' }: MiniMapProps) {
               </button>
               <button
                 onClick={() => setViewMode('spatial')}
+                aria-pressed={viewMode === 'spatial'}
                 className={`px-3 py-1 text-xs font-medium rounded transition-colors ${
                   viewMode === 'spatial'
                     ? 'bg-primary-600 text-white'

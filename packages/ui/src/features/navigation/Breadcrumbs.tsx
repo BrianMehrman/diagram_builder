@@ -109,6 +109,7 @@ export function Breadcrumbs({
           <button
             onClick={() => onNodeClick(node.id)}
             disabled={isFlying}
+            aria-current={index === path.length - 1 ? 'location' : undefined}
             className={`text-sm font-medium transition-colors ${
               isFlying
                 ? 'text-primary-400 cursor-wait'

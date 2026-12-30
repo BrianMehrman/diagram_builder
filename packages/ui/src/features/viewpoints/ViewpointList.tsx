@@ -41,6 +41,7 @@ function ViewpointListItem({
 }) {
   return (
     <div
+      aria-current={isActive}
       className={`border rounded-lg p-3 ${
         isActive ? 'border-primary-500 bg-primary-50' : 'border-gray-200 bg-white hover:bg-gray-50'
       } transition-colors`}

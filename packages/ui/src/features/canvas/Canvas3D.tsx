@@ -39,7 +39,7 @@ interface Canvas3DProps {
  * Camera controller
  * Syncs Three.js camera with Zustand store
  */
-function CameraController() {
+export function CameraController() {
   const cameraPosX = useCanvasStore((s) => s.camera.position.x)
   const cameraPosY = useCanvasStore((s) => s.camera.position.y)
   const cameraPosZ = useCanvasStore((s) => s.camera.position.z)
@@ -220,7 +220,6 @@ function Scene() {
  * Canvas3D component
  */
 export function Canvas3D({ className = '' }: Canvas3DProps) {
-  const toggleControlMode = useCanvasStore((state) => state.toggleControlMode)
   const closeAllPanels = useUIStore((state) => state.closeAllPanels)
   const parseResult = useCanvasStore((state) => state.parseResult)
   const activeLayout = useCanvasStore((state) => state.activeLayout)
@@ -236,23 +235,6 @@ export function Canvas3D({ className = '' }: Canvas3DProps) {
       delete window.__canvasStore
     }
   }, [])
-
-  // Keyboard shortcut to toggle control mode
-  React.useEffect(() => {
-    const handleKeyPress = (event: KeyboardEvent) => {
-      // Toggle with 'C' key (ignore if typing in input fields)
-      if (
-        event.key === 'c' &&
-        !['INPUT', 'TEXTAREA'].includes((event.target as HTMLElement).tagName)
-      ) {
-        event.preventDefault()
-        toggleControlMode()
-      }
-    }
-
-    window.addEventListener('keydown', handleKeyPress)
-    return () => window.removeEventListener('keydown', handleKeyPress)
-  }, [toggleControlMode])
 
   return (
     <div

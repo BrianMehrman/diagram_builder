@@ -11,7 +11,7 @@ import type { SkinLayerProps } from '../types'
 import { edgeRandom, growRoot } from './edgeCurves'
 
 /** Light, because the soil is drawn over them */
-const ROOT_COLORS = {
+export const ROOT_COLORS = {
   imports: '#f0dcb4',
   depends_on: '#f0dcb4',
   extends: '#ff8a4c',

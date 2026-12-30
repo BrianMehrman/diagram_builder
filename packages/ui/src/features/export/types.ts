@@ -49,7 +49,7 @@ export interface GraphFilters {
  * Export result from API
  */
 export interface ExportResult {
-  content: string | Buffer
+  content: string | Buffer | Blob
   mimeType: string
   extension: string
   filename: string

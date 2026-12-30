@@ -7,10 +7,12 @@
 import { useEffect, useState } from 'react'
 import { useParams, Link } from 'react-router'
 import { Canvas3D } from '../features/canvas'
+import { useControlModeShortcut } from '../shared/hooks/useControlModeShortcut'
 import { viewpoints } from '../shared/api/endpoints'
 import type { Viewpoint } from '../shared/types'
 
 export function ViewpointPage() {
+  useControlModeShortcut()
   const { id } = useParams<{ id: string }>()
   const [viewpoint, setViewpoint] = useState<Viewpoint | null>(null)
   const [loading, setLoading] = useState(true)

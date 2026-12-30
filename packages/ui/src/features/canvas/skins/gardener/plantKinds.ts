@@ -71,7 +71,7 @@ export function plantLook(node: IVMNode, kind: PlantKind): PlantLook {
   return kind === 'standingStone' && service ? { ...look, clumps: [service, service] } : look
 }
 
-const SOILS = ['#4f6b3a', '#5d6b34', '#3f6b45', '#6b5c36', '#466b52', '#70663a'] as const
+export const SOILS = ['#4f6b3a', '#5d6b34', '#3f6b45', '#6b5c36', '#466b52', '#70663a'] as const
 
 /** Soil of a folder. Like the city's district colors it depends on the name only. */
 export const getSoilColor = (districtId: string): string => pickColor(districtId, SOILS)

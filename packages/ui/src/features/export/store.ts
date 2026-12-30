@@ -5,6 +5,7 @@
  */
 
 import { create } from 'zustand'
+import { toPngResult } from './png'
 import type {
   ExportFormat,
   ExportFormatInfo,
@@ -162,7 +163,9 @@ export const useExportStore = create<ExportStoreState>((set) => ({
         throw new Error(detail ?? 'Export failed')
       }
 
-      const result = (await response.json()) as unknown as ExportResult
+      const received = (await response.json()) as unknown as ExportResult
+      // The server has no browser to draw with: for a PNG it sends the SVG, drawn here
+      const result = format === 'png' ? await toPngResult(received) : received
 
       set({
         status: 'success',
