@@ -89,7 +89,9 @@ Where does a root file go when the center is full?
 - Readers: `radialCityLayout.ts` reads the district from the plot (`plot.district`), not from the file's folder, so the extra district gets its own `DistrictLayout` and arc (`ringDepth` 0). `DistrictGrounds.tsx` and `placedNodes.ts` use `shownDistrictId`: the ground and plots have the root's color and name (`top-level files`), the id is never shown. `cityDensity.ts` reads `plot.district` and treats the extra district as a normal ring (checked at density 0.2, 0.6, 2). Not changed, checked: `parsePlacement`/`toPlacement`/core `findPlacementProblem` (any string id; only `.` is required), `placementLimits.ts`, `smogUtils`/`useIndicators` (arc id as key only), `useCityFiltering` (district id as map key; edges between the extra district and the center count as between districts), `useDerivedViewMode`, `hierarchicalUtils`, `useCityLayout`. No camera/navigation code reads district ids.
 - The existing test "is the same as searching the whole center" expected `null` when the center is full; that is the behaviour this story replaces. Its `null` branch now expects a plan in which old files stay, the files without room are in an extra district, and nothing overlaps. No other test was changed.
 
-**How the new file looks in a small city:** a 20 x 20 plot (with its buildings) at the edge of the city on the outermost ring, on its own piece of ground with the color of the root and the sign `top-level files`, away from the other root files in the middle. Not seen on screen: this was verified with tests only.
+**How the new file looks in a small city:** a 20 x 20 plot (with its buildings) at the edge of the city on the outermost ring, on its own piece of ground with the color of the root and the sign `top-level files`, away from the other root files in the middle. Seen on screen on 2026-12-30 with a real import, in both skins: 0 of 33 files moved, and 0 of 34 on the next import.
+
+**Found on screen and fixed (2026-12-30):** the colored ground of every folder was drawn mirrored (at -z instead of +z) since Epic 9, so the extra district's ground was not under its file. `DistrictGround.tsx` now turns the ring the other way; `DistrictGround.test.tsx` checks all four quarters.
 
 ### File List
 - `packages/ui/src/features/canvas/layout/centerOverflow.ts` (new)
@@ -103,6 +105,8 @@ Where does a root file go when the center is full?
 - `packages/ui/src/features/canvas/layouts/city/DistrictGrounds.tsx`
 - `packages/ui/src/features/canvas/layouts/city/DistrictGrounds.overflow.test.tsx` (new)
 - `packages/ui/src/features/canvas/layouts/city/placedNodes.ts`
+- `packages/ui/src/features/canvas/components/DistrictGround.tsx`
+- `packages/ui/src/features/canvas/components/DistrictGround.test.tsx` (new)
 - `docs/sprints/sprint-status.yaml`, this file
 
 ## Deployment

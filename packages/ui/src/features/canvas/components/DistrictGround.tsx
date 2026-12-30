@@ -79,8 +79,8 @@ export function DistrictGround({
 
   return (
     <group name={`district-ground-${label}`}>
-      {/* Arc-segment fill */}
-      <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, 0.01, 0]}>
+      {/* Arc-segment fill. +90°, not -90°: that would put it at -z, opposite to its files */}
+      <mesh rotation={[Math.PI / 2, 0, 0]} position={[0, 0.01, 0]}>
         <ringGeometry args={[innerRadius, outerRadius, ARC_SEGMENTS, 1, arcStart, thetaLength]} />
         <meshBasicMaterial
           color={color}
