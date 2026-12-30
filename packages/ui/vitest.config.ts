@@ -12,8 +12,16 @@ export default defineConfig({
   },
   test: {
     globals: true,
-    environment: 'jsdom',
     setupFiles: './src/test/setup.ts',
+    // Loading the simulated browser takes longer than most tests. A .test.ts file that needs it
+    // starts with `// @vitest-environment jsdom`.
+    projects: [
+      {
+        extends: true,
+        test: { name: 'dom', environment: 'jsdom', include: ['src/**/*.test.tsx'] },
+      },
+      { extends: true, test: { name: 'node', environment: 'node', include: ['src/**/*.test.ts'] } },
+    ],
     css: true,
     coverage: {
       provider: 'v8',

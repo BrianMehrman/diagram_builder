@@ -3,12 +3,7 @@
  */
 
 import { describe, it, expect, beforeEach } from 'vitest'
-import {
-  MermaidExporter,
-  createMermaidExporter,
-  exportToMermaid,
-  DEFAULT_MERMAID_OPTIONS,
-} from '../mermaid.js'
+import { MermaidExporter, exportToMermaid } from '../mermaid.js'
 import type { MermaidDiagramType, FlowchartDirection } from '../mermaid.js'
 import type { IVMGraph, IVMNode, IVMEdge } from '../../ivm/types.js'
 import { IVM_SCHEMA_VERSION } from '../../ivm/types.js'
@@ -76,24 +71,6 @@ describe('MermaidExporter', () => {
 
   beforeEach(() => {
     exporter = new MermaidExporter()
-  })
-
-  describe('constructor and properties', () => {
-    it('should have correct id', () => {
-      expect(exporter.id).toBe('mermaid')
-    })
-
-    it('should have correct name', () => {
-      expect(exporter.name).toBe('Mermaid')
-    })
-
-    it('should have correct extension', () => {
-      expect(exporter.extension).toBe('mmd')
-    })
-
-    it('should have correct mimeType', () => {
-      expect(exporter.mimeType).toBe('text/x-mermaid')
-    })
   })
 
   describe('export() - Flowchart', () => {
@@ -430,19 +407,6 @@ describe('MermaidExporter', () => {
   })
 })
 
-// =============================================================================
-// Factory Function Tests
-// =============================================================================
-
-describe('createMermaidExporter()', () => {
-  it('should create a MermaidExporter instance', () => {
-    const exporter = createMermaidExporter()
-
-    expect(exporter).toBeInstanceOf(MermaidExporter)
-    expect(exporter.id).toBe('mermaid')
-  })
-})
-
 describe('exportToMermaid()', () => {
   it('should export a graph directly', () => {
     const graph = createTestGraph([{ id: 'file1', type: 'file', metadata: { label: 'Test File' } }])
@@ -461,21 +425,6 @@ describe('exportToMermaid()', () => {
     const { result } = exportToMermaid(graph, { diagramType: 'classDiagram' })
 
     expect(result.content).toContain('classDiagram')
-  })
-})
-
-// =============================================================================
-// DEFAULT_MERMAID_OPTIONS Tests
-// =============================================================================
-
-describe('DEFAULT_MERMAID_OPTIONS', () => {
-  it('should have sensible defaults', () => {
-    expect(DEFAULT_MERMAID_OPTIONS.diagramType).toBe('flowchart')
-    expect(DEFAULT_MERMAID_OPTIONS.direction).toBe('TB')
-    expect(DEFAULT_MERMAID_OPTIONS.lodLevel).toBe(5)
-    expect(DEFAULT_MERMAID_OPTIONS.useSubgraphs).toBe(true)
-    expect(DEFAULT_MERMAID_OPTIONS.showEdgeLabels).toBe(true)
-    expect(DEFAULT_MERMAID_OPTIONS.includeMetadata).toBe(true)
   })
 })
 

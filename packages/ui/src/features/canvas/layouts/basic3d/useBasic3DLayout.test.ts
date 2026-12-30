@@ -1,3 +1,4 @@
+// @vitest-environment jsdom
 /**
  * useBasic3DLayout Hook Tests
  */

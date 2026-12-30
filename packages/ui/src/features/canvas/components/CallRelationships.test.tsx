@@ -63,14 +63,6 @@ describe('CallRelationships', () => {
     expect(within(section('Called by (1)')).getByText('📄')).toBeDefined()
   })
 
-  it('dims the class prefix of a method label', () => {
-    const nodes = load([run, go], [call('A.run', 'B.go')])
-    render(<CallRelationships node={run} nodes={nodes} />)
-    const prefix = screen.getByText('Service.')
-    expect(prefix.className).toContain('text-gray-400')
-    expect(screen.getByText('go')).toBeDefined()
-  })
-
   it('does not split a file name at its dot', () => {
     const nodes = load([run, file], [call('A.run', 'f')])
     render(<CallRelationships node={run} nodes={nodes} />)

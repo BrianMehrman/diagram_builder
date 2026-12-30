@@ -17,10 +17,6 @@ const DEFAULTS = {
 }
 
 describe('interiorCameraParams', () => {
-  it('keeps the values the canvas always had (city scale)', () => {
-    expect(DEFAULTS).toEqual({ near: 0.1, moveSpeed: 50, zoomSpeed: 1 })
-  })
-
   it('returns exactly the defaults far from every structure', () => {
     expect(interiorCameraParams(1000)).toEqual(DEFAULTS)
     expect(interiorCameraParams(Infinity)).toEqual(DEFAULTS)

@@ -70,11 +70,6 @@ describe('MethodSignature', () => {
     expect(screen.getByTitle('public').textContent).toContain('pub')
   })
 
-  it('uses the font-mono dark card', () => {
-    render(<MethodSignature method={method('run')} />)
-    expect(signature().className).toContain('font-mono')
-  })
-
   it('shows the tags static and gen', () => {
     render(<MethodSignature method={method('run', { isStatic: true, isGenerator: true })} />)
     const text = signature().textContent ?? ''

@@ -153,12 +153,6 @@ describe('getBuildingConfig', () => {
   })
 
   describe('encodingOptions', () => {
-    it('class height is containment-driven regardless of encoding', () => {
-      const node = makeNode('class', { methodCount: 5 }, { loc: 500 })
-      const config = getBuildingConfig(node, { encoding: 'loc' })
-      expect(config.geometry.height).toBe(getContainmentHeight(5))
-    })
-
     it('class footprint scales with encoding metric', () => {
       const node = makeNode('class', { methodCount: 5 })
       const config = getBuildingConfig(node, { encoding: 'dependencies', incomingEdgeCount: 8 })

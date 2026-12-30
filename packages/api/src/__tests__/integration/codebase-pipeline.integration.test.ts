@@ -554,46 +554,6 @@ describe('[Integration] Codebase Import Pipeline', () => {
       expect(response.body).toHaveProperty('status')
       expect(['pending', 'processing', 'completed']).toContain(response.body.status)
     })
-
-    it('should return validation error for missing source', async () => {
-      const response = await request(app)
-        .post(`/api/workspaces/${testWorkspaceId}/codebases`)
-        .set('Authorization', `Bearer ${authToken}`)
-        .send({
-          type: 'local',
-        })
-
-      expect(response.status).toBe(400)
-      expect(response.body).toHaveProperty('type')
-      expect(response.body.type).toContain('validation-error')
-    })
-
-    it('should return validation error for invalid type', async () => {
-      const response = await request(app)
-        .post(`/api/workspaces/${testWorkspaceId}/codebases`)
-        .set('Authorization', `Bearer ${authToken}`)
-        .send({
-          source: SMALL_TS_REPO,
-          type: 'invalid',
-        })
-
-      expect(response.status).toBe(400)
-      expect(response.body).toHaveProperty('type')
-      expect(response.body.type).toContain('validation-error')
-    })
-
-    it('should require authentication', async () => {
-      const response = await request(app)
-        .post(`/api/workspaces/${testWorkspaceId}/codebases`)
-        .send({
-          source: SMALL_TS_REPO,
-          type: 'local',
-        })
-
-      expect(response.status).toBe(401)
-      expect(response.body).toHaveProperty('type')
-      expect(response.body.type).toContain('unauthorized')
-    })
   })
 
   describe('Full Pipeline Integration', () => {
@@ -741,38 +701,6 @@ describe('[Integration] Codebase Import Pipeline', () => {
       expect(import1.status).toBe(201)
       expect(import2.status).toBe(201)
       expect(import1.body.codebaseId).not.toBe(import2.body.codebaseId)
-    })
-  })
-
-  describe('GET /api/graph/:repoId', () => {
-    it('should return 404 for non-existent repository', async () => {
-      const response = await request(app)
-        .get('/api/graph/non-existent-repo-id')
-        .set('Authorization', `Bearer ${authToken}`)
-
-      expect(response.status).toBe(404)
-      expect(response.body).toHaveProperty('type')
-      expect(response.body.type).toContain('not-found')
-    })
-
-    it('should require authentication', async () => {
-      const response = await request(app).get('/api/graph/test-repo-id')
-
-      expect(response.status).toBe(401)
-      expect(response.body).toHaveProperty('type')
-      expect(response.body.type).toContain('unauthorized')
-    })
-
-    it('should return RFC 7807 error format', async () => {
-      const response = await request(app)
-        .get('/api/graph/non-existent')
-        .set('Authorization', `Bearer ${authToken}`)
-
-      expect(response.status).toBe(404)
-      expect(response.body).toHaveProperty('type')
-      expect(response.body).toHaveProperty('title')
-      expect(response.body).toHaveProperty('status', 404)
-      expect(response.body).toHaveProperty('detail')
     })
   })
 

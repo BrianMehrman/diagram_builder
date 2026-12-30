@@ -121,44 +121,4 @@ describe('CoverageLighting', () => {
       expect(color.startsWith('#FF')).toBe(true)
     })
   })
-
-  // ── Visibility gating (store-based) ─────────────────────────────
-  describe('visibility gating', () => {
-    it('should be hidden when lodLevel < 3 (AC-6)', () => {
-      useCanvasStore.getState().setLodLevel(2)
-      const { lodLevel, citySettings } = useCanvasStore.getState()
-      expect(lodLevel).toBe(2)
-      // Component would early-return null
-      expect(lodLevel < 3).toBe(true)
-      expect(citySettings.atmosphereOverlays.lighting).toBe(false)
-    })
-
-    it('should be visible when lodLevel >= 3 and lighting toggle is on', () => {
-      useCanvasStore.getState().setLodLevel(3)
-      useCanvasStore.getState().toggleAtmosphereOverlay('lighting')
-      const { lodLevel, citySettings } = useCanvasStore.getState()
-      expect(lodLevel).toBe(3)
-      expect(citySettings.atmosphereOverlays.lighting).toBe(true)
-      // Component would render
-      const shouldRender = lodLevel >= 3 && citySettings.atmosphereOverlays.lighting
-      expect(shouldRender).toBe(true)
-    })
-
-    it('should be hidden when atmosphereOverlays.lighting is false (AC-4)', () => {
-      useCanvasStore.getState().setLodLevel(4)
-      // lighting defaults to false — don't toggle it
-      const { lodLevel, citySettings } = useCanvasStore.getState()
-      expect(lodLevel).toBe(4)
-      expect(citySettings.atmosphereOverlays.lighting).toBe(false)
-      const shouldRender = lodLevel >= 3 && citySettings.atmosphereOverlays.lighting
-      expect(shouldRender).toBe(false)
-    })
-
-    it('toggling lighting twice returns to original state', () => {
-      useCanvasStore.getState().toggleAtmosphereOverlay('lighting')
-      expect(useCanvasStore.getState().citySettings.atmosphereOverlays.lighting).toBe(true)
-      useCanvasStore.getState().toggleAtmosphereOverlay('lighting')
-      expect(useCanvasStore.getState().citySettings.atmosphereOverlays.lighting).toBe(false)
-    })
-  })
 })

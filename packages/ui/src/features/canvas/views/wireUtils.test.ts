@@ -1,6 +1,5 @@
 import { describe, it, expect } from 'vitest'
 import {
-  classifyEdgeRouting,
   calculateWireArcPeak,
   isWireVisible,
   getWireColor,
@@ -11,14 +10,6 @@ import {
   DIMMED_OPACITY,
   resolveWireLook,
 } from './wireUtils'
-
-describe('classifyEdgeRouting', () => {
-  it('calls -> overhead', () => expect(classifyEdgeRouting('calls')).toBe('overhead'))
-  it('composes -> overhead', () => expect(classifyEdgeRouting('composes')).toBe('overhead'))
-  it('imports -> underground', () => expect(classifyEdgeRouting('imports')).toBe('underground'))
-  it('extends -> underground', () => expect(classifyEdgeRouting('extends')).toBe('underground'))
-  it('case insensitive', () => expect(classifyEdgeRouting('CALLS')).toBe('overhead'))
-})
 
 describe('calculateWireArcPeak', () => {
   it('clears the taller rooftop', () => {

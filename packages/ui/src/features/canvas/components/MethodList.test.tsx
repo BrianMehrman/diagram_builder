@@ -158,15 +158,14 @@ describe('MethodList', () => {
     expect(screen.queryByRole('list')).toBeNull()
   })
 
-  it('scrolls only when there are more than 6 entries', () => {
-    const six = setup(Array.from({ length: 6 }, (_, i) => method(`m${i}`)))
-    const { unmount } = render(<MethodList structure={six.holder} graph={six.graph} />)
-    expect(screen.getByRole('list').className).not.toContain('overflow-y-auto')
-    unmount()
-    const seven = setup(Array.from({ length: 7 }, (_, i) => method(`m${i}`)))
-    render(<MethodList structure={seven.holder} graph={seven.graph} />)
-    expect(screen.getByRole('list').className).toContain('max-h-48')
-    expect(screen.getByRole('list').className).toContain('overflow-y-auto')
+  // The simulated browser has no layout, so the class is the only sign of it here
+  it.each([
+    [6, false],
+    [7, true],
+  ])('a list of %i methods scrolls: %s', (count, scrolls) => {
+    const { graph, holder } = setup(Array.from({ length: count }, (_, i) => method(`m${i}`)))
+    render(<MethodList structure={holder} graph={graph} />)
+    expect(screen.getByRole('list').classList.contains('overflow-y-auto')).toBe(scrolls)
   })
 
   it('shows the names of an interface, without dots or tags', () => {

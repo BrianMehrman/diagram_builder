@@ -14,46 +14,6 @@ describe('useToastStore', () => {
   })
 
   describe('showToast', () => {
-    it('adds a success toast to the queue', () => {
-      const { showToast } = useToastStore.getState()
-
-      showToast({ type: 'success', title: 'Success!', message: 'Operation completed' })
-
-      const { toasts } = useToastStore.getState()
-      expect(toasts).toHaveLength(1)
-      expect(toasts[0].type).toBe('success')
-      expect(toasts[0].title).toBe('Success!')
-      expect(toasts[0].message).toBe('Operation completed')
-    })
-
-    it('adds an error toast to the queue', () => {
-      const { showToast } = useToastStore.getState()
-
-      showToast({ type: 'error', title: 'Error', message: 'Something went wrong' })
-
-      const { toasts } = useToastStore.getState()
-      expect(toasts).toHaveLength(1)
-      expect(toasts[0].type).toBe('error')
-    })
-
-    it('adds an info toast to the queue', () => {
-      const { showToast } = useToastStore.getState()
-
-      showToast({ type: 'info', title: 'Info', message: 'FYI' })
-
-      const { toasts } = useToastStore.getState()
-      expect(toasts[0].type).toBe('info')
-    })
-
-    it('adds a warning toast to the queue', () => {
-      const { showToast } = useToastStore.getState()
-
-      showToast({ type: 'warning', title: 'Warning', message: 'Be careful' })
-
-      const { toasts } = useToastStore.getState()
-      expect(toasts[0].type).toBe('warning')
-    })
-
     it('generates unique ID for each toast', () => {
       const { showToast } = useToastStore.getState()
 
@@ -155,5 +115,12 @@ describe('useToastStore', () => {
       expect(toasts[0].title).toBe('Failed')
       expect(toasts[0].message).toBe('Check your connection')
     })
+  })
+
+  it.each(['success', 'error', 'info', 'warning'] as const)('queues a toast: %s', (type) => {
+    useToastStore.getState().showToast({ type, title: 'Title', message: 'Message' })
+    expect(useToastStore.getState().toasts).toEqual([
+      expect.objectContaining({ type, title: 'Title', message: 'Message' }),
+    ])
   })
 })

@@ -503,6 +503,28 @@ describe.each(Object.values(skins))('interiors: $id', (skin: SceneSkin) => {
       }
     )
 
+    it('a double-click on a method inside its class asks for a flight to that method', async () => {
+      await show(interiorGraph)
+      await park(middleOf('Single'))
+      const doubles: THREE.Object3D[] = []
+      scene.traverse((object) => {
+        if (handlersOf(object)?.onDoubleClick) doubles.push(object)
+      })
+      const asked = new Set<string | null>()
+      for (const object of doubles) {
+        act(() =>
+          handlersOf(object)?.onDoubleClick?.({
+            stopPropagation: () => {},
+            delta: 0,
+            instanceId: 0,
+          })
+        )
+        asked.add(store().pendingFlyToNodeId)
+        act(() => store().requestFlyToNode(null))
+      }
+      expect(asked).toContain('Single.only')
+    })
+
     it('from outside in x-ray mode: a click picks a method too', async () => {
       store().toggleXRay()
       await show(interiorGraph)

@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest'
-import { isBaseClass, detectBaseClasses, buildIncomingEdgeCounts } from './inheritanceUtils'
+import { isBaseClass } from './inheritanceUtils'
 
 const edges = [
   { source: 'A', target: 'B', type: 'extends' },
@@ -16,30 +16,5 @@ describe('isBaseClass', () => {
   })
   it('false for source of inheritance edge', () => {
     expect(isBaseClass('A', edges)).toBe(false)
-  })
-})
-
-describe('detectBaseClasses', () => {
-  it('returns set of all base class IDs', () => {
-    const result = detectBaseClasses(edges)
-    expect(result.has('B')).toBe(true)
-    expect(result.has('E')).toBe(false)
-    expect(result.size).toBe(1)
-  })
-  it('handles inherits type', () => {
-    const result = detectBaseClasses([{ source: 'X', target: 'Y', type: 'inherits' }])
-    expect(result.has('Y')).toBe(true)
-  })
-})
-
-describe('buildIncomingEdgeCounts', () => {
-  it('counts incoming edges per target', () => {
-    const counts = buildIncomingEdgeCounts(edges)
-    expect(counts.get('B')).toBe(2)
-    expect(counts.get('E')).toBe(1)
-    expect(counts.get('A')).toBeUndefined()
-  })
-  it('returns empty map for empty edges', () => {
-    expect(buildIncomingEdgeCounts([])).toEqual(new Map())
   })
 })

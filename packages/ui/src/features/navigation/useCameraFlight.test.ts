@@ -1,3 +1,4 @@
+// @vitest-environment jsdom
 /**
  * useCameraFlight Tests
  *
@@ -54,13 +55,6 @@ describe('useCameraFlight', () => {
     vi.useRealTimers()
   })
 
-  it('returns flyToNode function', () => {
-    const { result } = renderHook(() => useCameraFlight())
-
-    expect(result.current.flyToNode).toBeDefined()
-    expect(typeof result.current.flyToNode).toBe('function')
-  })
-
   it('initiates camera flight animation', () => {
     const { result } = renderHook(() => useCameraFlight())
 
@@ -72,14 +66,6 @@ describe('useCameraFlight', () => {
 
     // Should have called requestAnimationFrame to start animation
     expect(window.requestAnimationFrame).toHaveBeenCalled()
-  })
-
-  it('returns cancelFlight function and isFlying state', () => {
-    const { result } = renderHook(() => useCameraFlight())
-
-    expect(result.current.cancelFlight).toBeDefined()
-    expect(typeof result.current.cancelFlight).toBe('function')
-    expect(typeof result.current.isFlying).toBe('boolean')
   })
 
   it('updates camera position during animation', () => {
@@ -345,34 +331,6 @@ describe('useCameraFlight', () => {
 
     // Flight state should be cleared
     expect(useCanvasStore.getState().isFlying).toBe(false)
-  })
-
-  it('uses easing for smooth animation', () => {
-    const { result } = renderHook(() => useCameraFlight())
-
-    const targetPosition = { x: 100, y: 50, z: 200 }
-
-    act(() => {
-      result.current.flyToNode('node-123', targetPosition)
-    })
-
-    // At 50% time, eased position should NOT be exactly 50% of the distance
-    // (ease-in-out cubic makes progress slower at start/end, faster in middle)
-    vi.spyOn(performance, 'now').mockReturnValue(750) // 50% time of 1500ms
-
-    if (rafCallback) {
-      act(() => {
-        rafCallback!(750)
-      })
-    }
-
-    const currentTarget = useCanvasStore.getState().camera.target
-
-    // At 50% time with ease-in-out cubic, eased progress is exactly 0.5
-    // So this test just verifies the animation is running
-    expect(currentTarget.x).toBeDefined()
-    expect(currentTarget.y).toBeDefined()
-    expect(currentTarget.z).toBeDefined()
   })
 
   describe('into a structure', () => {

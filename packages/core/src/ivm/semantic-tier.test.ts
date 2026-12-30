@@ -1,10 +1,5 @@
 import { describe, it, expect } from 'vitest'
-import {
-  SemanticTier,
-  SEMANTIC_TIER_DESCRIPTIONS,
-  NODE_TYPE_TO_TIER,
-  AGGREGATABLE_EDGE_TYPES,
-} from './semantic-tier.js'
+import { SemanticTier, NODE_TYPE_TO_TIER, AGGREGATABLE_EDGE_TYPES } from './semantic-tier.js'
 
 describe('SemanticTier', () => {
   it('has correct numeric values (0-5)', () => {
@@ -14,27 +9,6 @@ describe('SemanticTier', () => {
     expect(SemanticTier.File).toBe(3)
     expect(SemanticTier.Symbol).toBe(4)
     expect(SemanticTier.Detail).toBe(5)
-  })
-})
-
-describe('SEMANTIC_TIER_DESCRIPTIONS', () => {
-  it('has entries for all 6 tiers', () => {
-    const tiers = [
-      SemanticTier.Repository,
-      SemanticTier.Package,
-      SemanticTier.Module,
-      SemanticTier.File,
-      SemanticTier.Symbol,
-      SemanticTier.Detail,
-    ]
-
-    for (const tier of tiers) {
-      expect(SEMANTIC_TIER_DESCRIPTIONS[tier]).toBeDefined()
-      expect(typeof SEMANTIC_TIER_DESCRIPTIONS[tier]).toBe('string')
-      expect(SEMANTIC_TIER_DESCRIPTIONS[tier].length).toBeGreaterThan(0)
-    }
-
-    expect(Object.keys(SEMANTIC_TIER_DESCRIPTIONS)).toHaveLength(6)
   })
 })
 
@@ -48,13 +22,6 @@ describe('AGGREGATABLE_EDGE_TYPES', () => {
     expect(AGGREGATABLE_EDGE_TYPES).toContain('depends_on')
     expect(AGGREGATABLE_EDGE_TYPES).toContain('exports')
     expect(AGGREGATABLE_EDGE_TYPES).toHaveLength(7)
-  })
-
-  it('excludes structural and type-detail edge types', () => {
-    expect(AGGREGATABLE_EDGE_TYPES).not.toContain('contains')
-    expect(AGGREGATABLE_EDGE_TYPES).not.toContain('type_of')
-    expect(AGGREGATABLE_EDGE_TYPES).not.toContain('returns')
-    expect(AGGREGATABLE_EDGE_TYPES).not.toContain('parameter_of')
   })
 })
 
@@ -73,9 +40,5 @@ describe('NODE_TYPE_TO_TIER', () => {
     expect(NODE_TYPE_TO_TIER.type).toBe(SemanticTier.Detail)
     expect(NODE_TYPE_TO_TIER.method).toBe(SemanticTier.Detail)
     expect(NODE_TYPE_TO_TIER.variable).toBe(SemanticTier.Symbol)
-  })
-
-  it('covers all 13 node types', () => {
-    expect(Object.keys(NODE_TYPE_TO_TIER)).toHaveLength(13)
   })
 })

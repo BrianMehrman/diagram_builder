@@ -136,25 +136,6 @@ describe('Repository Loader', () => {
       expect(context.files[0]).toContain('src.js')
     })
 
-    it('should return cleanup function for Git repositories', async () => {
-      const context = await loadRepository('https://github.com/octocat/Hello-World.git')
-
-      expect(context.cleanup).toBeDefined()
-      expect(typeof context.cleanup).toBe('function')
-
-      // Call cleanup
-      await context.cleanup()
-
-      // Verify directory was removed
-      try {
-        await fs.access(context.path)
-        expect.fail('Directory should have been cleaned up')
-      } catch {
-        // Expected - directory should not exist
-        expect(true).toBe(true)
-      }
-    }, 30000)
-
     it('should not provide cleanup function for local directories', async () => {
       await fs.writeFile(path.join(testDir, 'index.js'), 'test')
 

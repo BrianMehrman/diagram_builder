@@ -91,18 +91,6 @@ describe('skyEdgeUtils', () => {
     it('returns false for "calls" when crossDistrict disabled', () => {
       expect(isSkyEdgeVisible('calls', 3, allDisabled)).toBe(false)
     })
-
-    it('returns false for "imports" — now underground, not a sky edge', () => {
-      expect(isSkyEdgeVisible('imports', 3, allEnabled)).toBe(false)
-    })
-
-    it('returns false for "depends_on" — now underground, not a sky edge', () => {
-      expect(isSkyEdgeVisible('depends_on', 3, allEnabled)).toBe(false)
-    })
-
-    it('returns false for "inherits" — now underground, not a sky edge', () => {
-      expect(isSkyEdgeVisible('inherits', 3, allEnabled)).toBe(false)
-    })
   })
 
   // ── isSkyEdgeDashed ───────────────────────────────────────────

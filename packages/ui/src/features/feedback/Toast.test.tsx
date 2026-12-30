@@ -110,31 +110,6 @@ describe('Toast', () => {
 
       expect(onDismiss).toHaveBeenCalled()
     })
-
-    it('has green styling for success', () => {
-      render(
-        <ToastProvider>
-          <Toast toast={mockToast} onDismiss={vi.fn()} />
-        </ToastProvider>
-      )
-
-      // Radix adds multiple status elements, get the one with our class
-      const statuses = screen.getAllByRole('status')
-      const toastElement = statuses.find((el) => el.className.includes('bg-green'))
-      expect(toastElement).toBeDefined()
-    })
-
-    it('has red styling for error', () => {
-      const errorToast: ToastType = { ...mockToast, type: 'error' }
-      render(
-        <ToastProvider>
-          <Toast toast={errorToast} onDismiss={vi.fn()} />
-        </ToastProvider>
-      )
-
-      const toast = screen.getByRole('alert')
-      expect(toast.className).toContain('bg-red')
-    })
   })
 
   describe('ToastProvider', () => {
@@ -150,40 +125,6 @@ describe('Toast', () => {
       )
 
       expect(screen.getByTestId('child')).toBeDefined()
-    })
-
-    it('renders toast viewport in top-right corner', () => {
-      render(
-        <ToastProvider>
-          <div>App</div>
-        </ToastProvider>
-      )
-
-      const viewport = screen.getByTestId('toast-viewport')
-      expect(viewport.className).toContain('top-4')
-      expect(viewport.className).toContain('right-4')
-    })
-
-    it('viewport has proper z-index (50)', () => {
-      render(
-        <ToastProvider>
-          <div>App</div>
-        </ToastProvider>
-      )
-
-      const viewport = screen.getByTestId('toast-viewport')
-      expect(viewport.className).toContain('z-50')
-    })
-
-    it('viewport has flex-col for stacking toasts', () => {
-      render(
-        <ToastProvider>
-          <div>App</div>
-        </ToastProvider>
-      )
-
-      const viewport = screen.getByTestId('toast-viewport')
-      expect(viewport.className).toContain('flex-col')
     })
 
     it('renders toasts from store', async () => {

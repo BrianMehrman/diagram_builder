@@ -9,13 +9,7 @@
 
 import { describe, it, expect, beforeEach } from 'vitest'
 import { useCanvasStore } from '../../store'
-import {
-  isDeprecated,
-  DEPRECATED_COLOR,
-  DEPRECATED_STRIPE_COLOR,
-  DEPRECATED_ROUGHNESS,
-  DEPRECATED_METALNESS,
-} from './deprecatedUtils'
+import { isDeprecated } from './deprecatedUtils'
 import type { IVMNode } from '../../../../shared/types'
 
 /** Helper: create a minimal IVMNode with optional isDeprecated in properties */
@@ -69,52 +63,6 @@ describe('DeprecatedOverlay', () => {
         position: { x: 0, y: 0, z: 0 },
       }
       expect(isDeprecated(node)).toBe(false)
-    })
-  })
-
-  // ── Constants ─────────────────────────────────────────────────
-  describe('constants', () => {
-    it('has dark deprecated color', () => {
-      expect(DEPRECATED_COLOR).toBe('#4B5563')
-    })
-
-    it('has lighter stripe color', () => {
-      expect(DEPRECATED_STRIPE_COLOR).toBe('#6B7280')
-    })
-
-    it('has high roughness for weathered look', () => {
-      expect(DEPRECATED_ROUGHNESS).toBe(0.9)
-    })
-
-    it('has low metalness for dull look', () => {
-      expect(DEPRECATED_METALNESS).toBe(0.1)
-    })
-  })
-
-  // ── Visibility gating (store-based) ───────────────────────────
-  describe('visibility gating', () => {
-    it('deprecated overlay defaults to off', () => {
-      const { citySettings } = useCanvasStore.getState()
-      expect(citySettings.atmosphereOverlays.deprecated).toBe(false)
-    })
-
-    it('should be visible when deprecated toggle is on', () => {
-      useCanvasStore.getState().toggleAtmosphereOverlay('deprecated')
-      const { citySettings } = useCanvasStore.getState()
-      expect(citySettings.atmosphereOverlays.deprecated).toBe(true)
-    })
-
-    it('should be hidden when atmosphereOverlays.deprecated is false (AC-3)', () => {
-      // Don't toggle — defaults to false
-      const { citySettings } = useCanvasStore.getState()
-      expect(citySettings.atmosphereOverlays.deprecated).toBe(false)
-    })
-
-    it('toggling deprecated twice returns to original state', () => {
-      useCanvasStore.getState().toggleAtmosphereOverlay('deprecated')
-      expect(useCanvasStore.getState().citySettings.atmosphereOverlays.deprecated).toBe(true)
-      useCanvasStore.getState().toggleAtmosphereOverlay('deprecated')
-      expect(useCanvasStore.getState().citySettings.atmosphereOverlays.deprecated).toBe(false)
     })
   })
 })

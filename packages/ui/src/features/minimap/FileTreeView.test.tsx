@@ -71,11 +71,11 @@ describe('FileTreeView', () => {
     expect(onNodeClick).toHaveBeenCalledWith('file-1')
   })
 
-  it('highlights selected node', () => {
-    render(<FileTreeView nodes={mockNodes} selectedNodeId="class-1" />)
-
-    const classNode = screen.getByText('Application')
-    expect(classNode.parentElement?.className).toContain('bg-primary-100')
+  it('marks only the selected node', () => {
+    const { container } = render(<FileTreeView nodes={mockNodes} selectedNodeId="class-1" />)
+    const marked = container.querySelectorAll('[aria-current="true"]')
+    expect(marked).toHaveLength(1)
+    expect(marked[0]).toHaveTextContent('Application')
   })
 
   it('displays empty state when no nodes', () => {

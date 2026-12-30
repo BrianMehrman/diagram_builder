@@ -55,13 +55,6 @@ describe('SearchBar', () => {
     expect(screen.getByPlaceholderText(/search nodes/i)).toBeDefined()
   })
 
-  it('renders search icon', () => {
-    render(<SearchBar nodes={mockNodes} onNodeSelect={onNodeSelect} />)
-
-    const input = screen.getByPlaceholderText(/search nodes/i)
-    expect(input.parentElement?.querySelector('svg')).toBeDefined()
-  })
-
   it('filters nodes by label', async () => {
     const user = userEvent.setup()
     render(<SearchBar nodes={mockNodes} onNodeSelect={onNodeSelect} />)

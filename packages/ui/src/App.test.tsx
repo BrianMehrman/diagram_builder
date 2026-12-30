@@ -7,9 +7,4 @@ describe('App', () => {
     render(<App />)
     expect(screen.getByText('Skip to canvas')).toBeDefined()
   })
-
-  it('renders the app shell without crashing', () => {
-    const { container } = render(<App />)
-    expect(container).toBeDefined()
-  })
 })

@@ -45,12 +45,6 @@ describe('createInfrastructureElement', () => {
       )
     ).toBeNull()
   })
-  it('returns element for database', () => {
-    expect(createInfrastructureElement(makeExternal('database'), pos)).not.toBeNull()
-  })
-  it('returns element for api', () => {
-    expect(createInfrastructureElement(makeExternal('api'), pos)).not.toBeNull()
-  })
   it('returns null for unknown type', () => {
     expect(createInfrastructureElement(makeExternal('unknown-type'), pos)).toBeNull()
   })

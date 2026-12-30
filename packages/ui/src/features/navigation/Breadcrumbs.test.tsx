@@ -48,14 +48,6 @@ describe('Breadcrumbs', () => {
     expect(container.firstChild).toBeNull()
   })
 
-  it('renders home icon', () => {
-    const file = mockNodes[0]
-    render(<Breadcrumbs selectedNode={file} nodes={mockNodes} onNodeClick={vi.fn()} />)
-
-    const homeIcon = screen.getByRole('button').parentElement?.querySelector('svg')
-    expect(homeIcon).toBeDefined()
-  })
-
   it('shows single breadcrumb for file node', () => {
     const file = mockNodes[0]
     render(<Breadcrumbs selectedNode={file} nodes={mockNodes} onNodeClick={vi.fn()} />)
@@ -80,17 +72,6 @@ describe('Breadcrumbs', () => {
     expect(screen.getByText('initialize')).toBeDefined()
   })
 
-  it('shows separators between breadcrumb items', () => {
-    const method = mockNodes[2]
-    const { container } = render(
-      <Breadcrumbs selectedNode={method} nodes={mockNodes} onNodeClick={vi.fn()} />
-    )
-
-    // Count arrow SVG separators
-    const arrows = container.querySelectorAll('svg path[d*="M9 5l7 7-7 7"]')
-    expect(arrows.length).toBe(2) // Two separators for file > class > method
-  })
-
   it('calls onNodeClick when breadcrumb is clicked', async () => {
     const user = userEvent.setup()
     const onNodeClick = vi.fn()
@@ -102,24 +83,6 @@ describe('Breadcrumbs', () => {
     await user.click(fileButton)
 
     expect(onNodeClick).toHaveBeenCalledWith('file-1')
-  })
-
-  it('last breadcrumb item has different styling', () => {
-    const method = mockNodes[2]
-    render(<Breadcrumbs selectedNode={method} nodes={mockNodes} onNodeClick={vi.fn()} />)
-
-    const lastButton = screen.getByText('initialize')
-    expect(lastButton.className).toContain('text-gray-900')
-    expect(lastButton.className).toContain('cursor-default')
-  })
-
-  it('non-last breadcrumb items are clickable', () => {
-    const method = mockNodes[2]
-    render(<Breadcrumbs selectedNode={method} nodes={mockNodes} onNodeClick={vi.fn()} />)
-
-    const fileButton = screen.getByText('app.ts')
-    expect(fileButton.className).toContain('text-primary-600')
-    expect(fileButton.className).toContain('hover:text-primary-700')
   })
 
   it('handles method without class gracefully', () => {

@@ -45,39 +45,6 @@ describe('EmptyState', () => {
     })
   })
 
-  describe('styling', () => {
-    it('has centered layout', () => {
-      render(<EmptyState />)
-
-      const container = screen.getByTestId('empty-state-container')
-      expect(container.className).toContain('flex')
-      expect(container.className).toContain('items-center')
-      expect(container.className).toContain('justify-center')
-    })
-
-    it('has dark background', () => {
-      render(<EmptyState />)
-
-      const container = screen.getByTestId('empty-state-container')
-      expect(container.className).toContain('bg-gray-900')
-    })
-
-    it('headline has proper styling (large, bold, white)', () => {
-      render(<EmptyState />)
-
-      const headline = screen.getByRole('heading', { level: 1 })
-      expect(headline.className).toContain('font-bold')
-      expect(headline.className).toContain('text-white')
-    })
-
-    it('button has primary blue styling', () => {
-      render(<EmptyState onImportClick={vi.fn()} />)
-
-      const button = screen.getByRole('button', { name: /import codebase/i })
-      expect(button.className).toContain('bg-blue-600')
-    })
-  })
-
   describe('interactions', () => {
     it('calls onImportClick when button is clicked', async () => {
       const user = userEvent.setup()

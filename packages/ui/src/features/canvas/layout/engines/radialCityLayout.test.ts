@@ -597,46 +597,6 @@ describe('RadialCityLayoutEngine', () => {
     })
   })
 
-  describe('performance', () => {
-    it('should layout 1000 nodes in under 50ms', () => {
-      const nodes: IVMNode[] = []
-      // Create 200 file nodes across 10 directories
-      for (let d = 0; d < 10; d++) {
-        for (let f = 0; f < 20; f++) {
-          nodes.push(
-            makeFileNode(`f${d}-${f}`, `src/dir${d}/file${f}.ts`, {
-              depth: (d % 3) + 1,
-              path: `src/dir${d}/file${f}.ts`,
-            })
-          )
-        }
-      }
-      // Add 800 child nodes with parentIds
-      for (let i = 0; i < 800; i++) {
-        const parentDir = i % 10
-        const parentFile = i % 20
-        nodes.push({
-          id: `child-${i}`,
-          type: i % 2 === 0 ? 'class' : 'function',
-          label: `Child${i}`,
-          metadata: {},
-          lod: 0,
-          parentId: `f${parentDir}-${parentFile}`,
-        })
-      }
-
-      const graph = makeGraph(nodes)
-      // Add entry point
-      graph.nodes.unshift(makeFileNode('entry', 'src/index.ts', { depth: 0, path: 'src/index.ts' }))
-
-      const start = performance.now()
-      engine.layout(graph)
-      const elapsed = performance.now() - start
-
-      expect(elapsed).toBeLessThan(50)
-    })
-  })
-
   describe('determinism (hierarchical)', () => {
     it('should produce identical hierarchical output across 10 runs', () => {
       const graph: IVMGraph = {

@@ -70,21 +70,6 @@ describe('getShapeForType', () => {
       )
     }
   })
-
-  it('file → disc', () => expect(getShapeForType('file')).toBe('disc'))
-  it('directory → large-disc', () => expect(getShapeForType('directory')).toBe('large-disc'))
-  it('module → disc', () => expect(getShapeForType('module')).toBe('disc'))
-  it('class → box', () => expect(getShapeForType('class')).toBe('box'))
-  it('interface → icosahedron', () => expect(getShapeForType('interface')).toBe('icosahedron'))
-  it('type → icosahedron', () => expect(getShapeForType('type')).toBe('icosahedron'))
-  it('function → sphere', () => expect(getShapeForType('function')).toBe('sphere'))
-  it('method → small-sphere', () => expect(getShapeForType('method')).toBe('small-sphere'))
-  it('variable → octahedron', () => expect(getShapeForType('variable')).toBe('octahedron'))
-  it('enum → cylinder', () => expect(getShapeForType('enum')).toBe('cylinder'))
-  it('namespace → torus', () => expect(getShapeForType('namespace')).toBe('torus'))
-  it('package → large-box', () => expect(getShapeForType('package')).toBe('large-box'))
-  it('repository → very-large-box', () =>
-    expect(getShapeForType('repository')).toBe('very-large-box'))
 })
 
 describe('getColorForType', () => {
@@ -97,20 +82,6 @@ describe('getColorForType', () => {
       )
     }
   })
-
-  it('function → blue #4A90D9', () => expect(getColorForType('function')).toBe('#4A90D9'))
-  it('method → blue #4A90D9', () => expect(getColorForType('method')).toBe('#4A90D9'))
-  it('class → orange #E67E22', () => expect(getColorForType('class')).toBe('#E67E22'))
-  it('interface → gray #95A5A6', () => expect(getColorForType('interface')).toBe('#95A5A6'))
-  it('type → gray #95A5A6', () => expect(getColorForType('type')).toBe('#95A5A6'))
-  it('file → green #27AE60', () => expect(getColorForType('file')).toBe('#27AE60'))
-  it('directory → green #27AE60', () => expect(getColorForType('directory')).toBe('#27AE60'))
-  it('module → green #27AE60', () => expect(getColorForType('module')).toBe('#27AE60'))
-  it('variable → purple #9B59B6', () => expect(getColorForType('variable')).toBe('#9B59B6'))
-  it('enum → amber #F39C12', () => expect(getColorForType('enum')).toBe('#F39C12'))
-  it('namespace → white #ECEFF1', () => expect(getColorForType('namespace')).toBe('#ECEFF1'))
-  it('package → white #ECEFF1', () => expect(getColorForType('package')).toBe('#ECEFF1'))
-  it('repository → white #ECEFF1', () => expect(getColorForType('repository')).toBe('#ECEFF1'))
 })
 
 describe('isAbstractNode', () => {
@@ -215,5 +186,26 @@ describe('isNodeVisibleAtLod', () => {
     for (const t of allTypes) {
       expect(isNodeVisibleAtLod(makeNode(t), 5), `${t} should be visible at LOD 5`).toBe(true)
     }
+  })
+})
+
+describe('what each kind of node looks like', () => {
+  it.each<[NodeType, Basic3DShape, string]>([
+    ['file', 'disc', '#27AE60'],
+    ['directory', 'large-disc', '#27AE60'],
+    ['module', 'disc', '#27AE60'],
+    ['class', 'box', '#E67E22'],
+    ['interface', 'icosahedron', '#95A5A6'],
+    ['type', 'icosahedron', '#95A5A6'],
+    ['function', 'sphere', '#4A90D9'],
+    ['method', 'small-sphere', '#4A90D9'],
+    ['variable', 'octahedron', '#9B59B6'],
+    ['enum', 'cylinder', '#F39C12'],
+    ['namespace', 'torus', '#ECEFF1'],
+    ['package', 'large-box', '#ECEFF1'],
+    ['repository', 'very-large-box', '#ECEFF1'],
+  ])('%s is a %s in %s', (type, shape, color) => {
+    expect(getShapeForType(type)).toBe(shape)
+    expect(getColorForType(type)).toBe(color)
   })
 })

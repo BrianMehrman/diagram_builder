@@ -83,11 +83,10 @@ describe('MiniMap', () => {
     expect(screen.getByText('3D')).toBeDefined()
   })
 
-  it('tree view button is active by default', () => {
+  it('starts with the tree view', () => {
     render(<MiniMap nodes={mockNodes} />)
-
-    const treeButton = screen.getByText('Tree')
-    expect(treeButton.className).toContain('bg-primary-600')
+    expect(screen.getByRole('button', { name: 'Tree', pressed: true })).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: '3D', pressed: false })).toBeInTheDocument()
   })
 
   // Task 1: Click-to-jump tests

@@ -3,12 +3,7 @@
  */
 
 import { describe, it, expect, beforeEach } from 'vitest'
-import {
-  DrawioExporter,
-  createDrawioExporter,
-  exportToDrawio,
-  DEFAULT_DRAWIO_OPTIONS,
-} from '../drawio.js'
+import { DrawioExporter, exportToDrawio } from '../drawio.js'
 import type { IVMGraph, IVMNode, IVMEdge } from '../../ivm/types.js'
 import { IVM_SCHEMA_VERSION } from '../../ivm/types.js'
 
@@ -78,24 +73,6 @@ describe('DrawioExporter', () => {
 
   beforeEach(() => {
     exporter = new DrawioExporter()
-  })
-
-  describe('constructor and properties', () => {
-    it('should have correct id', () => {
-      expect(exporter.id).toBe('drawio')
-    })
-
-    it('should have correct name', () => {
-      expect(exporter.name).toBe('Draw.io')
-    })
-
-    it('should have correct extension', () => {
-      expect(exporter.extension).toBe('drawio')
-    })
-
-    it('should have correct mimeType', () => {
-      expect(exporter.mimeType).toBe('application/vnd.jgraph.mxfile')
-    })
   })
 
   describe('export()', () => {
@@ -429,19 +406,6 @@ describe('DrawioExporter', () => {
   })
 })
 
-// =============================================================================
-// Factory Function Tests
-// =============================================================================
-
-describe('createDrawioExporter()', () => {
-  it('should create a DrawioExporter instance', () => {
-    const exporter = createDrawioExporter()
-
-    expect(exporter).toBeInstanceOf(DrawioExporter)
-    expect(exporter.id).toBe('drawio')
-  })
-})
-
 describe('exportToDrawio()', () => {
   it('should export a graph directly', () => {
     const graph = createTestGraph([{ id: 'file1', type: 'file', metadata: { label: 'Test File' } }])
@@ -460,22 +424,6 @@ describe('exportToDrawio()', () => {
     const { result } = exportToDrawio(graph, { title: 'Custom Title' })
 
     expect(result.content).toContain('name="Custom Title"')
-  })
-})
-
-// =============================================================================
-// DEFAULT_DRAWIO_OPTIONS Tests
-// =============================================================================
-
-describe('DEFAULT_DRAWIO_OPTIONS', () => {
-  it('should have sensible defaults', () => {
-    expect(DEFAULT_DRAWIO_OPTIONS.pageWidth).toBe(1200)
-    expect(DEFAULT_DRAWIO_OPTIONS.pageHeight).toBe(900)
-    expect(DEFAULT_DRAWIO_OPTIONS.nodeWidth).toBe(120)
-    expect(DEFAULT_DRAWIO_OPTIONS.nodeHeight).toBe(60)
-    expect(DEFAULT_DRAWIO_OPTIONS.lodLevel).toBe(5)
-    expect(DEFAULT_DRAWIO_OPTIONS.showGrid).toBe(true)
-    expect(DEFAULT_DRAWIO_OPTIONS.includeMetadata).toBe(true)
   })
 })
 

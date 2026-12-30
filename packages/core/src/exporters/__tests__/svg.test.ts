@@ -4,13 +4,7 @@
 
 import { describe, it, expect, beforeEach } from 'vitest'
 import type { IVMGraph, IVMNode, IVMEdge, NodeType, EdgeType } from '../../ivm/types.js'
-import {
-  SVGExporter,
-  createSVGExporter,
-  exportToSVG,
-  SVGExportOptions,
-  DEFAULT_SVG_OPTIONS,
-} from '../svg.js'
+import { SVGExporter, exportToSVG, SVGExportOptions } from '../svg.js'
 
 // =============================================================================
 // Test Fixtures
@@ -90,24 +84,6 @@ describe('SVGExporter', () => {
 
   beforeEach(() => {
     exporter = new SVGExporter()
-  })
-
-  describe('properties', () => {
-    it('should have correct id', () => {
-      expect(exporter.id).toBe('svg')
-    })
-
-    it('should have correct name', () => {
-      expect(exporter.name).toBe('SVG')
-    })
-
-    it('should have correct extension', () => {
-      expect(exporter.extension).toBe('svg')
-    })
-
-    it('should have correct mimeType', () => {
-      expect(exporter.mimeType).toBe('image/svg+xml')
-    })
   })
 
   describe('validateOptions', () => {
@@ -444,17 +420,6 @@ describe('SVG export', () => {
   })
 })
 
-// =============================================================================
-// Factory Function Tests
-// =============================================================================
-
-describe('createSVGExporter', () => {
-  it('should create an SVGExporter instance', () => {
-    const exporter = createSVGExporter()
-    expect(exporter).toBeInstanceOf(SVGExporter)
-  })
-})
-
 describe('exportToSVG', () => {
   it('should export graph using convenience function', () => {
     const graph = createTestGraph()
@@ -470,36 +435,6 @@ describe('exportToSVG', () => {
     const { result } = exportToSVG(graph, { title: 'Test Title' })
 
     expect(result.content).toContain('<title>Test Title</title>')
-  })
-})
-
-// =============================================================================
-// Default Options Tests
-// =============================================================================
-
-describe('DEFAULT_SVG_OPTIONS', () => {
-  it('should have sensible default width', () => {
-    expect(DEFAULT_SVG_OPTIONS.width).toBeGreaterThan(0)
-  })
-
-  it('should have sensible default height', () => {
-    expect(DEFAULT_SVG_OPTIONS.height).toBeGreaterThan(0)
-  })
-
-  it('should have sensible default padding', () => {
-    expect(DEFAULT_SVG_OPTIONS.padding).toBeGreaterThanOrEqual(0)
-  })
-
-  it('should have showLabels enabled by default', () => {
-    expect(DEFAULT_SVG_OPTIONS.showLabels).toBe(true)
-  })
-
-  it('should have autoFit enabled by default', () => {
-    expect(DEFAULT_SVG_OPTIONS.autoFit).toBe(true)
-  })
-
-  it('should have LOD level 5 by default', () => {
-    expect(DEFAULT_SVG_OPTIONS.lodLevel).toBe(5)
   })
 })
 

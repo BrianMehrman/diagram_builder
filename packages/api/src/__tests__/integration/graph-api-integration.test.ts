@@ -108,6 +108,7 @@ describe('[Integration] Graph API Endpoints', () => {
       expect(response.body).toHaveProperty('type')
       expect(response.body.type).toContain('not-found')
       expect(response.body.title).toBe('Repository not found')
+      expect(response.body).toMatchObject({ status: 404, detail: expect.any(String) })
     })
 
     it('should require authentication', async () => {
@@ -241,20 +242,6 @@ describe('[Integration] Graph API Endpoints', () => {
   })
 
   describe('RFC 7807 Error Format', () => {
-    it('should return RFC 7807 format for 404 errors', async () => {
-      vi.mocked(graphService.getFullGraph).mockResolvedValue(null)
-
-      const response = await request(app)
-        .get('/api/graph/missing')
-        .set('Authorization', `Bearer ${authToken}`)
-
-      expect(response.status).toBe(404)
-      expect(response.body).toHaveProperty('type')
-      expect(response.body).toHaveProperty('title')
-      expect(response.body).toHaveProperty('status', 404)
-      expect(response.body).toHaveProperty('detail')
-    })
-
     it('should return RFC 7807 format for 401 errors', async () => {
       const response = await request(app).get('/api/graph/test-repo')
 

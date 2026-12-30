@@ -6,4 +6,3 @@
  */
 
 export * from './graph-factory'
-export * from './viewpoint-factory'

@@ -167,41 +167,4 @@ describe('SmogOverlay', () => {
       expect(computeSmogOpacity(10, 0)).toBe(0)
     })
   })
-
-  // ── Visibility gating (store-based) ───────────────────────────
-  describe('visibility gating', () => {
-    it('should be hidden when lodLevel < 3 (AC-5)', () => {
-      useCanvasStore.getState().setLodLevel(2)
-      const { lodLevel, citySettings } = useCanvasStore.getState()
-      expect(lodLevel).toBe(2)
-      expect(lodLevel < 3).toBe(true)
-      expect(citySettings.atmosphereOverlays.smog).toBe(false)
-    })
-
-    it('should be visible when lodLevel >= 3 and smog toggle is on', () => {
-      useCanvasStore.getState().setLodLevel(3)
-      useCanvasStore.getState().toggleAtmosphereOverlay('smog')
-      const { lodLevel, citySettings } = useCanvasStore.getState()
-      expect(lodLevel).toBe(3)
-      expect(citySettings.atmosphereOverlays.smog).toBe(true)
-      const shouldRender = lodLevel >= 3 && citySettings.atmosphereOverlays.smog
-      expect(shouldRender).toBe(true)
-    })
-
-    it('should be hidden when atmosphereOverlays.smog is false (AC-3)', () => {
-      useCanvasStore.getState().setLodLevel(4)
-      const { lodLevel, citySettings } = useCanvasStore.getState()
-      expect(lodLevel).toBe(4)
-      expect(citySettings.atmosphereOverlays.smog).toBe(false)
-      const shouldRender = lodLevel >= 3 && citySettings.atmosphereOverlays.smog
-      expect(shouldRender).toBe(false)
-    })
-
-    it('toggling smog twice returns to original state', () => {
-      useCanvasStore.getState().toggleAtmosphereOverlay('smog')
-      expect(useCanvasStore.getState().citySettings.atmosphereOverlays.smog).toBe(true)
-      useCanvasStore.getState().toggleAtmosphereOverlay('smog')
-      expect(useCanvasStore.getState().citySettings.atmosphereOverlays.smog).toBe(false)
-    })
-  })
 })

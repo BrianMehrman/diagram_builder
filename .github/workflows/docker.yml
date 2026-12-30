@@ -1,6 +1,6 @@
 name: Docker Build
 
-# Builds both images, then starts them and signs in with a browser. Nothing is pushed anywhere:
+# Builds both images, then starts them and signs in through the UI's nginx. Nothing is pushed anywhere:
 # there is no registry login. To publish later, add a login step, secrets, and `push: true` on tag builds.
 on:
   push:
@@ -65,7 +65,7 @@ jobs:
 
   smoke:
     name: Start Docker Images
-    runs-on: ubuntu-24.04 # Playwright 1.57 does not support 26.04, which ubuntu-latest now uses
+    runs-on: ubuntu-latest
     timeout-minutes: 15
     needs: [build-api, build-ui]
 
@@ -94,18 +94,6 @@ jobs:
           load: true
           tags: diagram-builder-ui:ci
           cache-from: type=gha,scope=ui
-
-      - name: Setup Node.js
-        uses: actions/setup-node@v7
-        with:
-          node-version: 22.x
-          cache: 'npm'
-
-      - name: Install dependencies
-        run: npm ci
-
-      - name: Install Chromium
-        run: npx playwright install --with-deps chromium
 
       - name: Start the images and sign in
         run: ./scripts/smoke-docker.sh diagram-builder-api:ci diagram-builder-ui:ci

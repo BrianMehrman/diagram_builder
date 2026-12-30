@@ -147,21 +147,15 @@ describe('ViewpointList', () => {
     expect(onViewpointApplied).toHaveBeenCalledWith(expect.objectContaining({ id: vp.id }))
   })
 
-  it('highlights active viewpoint', () => {
-    const vp = useViewpointStore.getState().createViewpoint({
-      name: 'Test Viewpoint',
-      cameraPosition: { x: 1, y: 2, z: 3 },
-      cameraTarget: { x: 0, y: 0, z: 0 },
-    })
-
-    act(() => {
-      useViewpointStore.getState().setActiveViewpoint(vp.id)
-    })
-
+  it('marks only the active viewpoint', () => {
+    const at = { cameraPosition: { x: 1, y: 2, z: 3 }, cameraTarget: { x: 0, y: 0, z: 0 } }
+    useViewpointStore.getState().createViewpoint({ name: 'Other', ...at })
+    const active = useViewpointStore.getState().createViewpoint({ name: 'Shown now', ...at })
+    act(() => useViewpointStore.getState().setActiveViewpoint(active.id))
     const { container } = render(<ViewpointList />)
-
-    const activeElement = container.querySelector('.border-primary-500')
-    expect(activeElement).toBeDefined()
+    const marked = container.querySelectorAll('[aria-current="true"]')
+    expect(marked).toHaveLength(1)
+    expect(marked[0]).toHaveTextContent('Shown now')
   })
 
   it('deletes viewpoint on delete button click', async () => {

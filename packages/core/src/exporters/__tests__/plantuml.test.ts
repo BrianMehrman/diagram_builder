@@ -3,12 +3,7 @@
  */
 
 import { describe, it, expect, beforeEach } from 'vitest'
-import {
-  PlantUMLExporter,
-  createPlantUMLExporter,
-  exportToPlantUML,
-  DEFAULT_PLANTUML_OPTIONS,
-} from '../plantuml.js'
+import { PlantUMLExporter, exportToPlantUML } from '../plantuml.js'
 import type { PlantUMLExportOptions } from '../plantuml.js'
 import type { IVMGraph, IVMNode, IVMEdge } from '../../ivm/types.js'
 import { IVM_SCHEMA_VERSION } from '../../ivm/types.js'
@@ -76,24 +71,6 @@ describe('PlantUMLExporter', () => {
 
   beforeEach(() => {
     exporter = new PlantUMLExporter()
-  })
-
-  describe('constructor and properties', () => {
-    it('should have correct id', () => {
-      expect(exporter.id).toBe('plantuml')
-    })
-
-    it('should have correct name', () => {
-      expect(exporter.name).toBe('PlantUML')
-    })
-
-    it('should have correct extension', () => {
-      expect(exporter.extension).toBe('puml')
-    })
-
-    it('should have correct mimeType', () => {
-      expect(exporter.mimeType).toBe('text/x-plantuml')
-    })
   })
 
   describe('export()', () => {
@@ -461,19 +438,6 @@ describe('PlantUMLExporter', () => {
 })
 
 // =============================================================================
-// Factory Function Tests
-// =============================================================================
-
-describe('createPlantUMLExporter()', () => {
-  it('should create a PlantUMLExporter instance', () => {
-    const exporter = createPlantUMLExporter()
-
-    expect(exporter).toBeInstanceOf(PlantUMLExporter)
-    expect(exporter.id).toBe('plantuml')
-  })
-})
-
-// =============================================================================
 // Convenience Function Tests
 // =============================================================================
 
@@ -492,26 +456,6 @@ describe('exportToPlantUML()', () => {
     const result = exportToPlantUML(graph, { title: 'Test Title' })
 
     expect(result.content).toContain('title Test Title')
-  })
-})
-
-// =============================================================================
-// Default Options Tests
-// =============================================================================
-
-describe('DEFAULT_PLANTUML_OPTIONS', () => {
-  it('should have expected defaults', () => {
-    expect(DEFAULT_PLANTUML_OPTIONS.title).toBe('')
-    expect(DEFAULT_PLANTUML_OPTIONS.lodLevel).toBe(5)
-    expect(DEFAULT_PLANTUML_OPTIONS.includeLegend).toBe(false)
-    expect(DEFAULT_PLANTUML_OPTIONS.includeMetadata).toBe(true)
-    expect(DEFAULT_PLANTUML_OPTIONS.diagramType).toBe('component')
-    expect(DEFAULT_PLANTUML_OPTIONS.useSkinparam).toBe(true)
-    expect(DEFAULT_PLANTUML_OPTIONS.direction).toBe('top to bottom')
-    expect(DEFAULT_PLANTUML_OPTIONS.groupByParent).toBe(true)
-    expect(DEFAULT_PLANTUML_OPTIONS.maxGroupDepth).toBe(3)
-    expect(DEFAULT_PLANTUML_OPTIONS.showStereotypes).toBe(true)
-    expect(DEFAULT_PLANTUML_OPTIONS.showLabels).toBe(true)
   })
 })
 

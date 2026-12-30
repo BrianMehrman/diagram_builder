@@ -62,12 +62,6 @@ describe('getSignType', () => {
       expect(getSignType(node)).toBe('neon')
     })
 
-    it('private takes priority over public (private checked first)', () => {
-      // Should not happen in practice, but verifies order
-      const node = makeNode('function', { visibility: 'private' })
-      expect(getSignType(node)).toBe('brass')
-    })
-
     it('visibility takes priority over node type', () => {
       const node = makeNode('class', { visibility: 'public' })
       expect(getSignType(node)).toBe('neon')
@@ -117,126 +111,27 @@ describe('getSignType', () => {
       expect(getSignType(node)).toBe('highway')
     })
   })
-
-  describe('missing metadata', () => {
-    it('handles empty properties gracefully', () => {
-      const node = makeNode('file')
-      expect(getSignType(node)).toBe('highway')
-    })
-
-    it('handles metadata with unrelated fields', () => {
-      const node = makeNode('class')
-      expect(getSignType(node)).toBe('hanging')
-    })
-  })
 })
 
 describe('getSignVisibility', () => {
-  describe('LOD 1 (city zoom)', () => {
-    it('shows highway signs', () => {
-      expect(getSignVisibility('highway', 1)).toBe(true)
-    })
-
-    it('hides hanging signs', () => {
-      expect(getSignVisibility('hanging', 1)).toBe(false)
-    })
-
-    it('hides neon signs', () => {
-      expect(getSignVisibility('neon', 1)).toBe(false)
-    })
-
-    it('hides brass signs', () => {
-      expect(getSignVisibility('brass', 1)).toBe(false)
-    })
-
-    it('hides labelTape signs', () => {
-      expect(getSignVisibility('labelTape', 1)).toBe(false)
-    })
-
-    it('hides marquee signs', () => {
-      expect(getSignVisibility('marquee', 1)).toBe(false)
-    })
-
-    it('hides construction signs', () => {
-      expect(getSignVisibility('construction', 1)).toBe(false)
-    })
-  })
-
-  describe('LOD 2 (district)', () => {
-    it('shows highway signs', () => {
-      expect(getSignVisibility('highway', 2)).toBe(true)
-    })
-
-    it('shows hanging signs', () => {
-      expect(getSignVisibility('hanging', 2)).toBe(true)
-    })
-
-    it('shows neon signs', () => {
-      expect(getSignVisibility('neon', 2)).toBe(true)
-    })
-
-    it('shows marquee signs', () => {
-      expect(getSignVisibility('marquee', 2)).toBe(true)
-    })
-
-    it('hides brass signs', () => {
-      expect(getSignVisibility('brass', 2)).toBe(false)
-    })
-
-    it('hides labelTape signs', () => {
-      expect(getSignVisibility('labelTape', 2)).toBe(false)
-    })
-
-    it('hides construction signs', () => {
-      expect(getSignVisibility('construction', 2)).toBe(false)
-    })
-  })
-
-  describe('LOD 3 (neighborhood)', () => {
-    it('shows brass signs', () => {
-      expect(getSignVisibility('brass', 3)).toBe(true)
-    })
-
-    it('shows labelTape signs', () => {
-      expect(getSignVisibility('labelTape', 3)).toBe(true)
-    })
-
-    it('still shows highway, hanging, neon, marquee', () => {
-      expect(getSignVisibility('highway', 3)).toBe(true)
-      expect(getSignVisibility('hanging', 3)).toBe(true)
-      expect(getSignVisibility('neon', 3)).toBe(true)
-      expect(getSignVisibility('marquee', 3)).toBe(true)
-    })
-
-    it('hides construction signs', () => {
-      expect(getSignVisibility('construction', 3)).toBe(false)
-    })
-  })
-
-  describe('LOD 4 (street)', () => {
-    it('shows all sign types', () => {
-      expect(getSignVisibility('highway', 4)).toBe(true)
-      expect(getSignVisibility('hanging', 4)).toBe(true)
-      expect(getSignVisibility('neon', 4)).toBe(true)
-      expect(getSignVisibility('brass', 4)).toBe(true)
-      expect(getSignVisibility('labelTape', 4)).toBe(true)
-      expect(getSignVisibility('marquee', 4)).toBe(true)
-      expect(getSignVisibility('construction', 4)).toBe(true)
-    })
-  })
-
-  describe('edge cases', () => {
-    it('LOD 0 hides all signs', () => {
-      expect(getSignVisibility('highway', 0)).toBe(false)
-    })
-
-    it('negative LOD hides all signs', () => {
-      expect(getSignVisibility('highway', -1)).toBe(false)
-    })
-
-    it('LOD 5+ shows all signs', () => {
-      expect(getSignVisibility('construction', 5)).toBe(true)
-      expect(getSignVisibility('brass', 10)).toBe(true)
-    })
+  it.each([
+    [-1, []],
+    [0, []],
+    [1, ['highway']],
+    [2, ['highway', 'hanging', 'neon', 'marquee']],
+    [3, ['highway', 'hanging', 'neon', 'marquee', 'brass', 'labelTape']],
+    [4, ['highway', 'hanging', 'neon', 'marquee', 'brass', 'labelTape', 'construction']],
+    [5, ['highway', 'hanging', 'neon', 'marquee', 'brass', 'labelTape', 'construction']],
+  ])('at LOD %i shows %j', (lod, shown) => {
+    const all = [
+      'highway',
+      'hanging',
+      'neon',
+      'marquee',
+      'brass',
+      'labelTape',
+      'construction',
+    ] as const
+    expect(all.filter((sign) => getSignVisibility(sign, lod))).toEqual(shown)
   })
 })

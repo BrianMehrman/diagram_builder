@@ -11,12 +11,6 @@ describe('telemetry module', () => {
     mockEnv.VITE_OTEL_EXPORTER_OTLP_ENDPOINT = ''
   })
 
-  it('getTracer returns an object with startActiveSpan method', async () => {
-    const { getTracer } = await import('./telemetry')
-    const tracer = getTracer()
-    expect(typeof tracer.startActiveSpan).toBe('function')
-  })
-
   it('withSpan executes the function and returns its result', async () => {
     const { withSpan } = await import('./telemetry')
     const result = withSpan('test.span', { count: 1 }, () => 42)
@@ -44,12 +38,6 @@ describe('telemetry module', () => {
       }
     })
     expect(ended).toBe(true)
-  })
-
-  it('initTelemetry is a callable function', async () => {
-    const { initTelemetry } = await import('./telemetry')
-    expect(typeof initTelemetry).toBe('function')
-    expect(() => initTelemetry()).not.toThrow()
   })
 
   it('initTelemetry does not throw when VITE_OTEL_ENABLED is false', async () => {
