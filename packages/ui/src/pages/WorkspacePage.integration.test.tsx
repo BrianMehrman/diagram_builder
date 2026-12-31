@@ -3,6 +3,7 @@ import { render, waitFor, act, renderHook, fireEvent } from '@testing-library/re
 import { MemoryRouter, Route, Routes, Link } from 'react-router'
 import { WorkspacePage } from './WorkspacePage'
 import { useCanvasStore } from '../features/canvas/store'
+import { useEdgeFilterStore } from '../features/canvas/edgeFilterStore'
 import { useLayout } from '../features/canvas/layouts'
 import * as endpoints from '../shared/api/endpoints'
 import { useCollaboration } from '../features/collaboration'
@@ -508,6 +509,77 @@ describe('the last click on a codebase wins', () => {
       (repo: string) =>
         placementGates[repo]?.promise ?? Promise.resolve({ own: null, previous: null })
     )
+  })
+
+  describe('the path of the edge filter', () => {
+    const filters = () => useEdgeFilterStore.getState()
+    const forget = () => {
+      filters().resetFilter()
+      useEdgeFilterStore.setState({ shownCodebaseId: null })
+    }
+    beforeEach(forget)
+    afterEach(forget)
+
+    it('stays through the first load', async () => {
+      filters().setPath('packages/api')
+      await renderLoaded()
+      expect(filters().filter.path).toBe('packages/api')
+    })
+
+    it('is cleared when another codebase is opened, and the rest stays', async () => {
+      await renderLoaded()
+      act(() => {
+        filters().setPath('packages/api')
+        filters().toggleHideTests()
+        filters().toggleKind('calls')
+      })
+
+      click('b')
+      await settle()
+
+      expect(shownRepo()).toBe('file:repo-b')
+      expect(filters().filter.path).toBe('')
+      expect(filters().filter.hideTests).toBe(true)
+      expect(filters().filter.kinds.calls).toBe(false)
+    })
+
+    it('stays when the codebase on screen is opened again', async () => {
+      await renderLoaded()
+      act(() => filters().setPath('packages/api'))
+
+      click('a')
+      await settle()
+
+      expect(filters().filter.path).toBe('packages/api')
+    })
+
+    it('is cleared when another codebase is opened after the page was left', async () => {
+      const first = await renderLoaded()
+      act(() => filters().setPath('packages/api'))
+      first.unmount()
+      vi.mocked(endpoints.codebases.list).mockResolvedValue(listOf(codebase('b')))
+      useCanvasStore.setState({ parseResult: null, resolver: null })
+
+      render(
+        <MemoryRouter initialEntries={['/workspace/ws-2']}>
+          <Routes>
+            <Route path="/workspace/:id" element={<WorkspacePage />} />
+          </Routes>
+        </MemoryRouter>
+      )
+      await waitFor(() => expect(shownRepo()).toBe('file:repo-b'))
+
+      expect(filters().filter.path).toBe('')
+    })
+
+    it('is cleared when another workspace is opened', async () => {
+      const view = await renderLoaded()
+      act(() => filters().setPath('packages/api'))
+
+      fireEvent.click(view.getByText('go-ws-2'))
+
+      await waitFor(() => expect(filters().filter.path).toBe(''))
+    })
   })
 
   it('shows B when A answers after B', async () => {

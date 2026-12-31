@@ -3,7 +3,7 @@
  * that is switched off, and draw it again when it is switched on.
  */
 
-import { act } from 'react'
+import { act, Profiler } from 'react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { createRoot, extend, type ReconcilerRoot } from '@react-three/fiber'
 import * as THREE from 'three'
@@ -99,4 +99,71 @@ describe.each(Object.values(skins))('edge filter: $id', (skin) => {
       expect(await corners(skin)).toBe(all)
     }
   )
+
+  it('keeps only the edges that touch the path, without moving a building', async () => {
+    const { nodes, edges } = conformanceGraph
+    const touching = createGraph(
+      nodes,
+      edges.filter(({ target }) => target !== 'lodash')
+    )
+    const expected = await cornersOf(skin, touching)
+    const all = await cornersOf(skin, conformanceGraph)
+    expect(expected).toBeLessThan(all)
+
+    const { layoutPositions, camera } = store()
+    act(() => useEdgeFilterStore.getState().setPath('src/beta'))
+    expect(await corners(skin)).toBe(expected)
+    expect(store().layoutPositions).toBe(layoutPositions)
+    expect(store().camera).toBe(camera)
+
+    act(() => useEdgeFilterStore.getState().setPath(''))
+    expect(await corners(skin)).toBe(all)
+  })
+
+  it('hides the edges of test files, and shows them again', async () => {
+    const { nodes, edges } = conformanceGraph
+    const withTests = createGraph(
+      nodes.map((node) =>
+        node.metadata.path === 'src/beta/b.ts'
+          ? { ...node, metadata: { ...node.metadata, path: 'src/beta/b.test.ts' } }
+          : node
+      ),
+      edges
+    )
+    const expected = await cornersOf(
+      skin,
+      createGraph(
+        withTests.nodes,
+        edges.filter(({ target }) => target === 'lodash')
+      )
+    )
+    const all = await cornersOf(skin, withTests)
+    expect(expected).toBeLessThan(all)
+
+    act(() => useEdgeFilterStore.getState().toggleHideTests())
+    expect(await corners(skin)).toBe(expected)
+    act(() => useEdgeFilterStore.getState().toggleHideTests())
+    expect(await corners(skin)).toBe(all)
+  })
+
+  it('does not draw the buildings again while the edge filter changes', async () => {
+    await act(async () => store().setParseResult(toParseResult(conformanceGraph)))
+    const onRender = vi.fn()
+    function Structures() {
+      const { graph } = useCityLayout()
+      return (
+        <Profiler id="structures" onRender={onRender}>
+          <skin.Structures graph={graph} />
+        </Profiler>
+      )
+    }
+    await drawIn(root, <Structures />)
+    expect(onRender).toHaveBeenCalled()
+    onRender.mockClear()
+
+    act(() => useEdgeFilterStore.getState().setPath('src/beta'))
+    act(() => useEdgeFilterStore.getState().toggleHideTests())
+
+    expect(onRender).not.toHaveBeenCalled()
+  })
 })

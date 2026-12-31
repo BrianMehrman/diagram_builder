@@ -1,17 +1,30 @@
 /** Which edges are shown: the rule, without React */
 
-import type { IVMEdge } from '../../shared/types'
+import { nodePath } from './layout/engines/layoutKeys'
+import type { IVMEdge, IVMGraph } from '../../shared/types'
 
 export type EdgeKind = 'calls' | 'imports' | 'inheritance'
 
 export interface EdgeFilter {
   /** True: edges of this kind are shown */
   kinds: Record<EdgeKind, boolean>
+  /** Only edges with an end whose path contains this text; '' for everywhere */
+  path: string
+  /** True: no edge with an end in a test file */
+  hideTests: boolean
+}
+
+/** What the rule needs to know about the graph, beside the edge itself */
+export interface FilterContext {
+  /** Path below the root of the repository, by node id */
+  paths: ReadonlyMap<string, string>
 }
 
 /** The filter that hides nothing */
 export const DEFAULT_FILTER: EdgeFilter = {
   kinds: { calls: true, imports: true, inheritance: true },
+  path: '',
+  hideTests: false,
 }
 
 /** The types of edge the city draws */
@@ -37,9 +50,47 @@ export function edgeKind(type: IVMEdge['type']): EdgeKind | null {
   return KIND_OF_TYPE[type] ?? null
 }
 
-export function passesEdgeFilter(edge: Pick<IVMEdge, 'type'>, filter: EdgeFilter): boolean {
+const TEST_PATHS = [
+  /\.(test|spec)\.[^./]+$/,
+  /(^|\/)(__tests__|test|tests)\//,
+  /(^|\/)test_[^/]*\.py$/,
+  /_test\.(py|go)$/,
+]
+
+/** For a path below the root of the repository: the folders above it say nothing */
+export function isTestPath(path: string): boolean {
+  return TEST_PATHS.some((pattern) => pattern.test(path))
+}
+
+type FilterGraph = Pick<IVMGraph, 'nodes' | 'metadata'>
+
+const contexts = new WeakMap<FilterGraph, FilterContext>()
+
+/** The context of a graph, built once per graph object */
+export function filterContext(graph: FilterGraph | undefined): FilterContext {
+  if (!graph) return { paths: new Map() }
+  let context = contexts.get(graph)
+  if (!context) {
+    const { rootPath } = graph.metadata
+    context = { paths: new Map(graph.nodes.map((node) => [node.id, nodePath(node, rootPath)])) }
+    contexts.set(graph, context)
+  }
+  return context
+}
+
+/** True when every part of the filter lets the edge through */
+export function passesEdgeFilter(
+  edge: Pick<IVMEdge, 'type' | 'source' | 'target'>,
+  filter: EdgeFilter,
+  { paths }: FilterContext
+): boolean {
   const kind = edgeKind(edge.type)
-  return kind === null || filter.kinds[kind]
+  if (kind !== null && !filter.kinds[kind]) return false
+  const source = paths.get(edge.source) ?? ''
+  const target = paths.get(edge.target) ?? ''
+  if (filter.hideTests && (isTestPath(source) || isTestPath(target))) return false
+  const text = filter.path.trim().toLowerCase()
+  return !text || source.toLowerCase().includes(text) || target.toLowerCase().includes(text)
 }
 
 function isSameValue(value: unknown, other: unknown): boolean {
@@ -50,10 +101,15 @@ function isSameValue(value: unknown, other: unknown): boolean {
 }
 
 export function isDefaultFilter(filter: EdgeFilter): boolean {
-  return isSameValue(filter, DEFAULT_FILTER)
+  return isSameValue({ ...filter, path: filter.path.trim() }, DEFAULT_FILTER)
 }
 
 export type EdgeCounts = Record<EdgeKind, { total: number; passing: number }>
+
+/** Whether an edge of the graph is a connection the city can draw */
+export function isCounted({ type, source, target }: Pick<IVMEdge, 'type' | 'source' | 'target'>) {
+  return DRAWN_EDGE_TYPES.has(type) && source !== target
+}
 
 /**
  * How many connections of each kind the codebase has, and how many the filter lets through.
@@ -61,7 +117,8 @@ export type EdgeCounts = Record<EdgeKind, { total: number; passing: number }>
  */
 export function edgeCounts(
   graph: { edges: Array<Pick<IVMEdge, 'type' | 'source' | 'target'>> },
-  filter: EdgeFilter
+  filter: EdgeFilter,
+  context: FilterContext
 ): EdgeCounts {
   const counts: EdgeCounts = {
     calls: { total: 0, passing: 0 },
@@ -70,9 +127,9 @@ export function edgeCounts(
   }
   for (const edge of graph.edges) {
     const kind = edgeKind(edge.type)
-    if (kind === null || !DRAWN_EDGE_TYPES.has(edge.type) || edge.source === edge.target) continue
+    if (kind === null || !isCounted(edge)) continue
     counts[kind].total += 1
-    if (passesEdgeFilter(edge, filter)) counts[kind].passing += 1
+    if (passesEdgeFilter(edge, filter, context)) counts[kind].passing += 1
   }
   return counts
 }

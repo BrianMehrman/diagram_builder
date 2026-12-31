@@ -197,6 +197,15 @@ describe('useOverheadEdges with a chosen connection', () => {
     expect(drawn(result.current)).toEqual({ [trioSingle.id]: 'highlighted' })
   })
 
+  it('draws the chosen call also when the path of the filter hides it', () => {
+    const { result } = renderHook(() => useOverheadEdges(symbolGraph))
+    act(() => useEdgeFilterStore.getState().setPath('no/such/folder'))
+    expect(drawn(result.current)).toEqual({})
+    choose(openToOnly)
+
+    expect(drawn(result.current)).toEqual({ [trioSingle.id]: 'highlighted' })
+  })
+
   it('looks as before when another connection is chosen or the choice ends', () => {
     const { result } = renderHook(() => useOverheadEdges(symbolGraph))
     choose(openToOnly)

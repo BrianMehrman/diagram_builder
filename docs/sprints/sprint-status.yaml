@@ -309,7 +309,7 @@ development_status:
   15-1-one-edge-filter: review  # Switches for calls, imports and inheritance, one rule for both skins, also for the selected node
   15-2-see-and-clear-filter: review  # How many connections pass, and a chip that clears the filter
   15-3-connection-direction: not-started  # Only what the selected node uses, or only what uses it
-  15-4-path-and-test-filter: in-progress  # Only connections that touch a path; hide test files
+  15-4-path-and-test-filter: review  # Only connections that touch a path; hide test files
   15-5-hide-uncertain-calls: not-started  # Hide calls matched by name only
   15-6-narrow-filter-from-afar: not-started  # At most 100 calls left by a path filter show from LOD 2 (owner decision D7)
   # Epic 15-B: Search

@@ -28,6 +28,13 @@ describe('the connection filter chip', () => {
     expect(chip()).toHaveTextContent('3 of 5 connections · Clear')
   })
 
+  it('counts with the path and the test files of the filter', () => {
+    act(() => filters().setPath('src/beta'))
+    expect(chip()).toHaveTextContent('4 of 5 connections')
+    act(() => filters().setPath('lodash'))
+    expect(chip()).toHaveTextContent('1 of 5 connections')
+  })
+
   it('announces a change of the number', () => {
     const status = screen.getByRole('status')
     act(() => filters().toggleKind('imports'))

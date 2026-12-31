@@ -1,9 +1,9 @@
-import { useCallback } from 'react'
-import { passesEdgeFilter } from '../edgeFilter'
+import { useCallback, useMemo } from 'react'
+import { filterContext, passesEdgeFilter, type FilterContext } from '../edgeFilter'
 import { useEdgeFilterStore } from '../edgeFilterStore'
 import { useCanvasStore } from '../store'
 import { resolveFocusNodeId } from './useFocusNodeId'
-import type { IVMEdge } from '../../../shared/types'
+import type { IVMEdge, IVMGraph } from '../../../shared/types'
 
 /**
  * Whether a drawn edge is the line of the chosen connection. The city draws a method as its
@@ -23,15 +23,21 @@ export function useIsChosenEdge(): (edge: IVMEdge) => boolean {
   )
 }
 
+/** What the rule needs beside the filter, for the drawn edges and the counts alike */
+export function useFilterContext(graph: IVMGraph | undefined): FilterContext {
+  return useMemo(() => filterContext(graph), [graph])
+}
+
 /**
- * The test for one edge; the same function while the filter and the choice stay the same.
- * The chosen connection passes, whatever the filter hides.
+ * The test for one edge of the graph; the same function while the graph, the filter and the
+ * choice stay the same. The chosen connection passes, whatever the filter hides.
  */
-export function useEdgeFilter(): (edge: IVMEdge) => boolean {
+export function useEdgeFilter(graph: IVMGraph): (edge: IVMEdge) => boolean {
   const filter = useEdgeFilterStore((s) => s.filter)
+  const context = useFilterContext(graph)
   const isChosen = useIsChosenEdge()
   return useCallback(
-    (edge: IVMEdge) => isChosen(edge) || passesEdgeFilter(edge, filter),
-    [filter, isChosen]
+    (edge: IVMEdge) => isChosen(edge) || passesEdgeFilter(edge, filter, context),
+    [filter, context, isChosen]
   )
 }

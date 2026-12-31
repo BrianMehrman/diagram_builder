@@ -48,7 +48,7 @@ export function useOverheadEdges(graph: IVMGraph): OverheadEdges {
   const { positions, districts } = useCityLayout()
   const { visibleEdges, nodeMap } = useCityFiltering(graph, positions, districts)
 
-  const passesFilter = useEdgeFilter()
+  const passesFilter = useEdgeFilter(graph)
   const filteredEdges = useMemo(
     () => visibleEdges.filter(passesFilter),
     [visibleEdges, passesFilter]

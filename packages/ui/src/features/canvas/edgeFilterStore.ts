@@ -18,18 +18,44 @@ interface EdgeFilterState {
   filter: EdgeFilter
   /** Not a part of the filter: it ends with the selection of its source */
   chosen: ChosenConnection | null
+  /** Counts the settings of the path from any side, so that its text field can follow them */
+  pathRevision: number
+  /** The codebase the path was set for */
+  shownCodebaseId: string | null
   chooseConnection: (chosen: ChosenConnection | null) => void
   toggleKind: (kind: EdgeKind) => void
+  setPath: (path: string) => void
+  toggleHideTests: () => void
+  /** A path belongs to one codebase: another one clears it, the first one keeps it */
+  showCodebase: (codebaseId: string) => void
   resetFilter: () => void
 }
+
+const withPath = ({ filter, pathRevision }: EdgeFilterState, path: string) => ({
+  filter: { ...filter, path },
+  pathRevision: pathRevision + 1,
+})
 
 export const useEdgeFilterStore = create<EdgeFilterState>((set) => ({
   filter: DEFAULT_FILTER,
   chosen: null,
+  pathRevision: 0,
+  shownCodebaseId: null,
   chooseConnection: (chosen) => set({ chosen }),
   toggleKind: (kind) =>
     set(({ filter }) => ({
       filter: { ...filter, kinds: { ...filter.kinds, [kind]: !filter.kinds[kind] } },
     })),
-  resetFilter: () => set({ filter: DEFAULT_FILTER }),
+  setPath: (path) => set((state) => withPath(state, path)),
+  toggleHideTests: () =>
+    set(({ filter }) => ({ filter: { ...filter, hideTests: !filter.hideTests } })),
+  showCodebase: (codebaseId) =>
+    set((state) => ({
+      ...(state.shownCodebaseId !== null &&
+        state.shownCodebaseId !== codebaseId &&
+        withPath(state, '')),
+      shownCodebaseId: codebaseId,
+    })),
+  resetFilter: () =>
+    set(({ pathRevision }) => ({ filter: DEFAULT_FILTER, pathRevision: pathRevision + 1 })),
 }))

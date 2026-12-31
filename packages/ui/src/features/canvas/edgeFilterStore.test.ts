@@ -1,5 +1,6 @@
 import { beforeEach, describe, expect, it } from 'vitest'
 import { useEdgeFilterStore } from './edgeFilterStore'
+import { isDefaultFilter } from './edgeFilter'
 
 const store = () => useEdgeFilterStore.getState()
 
@@ -29,5 +30,30 @@ describe('useEdgeFilterStore', () => {
     store().toggleKind('inheritance')
     store().resetFilter()
     expect(store().filter.kinds).toEqual({ calls: true, imports: true, inheritance: true })
+  })
+})
+
+describe('useEdgeFilterStore path and test files', () => {
+  beforeEach(() => store().resetFilter())
+
+  it('starts with no path, and test files shown', () => {
+    expect(store().filter).toMatchObject({ path: '', hideTests: false })
+  })
+
+  it('keeps the path and the switch for test files apart from the kinds', () => {
+    store().toggleKind('calls')
+    store().setPath('packages/api')
+    store().toggleHideTests()
+    expect(store().filter).toMatchObject({ path: 'packages/api', hideTests: true })
+    expect(store().filter.kinds.calls).toBe(false)
+    store().setPath('')
+    expect(store().filter).toMatchObject({ path: '', hideTests: true })
+    store().resetFilter()
+    expect(store().filter).toMatchObject({ path: '', hideTests: false })
+  })
+
+  it('takes a path of spaces only for no filter', () => {
+    store().setPath('   ')
+    expect(isDefaultFilter(store().filter)).toBe(true)
   })
 })

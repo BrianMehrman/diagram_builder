@@ -1,17 +1,27 @@
 import { describe, expect, it } from 'vitest'
 import {
+  DEFAULT_FILTER,
   edgeCounts,
   edgeKind,
+  filterContext,
   isDefaultFilter,
+  isTestPath,
   passesEdgeFilter,
   type EdgeFilter,
   type EdgeKind,
 } from './edgeFilter'
 import { useEdgeFilterStore } from './edgeFilterStore'
-import type { IVMEdge } from '../../shared/types'
+import { createGraph } from './skins/conformanceFixtures'
+import type { IVMEdge, IVMNode } from '../../shared/types'
 
-const ALL: EdgeFilter = { kinds: { calls: true, imports: true, inheritance: true } }
-const without = (kind: EdgeKind): EdgeFilter => ({ kinds: { ...ALL.kinds, [kind]: false } })
+const ALL: EdgeFilter = DEFAULT_FILTER
+const without = (kind: EdgeKind): EdgeFilter => ({
+  ...ALL,
+  kinds: { ...ALL.kinds, [kind]: false },
+})
+const NO_PATHS = { paths: new Map<string, string>() }
+const passes = (type: IVMEdge['type'], filter: EdgeFilter) =>
+  passesEdgeFilter({ type, source: 'a', target: 'b' }, filter, NO_PATHS)
 
 describe.each<[IVMEdge['type'], EdgeKind]>([
   ['calls', 'calls'],
@@ -26,16 +36,19 @@ describe.each<[IVMEdge['type'], EdgeKind]>([
   })
 
   it('passes while its kind is on, and not when it is off', () => {
-    expect(passesEdgeFilter({ type }, ALL)).toBe(true)
-    expect(passesEdgeFilter({ type }, without(kind))).toBe(false)
+    expect(passes(type, ALL)).toBe(true)
+    expect(passes(type, without(kind))).toBe(false)
   })
 })
 
 describe('an edge of none of the kinds', () => {
   it('passes, also with every kind off', () => {
-    const none: EdgeFilter = { kinds: { calls: false, imports: false, inheritance: false } }
+    const none: EdgeFilter = {
+      ...ALL,
+      kinds: { calls: false, imports: false, inheritance: false },
+    }
     expect(edgeKind('contains')).toBeNull()
-    expect(passesEdgeFilter({ type: 'contains' }, none)).toBe(true)
+    expect(passes('contains', none)).toBe(true)
   })
 })
 
@@ -53,7 +66,7 @@ describe('edgeCounts', () => {
   }
 
   it('counts, per kind, the edges the city can draw', () => {
-    expect(edgeCounts(graph, ALL)).toEqual({
+    expect(edgeCounts(graph, ALL, NO_PATHS)).toEqual({
       calls: { total: 2, passing: 2 },
       imports: { total: 1, passing: 1 },
       inheritance: { total: 0, passing: 0 },
@@ -61,7 +74,7 @@ describe('edgeCounts', () => {
   })
 
   it('counts what the filter lets through', () => {
-    expect(edgeCounts(graph, without('calls'))).toMatchObject({
+    expect(edgeCounts(graph, without('calls'), NO_PATHS)).toMatchObject({
       calls: { total: 2, passing: 0 },
       imports: { total: 1, passing: 1 },
     })
@@ -78,5 +91,105 @@ describe('isDefaultFilter', () => {
     expect(isDefaultFilter(store().filter)).toBe(true)
     store().resetFilter()
     expect(isDefaultFilter(store().filter)).toBe(true)
+  })
+})
+
+describe('isTestPath', () => {
+  it.each([
+    'src/a.test.ts',
+    'src/a.spec.tsx',
+    'src/__tests__/a.ts',
+    'tests/e2e/a.ts',
+    'src/test/a.ts',
+    'pkg/a_test.go',
+    'test_a.py',
+    'pkg/a_test.py',
+  ])('knows %s as a test file', (path) => {
+    expect(isTestPath(path)).toBe(true)
+  })
+
+  it.each([
+    'src/latest.ts',
+    'src/contest/a.ts',
+    'src/testing.ts',
+    'src/test.ts',
+    'src/latest_news.py',
+    'src/attest_a.py',
+    '@playwright/test',
+    'vitest',
+  ])('does not take %s for a test file', (path) => {
+    expect(isTestPath(path)).toBe(false)
+  })
+})
+
+describe('filtering by path and test files', () => {
+  // The root itself has the texts of the filters in it
+  const ROOT = '/home/api/tests/repo'
+  const node = (id: string, path: string): IVMNode => ({
+    id,
+    type: 'file',
+    lod: 3,
+    position: { x: 0, y: 0, z: 0 },
+    metadata: { label: id, path, properties: {} },
+  })
+  const graph = createGraph(
+    [
+      node('api', `${ROOT}/packages/api/src/server.ts`),
+      node('ui', `${ROOT}/packages/ui/src/App.tsx`),
+      node('uiTest', `${ROOT}/packages/ui/src/App.test.tsx`),
+      node('react', 'react'),
+    ],
+    []
+  )
+  graph.metadata.rootPath = ROOT
+  const context = filterContext(graph)
+
+  const passesBetween = (source: string, target: string, filter: Partial<EdgeFilter>) =>
+    passesEdgeFilter({ type: 'imports', source, target }, { ...ALL, ...filter }, context)
+
+  it.each([
+    ['api', 'ui', true],
+    ['ui', 'api', true],
+    ['ui', 'uiTest', false],
+  ])('keeps %s -> %s with packages/api: %s', (source, target, expected) => {
+    expect(passesBetween(source, target, { path: 'packages/api' })).toBe(expected)
+  })
+
+  it('ignores case, and spaces at both ends of the text', () => {
+    expect(passesBetween('api', 'ui', { path: '  Packages/API ' })).toBe(true)
+    expect(passesBetween('ui', 'uiTest', { path: 'app.TSX' })).toBe(true)
+  })
+
+  it('finds an external library by its name', () => {
+    expect(passesBetween('ui', 'react', { path: 'react' })).toBe(true)
+  })
+
+  it('never matches the folders above the root', () => {
+    expect(passesBetween('api', 'ui', { path: 'home' })).toBe(false)
+    expect(passesBetween('api', 'ui', { path: 'tests/repo' })).toBe(false)
+  })
+
+  it('hides an edge with a test file at either end', () => {
+    expect(passesBetween('ui', 'uiTest', { hideTests: true })).toBe(false)
+    expect(passesBetween('uiTest', 'ui', { hideTests: true })).toBe(false)
+    expect(passesBetween('api', 'ui', { hideTests: true })).toBe(true)
+  })
+
+  it('wants every part of the filter to pass', () => {
+    const filter = { path: 'packages/ui', hideTests: true, kinds: without('imports').kinds }
+    expect(passesBetween('api', 'ui', filter)).toBe(false)
+    expect(passesBetween('api', 'ui', { ...filter, kinds: ALL.kinds })).toBe(true)
+  })
+
+  it('counts with the same rule', () => {
+    const edges = [
+      { type: 'imports' as const, source: 'ui', target: 'api' },
+      { type: 'imports' as const, source: 'ui', target: 'react' },
+      { type: 'calls' as const, source: 'uiTest', target: 'api' },
+    ]
+    expect(edgeCounts({ edges }, { ...ALL, path: 'api', hideTests: true }, context)).toMatchObject({
+      imports: { total: 2, passing: 1 },
+      calls: { total: 1, passing: 0 },
+    })
   })
 })

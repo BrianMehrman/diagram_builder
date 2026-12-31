@@ -21,7 +21,7 @@ import type { IVMGraph } from '../../../../shared/types'
 export function useUndergroundEdges(graph: IVMGraph): Pipe[] {
   const undergroundVisible = useCanvasStore((s) => s.citySettings.undergroundVisible)
   const externalPipesVisible = useCanvasStore((s) => s.citySettings.externalPipesVisible)
-  const passesFilter = useEdgeFilter()
+  const passesFilter = useEdgeFilter(graph)
   const focusNodeId = useFocusNodeId()
 
   const { positions, districts } = useCityLayout()

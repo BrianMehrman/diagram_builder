@@ -1,7 +1,8 @@
 /**
  * EdgeTierControls Component
  *
- * One switch each for calls, imports and inheritance, and a prominent transit map mode button.
+ * One switch each for calls, imports and inheritance, a path field, a switch for test files,
+ * and a prominent transit map mode button.
  * Only rendered in city view mode.
  */
 
@@ -10,6 +11,7 @@ import { useEdgeFilterStore } from '../edgeFilterStore'
 import { isDefaultFilter, type EdgeKind } from '../edgeFilter'
 import { useEdgeCounts } from '../hooks/useEdgeCounts'
 import { useSkin } from '../skins'
+import { PathFilterField } from './PathFilterField'
 
 interface EdgeKindOption {
   key: EdgeKind
@@ -30,6 +32,8 @@ const EDGE_KIND_OPTIONS: EdgeKindOption[] = [
 export function EdgeTierControls() {
   const shownKinds = useEdgeFilterStore((s) => s.filter.kinds)
   const toggleKind = useEdgeFilterStore((s) => s.toggleKind)
+  const hideTests = useEdgeFilterStore((s) => s.filter.hideTests)
+  const toggleHideTests = useEdgeFilterStore((s) => s.toggleHideTests)
   const isFiltered = useEdgeFilterStore((s) => !isDefaultFilter(s.filter))
   const resetFilter = useEdgeFilterStore((s) => s.resetFilter)
   const counts = useEdgeCounts()
@@ -62,6 +66,16 @@ export function EdgeTierControls() {
           </label>
         ))}
         <p className="px-2 text-xs text-gray-500">Imports and inheritance run underground.</p>
+        <PathFilterField />
+        <label className="flex items-center gap-2 px-2 py-1 rounded hover:bg-gray-700 cursor-pointer">
+          <input
+            type="checkbox"
+            checked={hideTests}
+            onChange={toggleHideTests}
+            className="w-3.5 h-3.5 rounded border-gray-600 bg-gray-700 text-blue-500 focus:ring-blue-500 focus:ring-offset-0 cursor-pointer"
+          />
+          <span className="text-xs text-gray-200">Hide test files</span>
+        </label>
         {isFiltered && (
           <button
             type="button"
