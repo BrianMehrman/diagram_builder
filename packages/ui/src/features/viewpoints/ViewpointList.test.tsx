@@ -9,12 +9,15 @@ import { act } from 'react'
 import { ViewpointList } from './ViewpointList'
 import { useViewpointStore } from './store'
 import { useCanvasStore } from '../canvas/store'
+import { useEdgeFilterStore } from '../canvas/edgeFilterStore'
+import { DEFAULT_FILTER } from '../canvas/edgeFilter'
 import { useToastStore } from '../feedback/toastStore'
 
 describe('ViewpointList', () => {
   beforeEach(() => {
     useViewpointStore.getState().reset()
     useCanvasStore.getState().reset()
+    useEdgeFilterStore.setState(useEdgeFilterStore.getInitialState(), true)
     useToastStore.getState().clearAllToasts()
   })
 
@@ -110,6 +113,42 @@ describe('ViewpointList', () => {
     expect(camera.position).toEqual({ x: 10, y: 20, z: 30 })
     expect(camera.target).toEqual({ x: 5, y: 5, z: 5 })
     expect(useCanvasStore.getState().lodLevel).toBe(3)
+  })
+
+  it('brings the edge filter back when a viewpoint is applied', async () => {
+    const user = userEvent.setup()
+    const edges = { ...DEFAULT_FILTER, path: 'src/api', direction: 'in' as const }
+    useViewpointStore.getState().createViewpoint({
+      name: 'Filtered',
+      cameraPosition: { x: 1, y: 2, z: 3 },
+      cameraTarget: { x: 0, y: 0, z: 0 },
+      filters: { edges },
+    })
+    useEdgeFilterStore.getState().showCodebase('shown')
+    render(<ViewpointList />)
+
+    await user.click(screen.getByTitle('Apply viewpoint'))
+
+    expect(useEdgeFilterStore.getState().filter).toEqual(edges)
+    // It is the path of the codebase on screen, so another codebase clears it
+    act(() => useEdgeFilterStore.getState().showCodebase('other'))
+    expect(useEdgeFilterStore.getState().filter.path).toBe('')
+  })
+
+  it('leaves the edge filter alone for a viewpoint without one', async () => {
+    const user = userEvent.setup()
+    useViewpointStore.getState().createViewpoint({
+      name: 'Older',
+      cameraPosition: { x: 1, y: 2, z: 3 },
+      cameraTarget: { x: 0, y: 0, z: 0 },
+      filters: { lodLevel: 2 },
+    })
+    useEdgeFilterStore.getState().setPath('mine')
+    render(<ViewpointList />)
+
+    await user.click(screen.getByTitle('Apply viewpoint'))
+
+    expect(useEdgeFilterStore.getState().filter.path).toBe('mine')
   })
 
   it('sets active viewpoint on apply', async () => {

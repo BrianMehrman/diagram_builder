@@ -6,6 +6,7 @@
 
 import { useState } from 'react'
 import { useCanvasStore } from '../canvas/store'
+import { useEdgeFilterStore } from '../canvas/edgeFilterStore'
 import { useViewpointStore } from './store'
 
 interface ViewpointCreatorProps {
@@ -48,6 +49,7 @@ export function ViewpointCreator({
       cameraTarget: target,
       filters: {
         lodLevel,
+        edges: useEdgeFilterStore.getState().filter,
       },
       ...(description.trim() && { description: description.trim() }),
     }

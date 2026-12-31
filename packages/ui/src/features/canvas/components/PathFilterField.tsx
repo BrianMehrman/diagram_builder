@@ -6,6 +6,7 @@
  */
 
 import { useEffect, useRef, useState } from 'react'
+import { MAX_PATH_LENGTH } from '../edgeFilterParams'
 import { useEdgeFilterStore } from '../edgeFilterStore'
 import { usePathMatchesNothing } from '../hooks/useEdgeCounts'
 
@@ -41,6 +42,7 @@ export function PathFilterField() {
       <input
         type="text"
         value={text}
+        maxLength={MAX_PATH_LENGTH}
         onChange={(event) => type(event.target.value)}
         placeholder="Path, e.g. packages/api"
         aria-label="Filter connections by path"

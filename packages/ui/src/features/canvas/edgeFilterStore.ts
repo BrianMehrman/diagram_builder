@@ -28,15 +28,23 @@ interface EdgeFilterState {
   toggleHideTests: () => void
   toggleHideUncertain: () => void
   setDirection: (direction: EdgeDirection) => void
+  /** The whole filter, for the codebase on screen */
+  setFilter: (filter: EdgeFilter) => void
+  /** The filter of a link: its path belongs to the codebase that the link loads next */
+  openLinkedFilter: (filter: EdgeFilter) => void
   /** A path belongs to one codebase: another one clears it, the first one keeps it */
   showCodebase: (codebaseId: string) => void
   resetFilter: () => void
 }
 
-const withPath = ({ filter, pathRevision }: EdgeFilterState, path: string) => ({
-  filter: { ...filter, path },
+/** For every setting of the path from outside its text field */
+const withFilter = ({ pathRevision }: EdgeFilterState, filter: EdgeFilter) => ({
+  filter,
   pathRevision: pathRevision + 1,
 })
+
+const withPath = (state: EdgeFilterState, path: string) =>
+  withFilter(state, { ...state.filter, path })
 
 export const useEdgeFilterStore = create<EdgeFilterState>((set) => ({
   filter: DEFAULT_FILTER,
@@ -54,6 +62,9 @@ export const useEdgeFilterStore = create<EdgeFilterState>((set) => ({
   toggleHideUncertain: () =>
     set(({ filter }) => ({ filter: { ...filter, hideUncertain: !filter.hideUncertain } })),
   setDirection: (direction) => set(({ filter }) => ({ filter: { ...filter, direction } })),
+  setFilter: (filter) => set((state) => withFilter(state, filter)),
+  openLinkedFilter: (filter) =>
+    set((state) => ({ ...withFilter(state, filter), shownCodebaseId: null })),
   showCodebase: (codebaseId) =>
     set((state) => ({
       ...(state.shownCodebaseId !== null &&
@@ -61,6 +72,5 @@ export const useEdgeFilterStore = create<EdgeFilterState>((set) => ({
         withPath(state, '')),
       shownCodebaseId: codebaseId,
     })),
-  resetFilter: () =>
-    set(({ pathRevision }) => ({ filter: DEFAULT_FILTER, pathRevision: pathRevision + 1 })),
+  resetFilter: () => set((state) => withFilter(state, DEFAULT_FILTER)),
 }))

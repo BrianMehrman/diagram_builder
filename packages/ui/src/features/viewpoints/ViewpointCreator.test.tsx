@@ -9,11 +9,14 @@ import { act } from 'react'
 import { ViewpointCreator } from './ViewpointCreator'
 import { useViewpointStore } from './store'
 import { useCanvasStore } from '../canvas/store'
+import { useEdgeFilterStore } from '../canvas/edgeFilterStore'
+import { DEFAULT_FILTER } from '../canvas/edgeFilter'
 
 describe('ViewpointCreator', () => {
   beforeEach(() => {
     useViewpointStore.getState().reset()
     useCanvasStore.getState().reset()
+    useEdgeFilterStore.setState(useEdgeFilterStore.getInitialState(), true)
   })
 
   it('renders create button initially', () => {
@@ -231,5 +234,20 @@ describe('ViewpointCreator', () => {
 
     const viewpoints = useViewpointStore.getState().viewpoints
     expect(viewpoints[0].name).toBe('Test Viewpoint')
+  })
+
+  it('saves the edge filter with the viewpoint, also the default one', async () => {
+    const user = userEvent.setup()
+    const save = async () => {
+      await user.click(screen.getByText('Save Viewpoint'))
+      await user.type(screen.getByLabelText(/name/i), 'View')
+      await user.click(screen.getByText('Create'))
+      return useViewpointStore.getState().viewpoints.at(-1)?.filters?.edges
+    }
+    render(<ViewpointCreator />)
+
+    expect(await save()).toEqual(DEFAULT_FILTER)
+    act(() => useEdgeFilterStore.getState().setPath('src'))
+    expect(await save()).toEqual({ ...DEFAULT_FILTER, path: 'src' })
   })
 })

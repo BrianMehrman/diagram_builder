@@ -6,6 +6,9 @@ import { useCanvasStore } from '../features/canvas/store'
 import { useEdgeFilterStore } from '../features/canvas/edgeFilterStore'
 import { useLayout } from '../features/canvas/layouts'
 import * as endpoints from '../shared/api/endpoints'
+import * as mockedHooks from '../shared/hooks'
+import { encodeViewpointParam } from '../features/viewpoints/shareLink'
+import { DEFAULT_FILTER } from '../features/canvas/edgeFilter'
 import { useCollaboration } from '../features/collaboration'
 import { SemanticTier } from '@diagram-builder/core'
 
@@ -518,7 +521,39 @@ describe('the last click on a codebase wins', () => {
       useEdgeFilterStore.setState({ shownCodebaseId: null })
     }
     beforeEach(forget)
-    afterEach(forget)
+    afterEach(() => {
+      forget()
+      // Some tests give the page its real URL sync and an address with a link
+      vi.mocked(mockedHooks.useCanvasUrlSync).mockReset()
+      window.history.replaceState(null, '', '/')
+    })
+
+    it.each(['URL', 'viewpoint link'])(
+      'of a %s stays after its codebase loads, though another one was shown before',
+      async (from) => {
+        const { useCanvasUrlSync } =
+          await vi.importActual<typeof import('../shared/hooks')>('../shared/hooks')
+        vi.mocked(mockedHooks.useCanvasUrlSync).mockImplementation(useCanvasUrlSync)
+        const at = { x: 1, y: 2, z: 3 }
+        const viewpoint = encodeViewpointParam({
+          id: 'v',
+          name: 'Linked',
+          cameraPosition: at,
+          cameraTarget: at,
+          filters: { edges: { ...DEFAULT_FILTER, path: 'packages/api' } },
+          createdAt: '',
+          updatedAt: '',
+        })
+        const query = from === 'URL' ? 'touch=packages%2Fapi' : `viewpoint=${viewpoint}`
+        window.history.replaceState(null, '', `/workspace/ws-1?${query}`)
+        filters().showCodebase('before')
+
+        await renderLoaded()
+
+        expect(filters().shownCodebaseId).toBe('cb-a')
+        expect(filters().filter.path).toBe('packages/api')
+      }
+    )
 
     it('stays through the first load', async () => {
       filters().setPath('packages/api')

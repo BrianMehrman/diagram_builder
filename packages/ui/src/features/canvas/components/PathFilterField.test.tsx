@@ -22,6 +22,10 @@ describe('the path and test file controls', () => {
 
   afterEach(() => vi.useRealTimers())
 
+  it('takes no longer path than a link can carry', () => {
+    expect(field()).toHaveAttribute('maxlength', '200')
+  })
+
   it('changes the filter once, 150 ms after the last key', () => {
     const paths: string[] = []
     const unsubscribe = useEdgeFilterStore.subscribe(({ filter }) => paths.push(filter.path))

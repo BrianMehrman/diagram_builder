@@ -317,7 +317,7 @@ development_status:
   15-8-connection-search: review  # a -> b in the search window
   15-9-chosen-connection: review  # The connection chosen in the search stands out, in both skins
   # Epic 15-C: Share
-  15-10-share-filter: in-progress  # The filter in the URL, the copied link and viewpoints
+  15-10-share-filter: review  # The filter in the URL, the copied link and viewpoints
 
 # Status Definitions:
 # - not-started: Story exists but work hasn't begun

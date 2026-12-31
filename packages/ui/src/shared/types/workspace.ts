@@ -4,6 +4,8 @@
  * Types for workspace management and configuration
  */
 
+import type { EdgeFilter } from '../../features/canvas/edgeFilter'
+
 /**
  * Workspace member role
  */
@@ -56,6 +58,7 @@ export interface Viewpoint {
     lodLevel?: number
     nodeTypes?: string[]
     edgeTypes?: string[]
+    edges?: EdgeFilter
   }
   annotations?: Array<{
     nodeId: string

@@ -7,6 +7,8 @@ import { useCanvasUrlSync } from '../../shared/hooks/useCanvasUrlSync'
 import { encodeViewpointParam } from './shareLink'
 import { useCanvasStore } from '../canvas/store'
 import { useToastStore } from '../feedback'
+import { useEdgeFilterStore } from '../canvas/edgeFilterStore'
+import { DEFAULT_FILTER } from '../canvas/edgeFilter'
 import type { Viewpoint } from '../../shared/types'
 
 const viewpoint: Viewpoint = {
@@ -29,6 +31,7 @@ function setLocationSearch(search: string): void {
 describe('useSharedViewpointLink', () => {
   beforeEach(() => {
     useCanvasStore.getState().reset()
+    useEdgeFilterStore.setState(useEdgeFilterStore.getInitialState(), true)
     useToastStore.setState({ toasts: [] })
     vi.spyOn(window.history, 'replaceState').mockImplementation(() => {})
     vi.spyOn(console, 'error').mockImplementation(() => {})
@@ -45,6 +48,26 @@ describe('useSharedViewpointLink', () => {
     expect(state.camera.target).toEqual({ x: 4, y: 5, z: 6 })
     expect(state.lodLevel).toBe(3)
     expect(state.holdCameraForSharedLink).toBe(true)
+  })
+
+  it('sets the edge filter of the link, and its path outlives the load of the codebase', () => {
+    useEdgeFilterStore.getState().showCodebase('before')
+    const edges = { ...DEFAULT_FILTER, path: 'src/api', hideTests: true }
+    setLocationSearch(`?viewpoint=${encodeViewpointParam({ ...viewpoint, filters: { edges } })}`)
+
+    renderHook(() => useSharedViewpointLink(), { wrapper: StrictMode })
+    useEdgeFilterStore.getState().showCodebase('linked')
+
+    expect(useEdgeFilterStore.getState().filter).toEqual(edges)
+  })
+
+  it('leaves the edge filter alone for a link without one', () => {
+    useEdgeFilterStore.getState().setPath('mine')
+    setLocationSearch(`?viewpoint=${encodeViewpointParam(viewpoint)}`)
+
+    renderHook(() => useSharedViewpointLink())
+
+    expect(useEdgeFilterStore.getState().filter.path).toBe('mine')
   })
 
   it('does nothing when the link has no viewpoint', () => {

@@ -1,6 +1,6 @@
 # Story 15.10: The Filter in Links and Viewpoints
 
-Status: not-started
+Status: review
 
 ## Story
 
@@ -51,16 +51,16 @@ Status: not-started
 
 ## Acceptance Criteria
 
-- [ ] **AC-1:** A change of the filter is in the URL after 500 ms. Loading that URL gives the same filter
-- [ ] **AC-2:** With the default filter the URL has none of the new parameters, so links look as they do today
-- [ ] **AC-3:** The link of ⌘⇧S has the filter
-- [ ] **AC-4:** A wrong value in the URL (`hide=foo`, `dir=up`, a `touch` that is too long) is ignored without an error. The good parts are used
-- [ ] **AC-5:** A saved viewpoint brings its filter back when it is applied, and when its link is opened
-- [ ] **AC-6:** An older viewpoint link, without the field, still opens and does not change the filter
-- [ ] **AC-7:** A viewpoint link with a wrong `filters.edges` is refused, as with every other wrong part of such a link
-- [ ] **AC-8:** A viewpoint saved at LOD 5 makes a link that opens. Level 6 is refused
-- [ ] **AC-9:** The path from a URL is still there after the codebase has loaded (see 15-4, AC-7)
-- [ ] **AC-10:** The filter is not written to `localStorage`
+- [x] **AC-1:** A change of the filter is in the URL after 500 ms. Loading that URL gives the same filter
+- [x] **AC-2:** With the default filter the URL has none of the new parameters, so links look as they do today
+- [x] **AC-3:** The link of ⌘⇧S has the filter
+- [x] **AC-4:** A wrong value in the URL (`hide=foo`, `dir=up`, a `touch` that is too long) is ignored without an error. The good parts are used
+- [x] **AC-5:** A saved viewpoint brings its filter back when it is applied, and when its link is opened
+- [x] **AC-6:** An older viewpoint link, without the field, still opens and does not change the filter
+- [x] **AC-7:** A viewpoint link with a wrong `filters.edges` is refused, as with every other wrong part of such a link
+- [x] **AC-8:** A viewpoint saved at LOD 5 makes a link that opens. Level 6 is refused
+- [x] **AC-9:** The path from a URL is still there after the codebase has loaded (see 15-4, AC-7)
+- [x] **AC-10:** The filter is not written to `localStorage`
 
 ---
 
@@ -68,15 +68,15 @@ Status: not-started
 
 Each task starts with the failing test.
 
-### [ ] Task 1: The codec (AC: 2, 4)
+### [x] Task 1: The codec (AC: 2, 4)
 Every filter written and read again is the same. Paths with spaces, `&`, `#` and letters outside ASCII.
 
-### [ ] Task 2: The URL and ⌘⇧S (AC: 1–4, 9, 10)
+### [x] Task 2: The URL and ⌘⇧S (AC: 1–4, 9, 10)
 
-### [ ] Task 3: LOD 5 in links (AC: 8)
+### [x] Task 3: LOD 5 in links (AC: 8)
 In `shareLink.test.ts`, 5 is accepted and 6 is refused.
 
-### [ ] Task 4: Viewpoints (AC: 5–7)
+### [x] Task 4: Viewpoints (AC: 5–7)
 
 ---
 
@@ -97,4 +97,18 @@ In `shareLink.test.ts`, 5 is accepted and 6 is refused.
 
 ## Dev Agent Record
 
-_Empty until the story is built._
+### Completion notes (2026-12-31)
+
+- Tests were written first and failed before the code existed. UI type-check, lint and prettier pass; the UI unit tests pass (246 files, 3019 tests). The browser journeys and Neo4j tests were not run.
+- D5 as recommended: the filter is in links and viewpoints only, not in `localStorage`.
+- The filter store has two ways to set a whole filter. `openLinkedFilter` (URL, viewpoint link) forgets which codebase was shown, so the path stays when the linked codebase loads. `setFilter` (a viewpoint applied in the panel) is for the codebase on screen, so another codebase still clears the path.
+- A URL without filter parameters leaves the filter as it is, like a viewpoint without the field.
+- `filters.edges` must have all of its parts, with the right types and a path of at most 200 characters; unknown keys are dropped, as elsewhere in a viewpoint link.
+- The path text field now takes at most 200 characters, so a typed path always fits into a link.
+
+### File list
+
+All under `packages/ui/src/`.
+
+- New: `features/canvas/edgeFilterParams.ts` and `.test.ts`
+- Changed: `features/canvas/edgeFilterStore.ts`, `features/canvas/components/PathFilterField.tsx` and `.test.tsx`, `shared/hooks/useCanvasUrlSync.ts` and `.test.ts`, `shared/hooks/useGlobalKeyboardShortcuts.ts` and `.test.ts`, `shared/types/workspace.ts`, `features/viewpoints/store.ts`, `features/viewpoints/shareLink.ts` and `.test.ts`, `features/viewpoints/useSharedViewpointLink.ts` and `.test.ts`, `features/viewpoints/ViewpointCreator.tsx` and `.test.tsx`, `features/viewpoints/ViewpointList.tsx` and `.test.tsx`, `pages/WorkspacePage.integration.test.tsx`

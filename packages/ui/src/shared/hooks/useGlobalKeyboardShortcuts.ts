@@ -19,6 +19,8 @@ import { useEffect, useCallback } from 'react'
 import { useSearchStore } from '../../features/navigation/searchStore'
 import { chooseSkin } from '../../features/canvas/skins/skinPreference'
 import { useCanvasStore } from '../../features/canvas/store'
+import { writeFilterParams } from '../../features/canvas/edgeFilterParams'
+import { useEdgeFilterStore } from '../../features/canvas/edgeFilterStore'
 import { useUIStore } from '../stores/uiStore'
 import { useToastStore } from '../../features/feedback/toastStore'
 import { cityPoints, frameCity, type CameraView } from '../../features/canvas/cityFraming'
@@ -80,6 +82,8 @@ function generateViewpointLink(): string {
   if (selectedNodeId) {
     params.set('node', selectedNodeId)
   }
+
+  writeFilterParams(params, useEdgeFilterStore.getState().filter)
 
   return `${window.location.origin}${window.location.pathname}?${params.toString()}`
 }

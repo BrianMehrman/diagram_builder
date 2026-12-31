@@ -8,6 +8,7 @@ import { act, renderHook } from '@testing-library/react'
 import { useGlobalKeyboardShortcuts } from './useGlobalKeyboardShortcuts'
 import { useSearchStore } from '../../features/navigation/searchStore'
 import { useCanvasStore } from '../../features/canvas/store'
+import { useEdgeFilterStore } from '../../features/canvas/edgeFilterStore'
 import { frameCity } from '../../features/canvas/cityFraming'
 import { useUIStore } from '../stores/uiStore'
 import { useToastStore } from '../../features/feedback/toastStore'
@@ -382,6 +383,23 @@ describe('useGlobalKeyboardShortcuts', () => {
 
       const link = mockClipboard.writeText.mock.calls[0]?.[0] as string
       expect(link).toContain('node=file-1')
+    })
+
+    it('has the edge filter in the link', async () => {
+      useEdgeFilterStore.getState().setPath('packages/api')
+      useEdgeFilterStore.getState().setDirection('out')
+
+      renderHook(() => useGlobalKeyboardShortcuts())
+      simulateKeyDown('S', { ctrlKey: true, shiftKey: true })
+
+      await vi.waitFor(() => {
+        expect(mockClipboard.writeText).toHaveBeenCalled()
+      })
+
+      const link = new URL(mockClipboard.writeText.mock.calls[0]?.[0] as string)
+      expect(link.searchParams.get('touch')).toBe('packages/api')
+      expect(link.searchParams.get('dir')).toBe('out')
+      useEdgeFilterStore.getState().resetFilter()
     })
 
     it('shows success toast on copy', async () => {

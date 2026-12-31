@@ -9,6 +9,8 @@
  * base64 is accepted too, including a "+" that the query string turned into a space.
  */
 
+import type { EdgeFilter } from '../canvas/edgeFilter'
+import { readEdgeFilter } from '../canvas/edgeFilterParams'
 import type { Viewpoint } from '../../shared/types'
 
 /** The parts of a viewpoint a link applies */
@@ -21,6 +23,7 @@ export interface SharedViewpoint {
     lodLevel?: number
     nodeTypes?: string[]
     edgeTypes?: string[]
+    edges?: EdgeFilter
   }
 }
 
@@ -37,7 +40,7 @@ const MAX_FILTER_ITEM_LENGTH = 100
 /** Coordinates beyond this are far outside any city and would break the camera */
 const MAX_COORDINATE = 1_000_000
 const MIN_LOD = 1
-const MAX_LOD = 4
+const MAX_LOD = 5
 
 export function encodeViewpointParam(viewpoint: Viewpoint): string {
   const shared: SharedViewpoint = {
@@ -97,6 +100,11 @@ function readFilters(value: unknown): Filters | null {
       return null
     }
     filters.lodLevel = lod
+  }
+  if ('edges' in value) {
+    const edges = readEdgeFilter(value.edges)
+    if (edges === null) return null
+    filters.edges = edges
   }
   for (const key of ['nodeTypes', 'edgeTypes'] as const) {
     if (key in value) {
