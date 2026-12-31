@@ -11,6 +11,7 @@ import { SearchBarModal } from './SearchBarModal'
 import { useSearchStore } from './searchStore'
 import { initializeSearchIndex, clearSearchIndex } from './fuzzySearch'
 import { useCanvasStore } from '../canvas/store'
+import { useEdgeFilterStore } from '../canvas/edgeFilterStore'
 import type { IVMEdge, IVMNode } from '../../shared/types'
 
 // Mock nodes for testing
@@ -434,7 +435,11 @@ describe('SearchBarModal', () => {
 
     const rows = () => screen.queryAllByRole('option')
 
-    beforeEach(() => load(nodes, [call('run', 'log'), call('run', 'open', true)]))
+    beforeEach(() => {
+      useCanvasStore.getState().reset()
+      useEdgeFilterStore.getState().chooseConnection(null)
+      load(nodes, [call('run', 'log'), call('run', 'open', true)])
+    })
     afterEach(() => useCanvasStore.setState({ parseResult: null }))
 
     it('lists the connections with source, type and target', async () => {
@@ -519,6 +524,28 @@ describe('SearchBarModal', () => {
       expect(useSearchStore.getState().searchHistory).toContain('-> log')
     })
 
+    it.each(['click', 'Enter'])(
+      'selects the source and chooses the connection before the flight, by %s',
+      async (way) => {
+        const atFlight: unknown[] = []
+        const { input, user } = open(
+          vi.fn(() =>
+            atFlight.push([
+              useCanvasStore.getState().selectedNodeId,
+              useEdgeFilterStore.getState().chosen,
+            ])
+          )
+        )
+        await user.type(input, '-> open')
+        await waitFor(() => expect(rows()).toHaveLength(1))
+
+        if (way === 'click') await user.click(rows()[0]!)
+        else await user.keyboard('{Enter}')
+
+        expect(atFlight).toEqual([['run', { edgeId: 'run-open', source: 'run', target: 'open' }]])
+      }
+    )
+
     it('takes the first match when Enter comes before the list does', () => {
       const { input, onNodeSelect } = open()
 
@@ -526,6 +553,7 @@ describe('SearchBarModal', () => {
       fireEvent.keyDown(input, { key: 'Enter' })
 
       expect(onNodeSelect).toHaveBeenCalledWith('run', method.position)
+      expect(useEdgeFilterStore.getState().chosen?.edgeId).toBe('run-log')
     })
 
     it('tells how to search for connections', () => {

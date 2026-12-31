@@ -2,11 +2,13 @@
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import { act, renderHook } from '@testing-library/react'
 import { useCanvasStore } from '../../store'
-import { useEdgeFilterStore } from '../../edgeFilterStore'
+import { useEdgeFilterStore, type ChosenConnection } from '../../edgeFilterStore'
 import { createGraph } from '../../skins/conformanceFixtures'
+import { interiorNodes, toRealisticParseResult } from '../../interior/interiorFixtures'
 import { drawnCalls, symbolGraph, toCallParseResult } from '../../skins/callHighlightFixtures'
 import { useOverheadEdges } from './useOverheadEdges'
-import type { IVMEdge } from '../../../../shared/types'
+import { SemanticTier } from '@diagram-builder/core'
+import type { IVMEdge, IVMNode } from '../../../../shared/types'
 
 const store = () => useCanvasStore.getState()
 const [trioSingle, trioRemote, singleRemote] = drawnCalls as [IVMEdge, IVMEdge, IVMEdge]
@@ -141,5 +143,118 @@ describe('useOverheadEdges with calls switched off', () => {
     toggleCalls()
     expect(store().layoutPositions).toBe(layoutPositions)
     expect(store().camera).toBe(camera)
+  })
+})
+
+describe('useOverheadEdges with a chosen connection', () => {
+  const choose = (chosen: ChosenConnection) =>
+    act(() => {
+      store().selectNode(chosen.source)
+      useEdgeFilterStore.getState().chooseConnection(chosen)
+    })
+
+  /** How each drawn edge looks, by its id */
+  const drawn = ({ edges, highlightOf }: ReturnType<typeof useOverheadEdges>) =>
+    Object.fromEntries(edges.map((edge) => [edge.id, highlightOf(edge)]))
+
+  const openToOnly = {
+    edgeId: 'Trio.open--calls--Single.only',
+    source: 'Trio.open',
+    target: 'Single.only',
+  }
+
+  beforeEach(() => {
+    store().reset()
+    useEdgeFilterStore.getState().resetFilter()
+    useEdgeFilterStore.getState().chooseConnection(null)
+    act(() => {
+      store().setParseResult(toCallParseResult())
+      store().setLodLevel(2)
+    })
+  })
+  afterEach(() => {
+    useEdgeFilterStore.getState().resetFilter()
+    useEdgeFilterStore.getState().chooseConnection(null)
+    store().clearWorkspaceData()
+    store().reset()
+  })
+
+  it('highlights only the chosen one of the calls of a class', () => {
+    const { result } = renderHook(() => useOverheadEdges(symbolGraph))
+    choose({ edgeId: 'Trio.hidden--calls--Remote.faraway', source: 'Trio', target: 'Remote' })
+
+    expect(drawn(result.current)).toEqual({
+      [trioSingle.id]: 'dimmed',
+      [trioRemote.id]: 'highlighted',
+    })
+  })
+
+  it('draws the chosen call of a method also when calls are switched off', () => {
+    const { result } = renderHook(() => useOverheadEdges(symbolGraph))
+    act(() => useEdgeFilterStore.getState().toggleKind('calls'))
+    choose(openToOnly)
+
+    expect(drawn(result.current)).toEqual({ [trioSingle.id]: 'highlighted' })
+  })
+
+  it('looks as before when another connection is chosen or the choice ends', () => {
+    const { result } = renderHook(() => useOverheadEdges(symbolGraph))
+    choose(openToOnly)
+    act(() => useEdgeFilterStore.getState().chooseConnection(null))
+    act(() => store().selectNode('Trio'))
+
+    expect(drawn(result.current)).toEqual({
+      [trioSingle.id]: 'highlighted',
+      [trioRemote.id]: 'highlighted',
+    })
+  })
+
+  it('dims nothing because of a connection inside one class, which has no line', () => {
+    const { result } = renderHook(() => useOverheadEdges(symbolGraph))
+    act(() => store().selectNode('Trio.open'))
+    const before = drawn(result.current)
+    choose({ edgeId: 'inside', source: 'Trio.open', target: 'Trio.hidden' })
+
+    expect(drawn(result.current)).toEqual(before)
+  })
+
+  describe('of another kind', () => {
+    const helper: IVMNode = {
+      id: 'helper',
+      type: 'function',
+      lod: SemanticTier.Symbol,
+      position: { x: 0, y: 0, z: 0 },
+      parentId: 'file',
+      metadata: { label: 'helper', path: 'src/area/shapes.ts', properties: {} },
+    }
+    const edge = (source: string, type: IVMEdge['type'], target: string): IVMEdge => ({
+      id: `${source}--${type}-->${target}`,
+      source,
+      target,
+      type,
+      lod: SemanticTier.Symbol,
+      metadata: {},
+    })
+
+    it.each([
+      ['a function', 'calls', 'helper', 'Remote', 'calls'],
+      ['a file', 'imports', 'file', 'fileRemote', 'imports'],
+      ['a class', 'inheritance', 'Single', 'Remote', 'extends'],
+    ] as const)('highlights one edge of %s (%s), also when hidden', (_, kind, from, to, type) => {
+      const chosen = edge(from, type, to)
+      const other = edge(from, 'depends_on', 'Trio')
+      const parsed = toRealisticParseResult(
+        createGraph([...interiorNodes, helper], [chosen, other])
+      )
+      act(() => store().setParseResult(parsed))
+      const { result } = renderHook(() => useOverheadEdges(parsed.tiers[SemanticTier.Symbol]))
+      choose({ edgeId: chosen.id, source: from, target: to })
+
+      expect(drawn(result.current)).toEqual({ [chosen.id]: 'highlighted', [other.id]: 'dimmed' })
+
+      act(() => useEdgeFilterStore.getState().toggleKind(kind))
+
+      expect(drawn(result.current)[chosen.id]).toBe('highlighted')
+    })
   })
 })

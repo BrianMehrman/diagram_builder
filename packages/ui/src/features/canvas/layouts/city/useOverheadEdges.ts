@@ -2,7 +2,7 @@ import { useCallback, useMemo } from 'react'
 import { useShallow } from 'zustand/react/shallow'
 import { useCanvasStore } from '../../store'
 import { useFocusNodeId } from '../../hooks/useFocusNodeId'
-import { useEdgeFilter } from '../../hooks/useEdgeFilter'
+import { useEdgeFilter, useIsChosenEdge } from '../../hooks/useEdgeFilter'
 import { useEdgeIndex } from '../../hooks/useEdgeIndex'
 import { callHighlight } from '../../hooks/callHighlight'
 import { methodsByParent } from '../../interior/methodIndex'
@@ -33,7 +33,10 @@ export interface OverheadEdges {
   edges: IVMEdge[]
   positions: Map<string, Position3D>
   nodeMap: Map<string, IVMNode>
-  /** How a drawn edge looks for the selected method or class; one answer for every skin */
+  /**
+   * How a drawn edge looks for the chosen connection, else for the selected method or class;
+   * one answer for every skin
+   */
   highlightOf: (edge: IVMEdge) => WireHighlight
 }
 
@@ -82,12 +85,16 @@ export function useOverheadEdges(graph: IVMGraph): OverheadEdges {
         : null,
     [fullGraph, edgeIndex, selectedNodeId]
   )
-  const isHighlighted = useCallback(
+  const isCallOfSelected = useCallback(
     ({ id, source, target }: IVMEdge): boolean =>
       highlight !== null &&
       (highlight.edgeIds.has(id) || highlight.pairs.has(`${source}->${target}`)),
     [highlight]
   )
+  // A chosen connection stands out alone. One inside a class has no line: the calls count then.
+  const isChosen = useIsChosenEdge()
+  const isChoiceDrawn = useMemo(() => filteredEdges.some(isChosen), [filteredEdges, isChosen])
+  const isHighlighted = isChoiceDrawn ? isChosen : isCallOfSelected
   // Nothing is dimmed when the filter leaves no highlighted edge to set it against
   const hasHighlight = useMemo(
     () => filteredEdges.some(isHighlighted),

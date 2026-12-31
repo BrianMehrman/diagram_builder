@@ -13,8 +13,10 @@ import { useDebounce } from '../../shared/hooks'
 import { getNodeIcon } from '../canvas/components/nodeIcon'
 import { useEdgeIndex } from '../canvas/hooks/useEdgeIndex'
 import { useCanvasStore } from '../canvas/store'
+import { useEdgeFilterStore } from '../canvas/edgeFilterStore'
 import { ConnectionResults } from './ConnectionResults'
 import { hasArrow, parseConnectionQuery, searchConnections } from './connectionSearch'
+import type { ConnectionMatch } from './connectionSearch'
 import type { IVMNode, Position3D } from '../../shared/types'
 
 /**
@@ -48,6 +50,8 @@ export function SearchBarModal({
   // Connections come from the full graph, whatever the view shows
   const graph = useCanvasStore((state) => state.parseResult?.graph)
   const edgeIndex = useEdgeIndex()
+  const selectNode = useCanvasStore((state) => state.selectNode)
+  const chooseConnection = useEdgeFilterStore((state) => state.chooseConnection)
 
   // Store actions
   const closeSearch = useSearchStore((state) => state.closeSearch)
@@ -98,6 +102,16 @@ export function SearchBarModal({
     [query, addToHistory, closeSearch, onNodeSelect]
   )
 
+  // A chosen connection: its source is selected and it is marked at once, then the camera flies
+  const handleConnectionSelect = useCallback(
+    ({ edge, source, target }: ConnectionMatch) => {
+      selectNode(source.id)
+      chooseConnection({ edgeId: edge.id, source: source.id, target: target.id })
+      handleNodeSelect(source)
+    },
+    [selectNode, chooseConnection, handleNodeSelect]
+  )
+
   // Handle keyboard navigation
   const handleKeyDown = useCallback(
     (event: React.KeyboardEvent) => {
@@ -114,11 +128,15 @@ export function SearchBarModal({
           event.preventDefault()
           // Right after typing the results are not there yet: search now, do not lose the key
           const isWaiting = query !== debouncedQuery && query.trim() !== ''
-          const node = hasArrow(query)
-            ? (connections[selectedIndex] ?? (isWaiting ? findConnections(query).matches[0] : null))
-                ?.source
-            : (results[selectedIndex] ?? (isWaiting ? searchNodes(query)[0] : undefined))
-          if (node) handleNodeSelect(node)
+          if (hasArrow(query)) {
+            const match =
+              connections[selectedIndex] ??
+              (isWaiting ? findConnections(query).matches[0] : undefined)
+            if (match) handleConnectionSelect(match)
+          } else {
+            const node = results[selectedIndex] ?? (isWaiting ? searchNodes(query)[0] : undefined)
+            if (node) handleNodeSelect(node)
+          }
           break
         }
         case 'Home':
@@ -144,6 +162,7 @@ export function SearchBarModal({
       selectFirst,
       selectLast,
       handleNodeSelect,
+      handleConnectionSelect,
     ]
   )
 
@@ -324,7 +343,7 @@ export function SearchBarModal({
               matches={connections}
               total={connectionTotal}
               selectedIndex={selectedIndex}
-              onSelect={(match) => handleNodeSelect(match.source)}
+              onSelect={handleConnectionSelect}
             />
           )}
 

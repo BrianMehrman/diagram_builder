@@ -10,6 +10,7 @@ import { createRoot, extend, type ReconcilerRoot, type RootStore } from '@react-
 import * as THREE from 'three'
 import { renderHook } from '@testing-library/react'
 import { useCanvasStore } from '../store'
+import { useEdgeFilterStore } from '../edgeFilterStore'
 import { CityView } from '../layouts/city/CityView'
 import { useOverheadEdges } from '../layouts/city/useOverheadEdges'
 import { useMembrane } from '../interior/membraneStore'
@@ -98,6 +99,7 @@ describe.each(Object.values(skins))('call highlight: $id', (skin: SceneSkin) => 
     grown.count = 0
     store().reset()
     useMembrane.getState().clear()
+    useEdgeFilterStore.getState().chooseConnection(null)
     store().setActiveSkin(skin.id)
     store().setCameraPosition({ x: 0, y: 300, z: 0 })
     // The camera would set the level again on every frame
@@ -152,6 +154,33 @@ describe.each(Object.values(skins))('call highlight: $id', (skin: SceneSkin) => 
     await drawWithSelection('Trio.guarded')
     expect(store().layoutPositions).toBe(positions)
     expect(grown.count).toBe(count)
+  })
+
+  it('draws a chosen connection in cyan and full, the others faint', async () => {
+    expect(states(await drawWithSelection('Single.only'))).toEqual(['highlighted'])
+    const { layoutPositions } = store()
+    const count = grown.count
+
+    act(() =>
+      useEdgeFilterStore.getState().chooseConnection({
+        edgeId: 'Single.only--calls--Remote.distant',
+        source: 'Single.only',
+        target: 'Remote.distant',
+      })
+    )
+    const looks = await drawWithSelection('Single.only')
+
+    expect(states(looks)).toEqual(['dimmed', 'highlighted'])
+    const opacities = (cyan: boolean) =>
+      new Set(looks.filter(({ color }) => (color === CYAN) === cyan).map(({ opacity }) => opacity))
+    expect(opacities(true)).toEqual(new Set([HIGHLIGHT_OPACITY]))
+    expect(opacities(false)).toEqual(new Set([DIMMED_OPACITY]))
+    expect(store().layoutPositions).toBe(layoutPositions)
+    expect(grown.count).toBe(count)
+
+    // The view itself ends the choice when another node gets selected
+    await drawWithSelection('Trio')
+    expect(useEdgeFilterStore.getState().chosen).toBeNull()
   })
 
   it('works at LOD 4, where more edges are drawn', async () => {

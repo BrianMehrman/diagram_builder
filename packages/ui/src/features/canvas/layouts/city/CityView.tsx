@@ -16,6 +16,7 @@ import { useCityLayout } from './useCityLayout'
 import { useSavePlacement } from './placementSync'
 import { useCameraTiltAssist } from '../../hooks/useCameraTiltAssist'
 import { useDerivedViewMode } from '../../hooks/useDerivedViewMode'
+import { useEndChosenConnection } from '../../hooks/useEndChosenConnection'
 import { useFocusEscape } from '../../hooks/useFocusEscape'
 import { computeUndergroundGroundOpacity } from '../../views/heightUtils'
 
@@ -44,6 +45,9 @@ export function CityView() {
 
   // Escape key clears node selection and closes the radial overlay
   useFocusEscape()
+
+  // A connection chosen in the search ends when another node gets selected
+  useEndChosenConnection()
 
   const groundOpacity = computeUndergroundGroundOpacity(undergroundVisible)
 

@@ -17,6 +17,13 @@ describe('useEdgeFilterStore', () => {
     expect(store().filter.kinds.imports).toBe(true)
   })
 
+  it('keeps the chosen connection when the filter is reset', () => {
+    const chosen = { edgeId: 'a-b', source: 'a', target: 'b' }
+    store().chooseConnection(chosen)
+    store().resetFilter()
+    expect(store().chosen).toEqual(chosen)
+  })
+
   it('turns every kind on again when reset', () => {
     store().toggleKind('calls')
     store().toggleKind('inheritance')
