@@ -1,6 +1,6 @@
 # Story 15.10: The Filter in Links and Viewpoints
 
-Status: review
+Status: done
 
 ## Story
 

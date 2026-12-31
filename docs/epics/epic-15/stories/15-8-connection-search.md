@@ -1,6 +1,6 @@
 # Story 15.8: Search for a Connection in ⌘K
 
-Status: review
+Status: done
 
 ## Story
 

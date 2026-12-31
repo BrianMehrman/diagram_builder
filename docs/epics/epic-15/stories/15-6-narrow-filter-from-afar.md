@@ -1,6 +1,6 @@
 # Story 15.6: A Narrow Filter Shows Its Calls from Far Away
 
-Status: review
+Status: done
 
 ## Story
 

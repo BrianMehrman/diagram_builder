@@ -1,6 +1,6 @@
 # Story 15.2: See and Clear the Filter
 
-Status: review
+Status: done
 
 ## Story
 

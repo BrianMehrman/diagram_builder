@@ -1,6 +1,6 @@
 # Story 15.1: One Edge Filter for Calls, Imports and Inheritance
 
-Status: review
+Status: done
 
 ## Story
 

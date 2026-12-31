@@ -1,6 +1,6 @@
 # Story 15.9: The Chosen Connection Stands Out
 
-Status: review
+Status: done
 
 ## Story
 

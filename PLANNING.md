@@ -98,4 +98,4 @@
 ---
 
 **Last Updated:** 2026-12-31
-**Current State:** Epics 3–14 done; Epic 15 (Edge Filtering and Search) is complete, awaiting review. See `docs/sprints/sprint-status.yaml` for authoritative status.
+**Current State:** Epics 3–15 done; no next epic is planned yet. See `docs/sprints/sprint-status.yaml` for authoritative status.

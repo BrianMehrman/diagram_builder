@@ -461,4 +461,4 @@ Read in this order:
 
 **Last Updated:** 2026-12-31  
 **Project:** Diagram Builder - 3D Codebase Visualization  
-**Status:** Active Development (Epics 3–14 done; Epic 15 Edge Filtering and Search is complete, awaiting review)
+**Status:** Active Development (Epics 3–15 done; no next epic is planned yet)

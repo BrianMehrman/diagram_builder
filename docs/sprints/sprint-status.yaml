@@ -4,7 +4,7 @@
 
 project_name: diagram_builder
 sprint_start: "2025-12-29"
-current_phase: "Epic 14: Semantic Code Intelligence — done (15 stories, merged in PR #23 on 2026-12-30). Epic 15: Edge Filtering and Search is complete, awaiting review (10 stories, one PR)"
+current_phase: "Epic 14: Semantic Code Intelligence — done (15 stories, merged in PR #23 on 2026-12-30). Epic 15: Edge Filtering and Search — done (10 stories, PR #25). No next epic is planned yet"
 
 # Epic and Story Status Tracking
 development_status:
@@ -304,20 +304,20 @@ development_status:
   14-15-huge-files-stay-readable: done  # Large files get plots of up to 130, interiors at most 100 rooms, and a marker counts the rest - COMPLETE (2026-12-29)
 
   # Epic 15: Edge Filtering and Search — narrow down which connections are shown, and find one (follows Epic 14)
-  epic-15: in-progress
+  epic-15: done  # 10 stories, PR #25
   # Epic 15-A: Filter
-  15-1-one-edge-filter: review  # Switches for calls, imports and inheritance, one rule for both skins, also for the selected node - COMPLETE (2026-12-31)
-  15-2-see-and-clear-filter: review  # How many connections pass, and a chip that clears the filter - COMPLETE (2026-12-31)
-  15-3-connection-direction: review  # Only what the selected node uses, or only what uses it - COMPLETE (2026-12-31)
-  15-4-path-and-test-filter: review  # Only connections that touch a path; hide test files - COMPLETE (2026-12-31)
-  15-5-hide-uncertain-calls: review  # Hide calls matched by name only - COMPLETE (2026-12-31)
-  15-6-narrow-filter-from-afar: review  # At most 100 calls left by a path filter show from LOD 2 (owner decision D7) - COMPLETE (2026-12-31)
+  15-1-one-edge-filter: done  # Switches for calls, imports and inheritance, one rule for both skins, also for the selected node - COMPLETE (2026-12-31)
+  15-2-see-and-clear-filter: done  # How many connections pass, and a chip that clears the filter - COMPLETE (2026-12-31)
+  15-3-connection-direction: done  # Only what the selected node uses, or only what uses it - COMPLETE (2026-12-31)
+  15-4-path-and-test-filter: done  # Only connections that touch a path; hide test files - COMPLETE (2026-12-31)
+  15-5-hide-uncertain-calls: done  # Hide calls matched by name only - COMPLETE (2026-12-31)
+  15-6-narrow-filter-from-afar: done  # At most 100 calls left by a path filter show from LOD 2 (owner decision D7) - COMPLETE (2026-12-31)
   # Epic 15-B: Search
-  15-7-search-call-lists: review  # Open and search the call lists in the detail panel - COMPLETE (2026-12-31)
-  15-8-connection-search: review  # a -> b in the search window - COMPLETE (2026-12-31)
-  15-9-chosen-connection: review  # The connection chosen in the search stands out, in both skins - COMPLETE (2026-12-31)
+  15-7-search-call-lists: done  # Open and search the call lists in the detail panel - COMPLETE (2026-12-31)
+  15-8-connection-search: done  # a -> b in the search window - COMPLETE (2026-12-31)
+  15-9-chosen-connection: done  # The connection chosen in the search stands out, in both skins - COMPLETE (2026-12-31)
   # Epic 15-C: Share
-  15-10-share-filter: review  # The filter in the URL, the copied link and viewpoints - COMPLETE (2026-12-31)
+  15-10-share-filter: done  # The filter in the URL, the copied link and viewpoints - COMPLETE (2026-12-31)
 
 # Status Definitions:
 # - not-started: Story exists but work hasn't begun

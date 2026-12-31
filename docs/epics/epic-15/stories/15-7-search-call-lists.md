@@ -1,6 +1,6 @@
 # Story 15.7: Open and Search the Call Lists in the Detail Panel
 
-Status: review
+Status: done
 
 ## Story
 

@@ -1,6 +1,6 @@
 # Story 15.4: Filter by Path, and Hide Test Files
 
-Status: review
+Status: done
 
 ## Story
 

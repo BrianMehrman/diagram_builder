@@ -1,6 +1,6 @@
 # Story 15.3: Direction of the Selected Node's Connections
 
-Status: review
+Status: done
 
 ## Story
 

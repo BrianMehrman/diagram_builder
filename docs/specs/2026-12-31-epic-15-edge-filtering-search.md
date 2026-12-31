@@ -1,6 +1,6 @@
 # Epic 15: Edge Filtering and Search
 
-> **Status:** In progress. D1 and D2 are decided; D3 to D8 are built as recommended (section 8)
+> **Status:** Done (PR #25). D1 and D2 are decided; D3 to D8 are built as recommended (section 8)
 > **Date:** 2026-12-31
 > **Follows:** Epic 14 (`docs/specs/2026-05-16-epic-14-semantic-code-intelligence.md`), which left this out: "Does not add edge filtering or search — future epic"
 
