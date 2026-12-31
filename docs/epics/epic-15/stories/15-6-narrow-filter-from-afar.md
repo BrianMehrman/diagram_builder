@@ -1,6 +1,6 @@
 # Story 15.6: A Narrow Filter Shows Its Calls from Far Away
 
-Status: not-started
+Status: review
 
 ## Story
 
@@ -44,13 +44,13 @@ Status: not-started
 
 ## Acceptance Criteria
 
-- [ ] **AC-1:** Path filter set, at most 100 calls left, LOD 2 or 3, nothing selected: all of these calls between folders are drawn, at any distance
-- [ ] **AC-2:** Path filter set, 101 calls left: drawn as today
-- [ ] **AC-3:** No path filter: drawn as today, also in a repository with fewer than 100 calls
-- [ ] **AC-4:** LOD 1: no calls
-- [ ] **AC-5:** With a path filter and more than 100 calls left, the panel says: "Too many calls to draw from far away. Make the path longer, or select something." With 100 or fewer it does not
-- [ ] **AC-6:** 100 such calls add at most 300 draw calls in each skin (`skinDrawBudget.test.tsx`)
-- [ ] **AC-7:** Moving the camera at LOD 2 does not make a new list of edges
+- [x] **AC-1:** Path filter set, at most 100 calls left, LOD 2 or 3, nothing selected: all of these calls between folders are drawn, at any distance
+- [x] **AC-2:** Path filter set, 101 calls left: drawn as today
+- [x] **AC-3:** No path filter: drawn as today, also in a repository with fewer than 100 calls
+- [x] **AC-4:** LOD 1: no calls
+- [x] **AC-5:** With a path filter and more than 100 calls left, the panel says: "Too many calls to draw from far away. Make the path longer, or select something." With 100 or fewer it does not
+- [x] **AC-6:** 100 such calls add at most 300 draw calls in each skin (`skinDrawBudget.test.tsx`)
+- [x] **AC-7:** Moving the camera at LOD 2 does not make a new list of edges
 
 ---
 
@@ -58,14 +58,14 @@ Status: not-started
 
 Each task starts with the failing test.
 
-### [ ] Task 1: `isNarrowFilter` (AC: 1–3)
+### [x] Task 1: `isNarrowFilter` (AC: 1–3)
 Limits: 0, 100 and 101 calls; with and without a path.
 
-### [ ] Task 2: The hook (AC: 1–4, 7)
+### [x] Task 2: The hook (AC: 1–4, 7)
 
-### [ ] Task 3: The text (AC: 5)
+### [x] Task 3: The text (AC: 5)
 
-### [ ] Task 4: The budget (AC: 6)
+### [x] Task 4: The budget (AC: 6)
 100 calls between two folders, a path filter, LOD 2 with the manual override on. Without the override `useLodCalculator` sets the level again on the first frame.
 
 ---
@@ -84,4 +84,20 @@ Limits: 0, 100 and 101 calls; with and without a path.
 
 ## Dev Agent Record
 
-_Empty until the story is built._
+### Completion Notes (2026-12-31)
+
+- `isNarrowFilter` and `FAR_CALL_LIMIT` are in `edgeFilter.ts`. `useOverheadEdges` and the panel use it with the counts of `useEdgeCounts`, which now keeps the last count of each graph so that several readers count once.
+- Draw calls with 100 calls at LOD 2: architect 207 → 507 (+300, at the limit of AC-6), gardener 207 → 210 (+3).
+- The count includes calls inside one folder, which are not drawn without a selection. So the panel can say "Too many calls" when fewer than 100 would be drawn.
+- `isEdgeVisibleForLod` is not changed.
+- UI type-check, lint, Prettier and the UI unit tests (2,949) pass. Not run here: the Neo4j and browser tests.
+
+### File List
+
+All below `packages/ui/src/features/canvas/`:
+
+- `edgeFilter.ts`, `edgeFilter.test.ts`
+- `hooks/useEdgeCounts.ts`
+- `layouts/city/useOverheadEdges.ts`, `useOverheadEdges.test.ts`
+- `components/EdgeTierControls.tsx`, `EdgeTierControls.test.tsx` (new)
+- `skins/farCallFixtures.ts` (new), `skins/skinDrawBudget.test.tsx`

@@ -5,6 +5,7 @@ import {
   edgeKind,
   filterContext,
   isDefaultFilter,
+  isNarrowFilter,
   isTestPath,
   passesEdgeFilter,
   type EdgeFilter,
@@ -191,5 +192,24 @@ describe('filtering by path and test files', () => {
       imports: { total: 2, passing: 1 },
       calls: { total: 1, passing: 0 },
     })
+  })
+})
+
+describe('a narrow filter', () => {
+  const passingCalls = (passing: number) => ({
+    calls: { total: 500, passing },
+    imports: { total: 500, passing: 500 },
+    inheritance: { total: 0, passing: 0 },
+  })
+
+  it.each([
+    ['src', 0, true],
+    ['src', 100, true],
+    ['src', 101, false],
+    ['', 0, false],
+    ['', 100, false],
+    ['   ', 100, false],
+  ])('with the path "%s" and %i calls left is %s', (path, passing, narrow) => {
+    expect(isNarrowFilter({ ...ALL, path }, passingCalls(passing))).toBe(narrow)
   })
 })

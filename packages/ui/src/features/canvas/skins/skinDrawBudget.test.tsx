@@ -11,6 +11,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { createRoot, extend, type ReconcilerRoot, type RootStore } from '@react-three/fiber'
 import * as THREE from 'three'
 import type { IVMNode, Position3D } from '../../../shared/types'
+import { useEdgeFilterStore } from '../edgeFilterStore'
 import { useMembrane } from '../interior/membraneStore'
 import { MAX_INTERIORS } from '../interior/interiorSelection'
 import { classWithMethods, toRealisticParseResult } from '../interior/interiorFixtures'
@@ -18,6 +19,7 @@ import { CityView } from '../layouts/city/CityView'
 import { useCanvasStore } from '../store'
 import { createGraph } from './conformanceFixtures'
 import { drawIn, renderer } from './conformanceHarness'
+import { crossFolderCalls } from './farCallFixtures'
 import { skins } from './index'
 
 extend(THREE as unknown as Parameters<typeof extend>[0])
@@ -82,6 +84,7 @@ describe.each(Object.values(skins))('draw budget: $id', (skin) => {
     vi.stubGlobal('IS_REACT_ACT_ENVIRONMENT', true)
     complaints = vi.spyOn(console, 'error')
     store().reset()
+    useEdgeFilterStore.getState().resetFilter()
     useMembrane.getState().clear()
     store().setActiveSkin(skin.id)
     root = createRoot(document.createElement('canvas'))
@@ -104,8 +107,8 @@ describe.each(Object.values(skins))('draw budget: $id', (skin) => {
     act(async () => {
       for (let i = 0; i < 6; i++) r3f.getState().advance(time++)
     })
-  const show = async (nodes: IVMNode[]) => {
-    await act(async () => store().setParseResult(toRealisticParseResult(createGraph(nodes, []))))
+  const show = async (nodes: IVMNode[], graph = createGraph(nodes, [])) => {
+    await act(async () => store().setParseResult(toRealisticParseResult(graph)))
     const drawn = await drawIn(root, <CityView />)
     scene = drawn.scene
     r3f = drawn.r3f
@@ -146,6 +149,20 @@ describe.each(Object.values(skins))('draw budget: $id', (skin) => {
     await frames()
     expect(drawn()).toBeGreaterThan(before)
     expect(drawn()).toBeLessThanOrEqual(before + 5)
+  })
+
+  it('adds a bounded number of things for the calls a narrow filter shows from far', async () => {
+    act(() => {
+      store().setLodManualOverride(true)
+      store().setLodLevel(2)
+    })
+    const graph = crossFolderCalls(100)
+    await show(graph.nodes, graph)
+    const before = drawn()
+    act(() => useEdgeFilterStore.getState().setPath('src/a'))
+    await frames()
+    expect(drawn()).toBeGreaterThan(before)
+    expect(drawn()).toBeLessThanOrEqual(before + 300)
   })
 
   it('draws the inside of the nearest classes only, also in x-ray', async () => {

@@ -8,7 +8,7 @@
 
 import { useCanvasStore } from '../store'
 import { useEdgeFilterStore } from '../edgeFilterStore'
-import { isDefaultFilter, type EdgeKind } from '../edgeFilter'
+import { isDefaultFilter, isNarrowFilter, type EdgeKind } from '../edgeFilter'
 import { useEdgeCounts } from '../hooks/useEdgeCounts'
 import { useSkin } from '../skins'
 import { PathFilterField } from './PathFilterField'
@@ -37,6 +37,9 @@ export function EdgeTierControls() {
   const isFiltered = useEdgeFilterStore((s) => !isDefaultFilter(s.filter))
   const resetFilter = useEdgeFilterStore((s) => s.resetFilter)
   const counts = useEdgeCounts()
+  const hasTooManyCallsForFar = useEdgeFilterStore(
+    ({ filter }) => filter.path.trim() !== '' && counts !== null && !isNarrowFilter(filter, counts)
+  )
   const { structures } = useSkin().texts
   const transitMapMode = useCanvasStore((s) => s.citySettings.transitMapMode)
   const toggleTransit = useCanvasStore((s) => s.toggleTransitMapMode)
@@ -67,6 +70,11 @@ export function EdgeTierControls() {
         ))}
         <p className="px-2 text-xs text-gray-500">Imports and inheritance run underground.</p>
         <PathFilterField />
+        {hasTooManyCallsForFar && (
+          <p className="px-2 text-xs text-gray-500">
+            Too many calls to draw from far away. Make the path longer, or select something.
+          </p>
+        )}
         <label className="flex items-center gap-2 px-2 py-1 rounded hover:bg-gray-700 cursor-pointer">
           <input
             type="checkbox"

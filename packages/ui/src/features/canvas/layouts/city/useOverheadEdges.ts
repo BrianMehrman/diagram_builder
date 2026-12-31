@@ -3,6 +3,9 @@ import { useShallow } from 'zustand/react/shallow'
 import { useCanvasStore } from '../../store'
 import { useFocusNodeId } from '../../hooks/useFocusNodeId'
 import { useEdgeFilter, useIsChosenEdge } from '../../hooks/useEdgeFilter'
+import { useEdgeCounts } from '../../hooks/useEdgeCounts'
+import { useEdgeFilterStore } from '../../edgeFilterStore'
+import { isNarrowFilter } from '../../edgeFilter'
 import { useEdgeIndex } from '../../hooks/useEdgeIndex'
 import { callHighlight } from '../../hooks/callHighlight'
 import { methodsByParent } from '../../interior/methodIndex'
@@ -43,6 +46,7 @@ export interface OverheadEdges {
 /**
  * The edges to draw above the ground, for every skin: calls and composition, when the camera
  * is near. A selected node shows its edges of every type. Nothing the edge filter hides is drawn.
+ * A narrow filter shows its calls also from far away.
  */
 export function useOverheadEdges(graph: IVMGraph): OverheadEdges {
   const { positions, districts } = useCityLayout()
@@ -54,6 +58,10 @@ export function useOverheadEdges(graph: IVMGraph): OverheadEdges {
     [visibleEdges, passesFilter]
   )
 
+  const filter = useEdgeFilterStore((s) => s.filter)
+  const counts = useEdgeCounts()
+  const isNarrow = counts !== null && isNarrowFilter(filter, counts)
+
   const focusNodeId = useFocusNodeId()
   const edges = useCanvasStore(
     useShallow(({ lodLevel, camera }) =>
@@ -61,6 +69,8 @@ export function useOverheadEdges(graph: IVMGraph): OverheadEdges {
         const isOfSelected =
           focusNodeId !== null && (source === focusNodeId || target === focusNodeId)
         if (!isOfSelected && classifyEdgeRouting(type) !== 'overhead') return false
+        // Only the distance rule is lifted: at LOD 1 nothing is drawn
+        if (isNarrow && type === 'calls' && lodLevel >= 2) return true
         return isEdgeVisibleForLod(
           source,
           target,

@@ -106,6 +106,14 @@ export function isDefaultFilter(filter: EdgeFilter): boolean {
 
 export type EdgeCounts = Record<EdgeKind, { total: number; passing: number }>
 
+/** So few calls can all be read, and drawn fast enough, from above the city */
+export const FAR_CALL_LIMIT = 100
+
+/** True when a path leaves few enough calls to draw them at any distance */
+export function isNarrowFilter({ path }: EdgeFilter, counts: EdgeCounts): boolean {
+  return path.trim() !== '' && counts.calls.passing <= FAR_CALL_LIMIT
+}
+
 /** Whether an edge of the graph is a connection the city can draw */
 export function isCounted({ type, source, target }: Pick<IVMEdge, 'type' | 'source' | 'target'>) {
   return DRAWN_EDGE_TYPES.has(type) && source !== target

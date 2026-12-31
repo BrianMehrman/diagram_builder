@@ -4,6 +4,7 @@ import { act, renderHook } from '@testing-library/react'
 import { useCanvasStore } from '../../store'
 import { useEdgeFilterStore, type ChosenConnection } from '../../edgeFilterStore'
 import { createGraph } from '../../skins/conformanceFixtures'
+import { crossFolderCalls } from '../../skins/farCallFixtures'
 import { interiorNodes, toRealisticParseResult } from '../../interior/interiorFixtures'
 import { drawnCalls, symbolGraph, toCallParseResult } from '../../skins/callHighlightFixtures'
 import { useOverheadEdges } from './useOverheadEdges'
@@ -265,5 +266,54 @@ describe('useOverheadEdges with a chosen connection', () => {
 
       expect(drawn(result.current)[chosen.id]).toBe('highlighted')
     })
+  })
+})
+
+describe('useOverheadEdges from far away', () => {
+  beforeEach(() => {
+    store().reset()
+    useEdgeFilterStore.getState().resetFilter()
+    useEdgeFilterStore.getState().chooseConnection(null)
+  })
+  afterEach(() => {
+    useEdgeFilterStore.getState().resetFilter()
+    store().clearWorkspaceData()
+    store().reset()
+  })
+
+  /** The edges drawn with nothing selected and the camera far from everything */
+  function drawFar(count: number, path: string, lod: number) {
+    const parsed = toRealisticParseResult(crossFolderCalls(count))
+    act(() => {
+      store().setParseResult(parsed)
+      store().setLodLevel(lod)
+      store().setCameraPosition({ x: 5000, y: 5000, z: 5000 })
+      useEdgeFilterStore.getState().setPath(path)
+    })
+    return renderHook(() => useOverheadEdges(parsed.tiers[SemanticTier.Symbol])).result
+  }
+
+  it.each([2, 3, 4])('draws all calls of a narrow filter at LOD %i', (lod) => {
+    expect(drawFar(100, 'src/a', lod).current.edges).toHaveLength(100)
+  })
+
+  it.each([
+    ['101 calls pass', 101, 'src/a'],
+    ['there is no path', 100, ''],
+    ['the path is only spaces', 100, '   '],
+  ])('draws no call at LOD 2 when %s', (_, count, path) => {
+    expect(drawFar(count, path, 2).current.edges).toEqual([])
+  })
+
+  it('draws no call at LOD 1', () => {
+    expect(drawFar(100, 'src/a', 1).current.edges).toEqual([])
+  })
+
+  it('keeps the list while the camera moves', () => {
+    const result = drawFar(100, 'src/a', 2)
+    const before = result.current.edges
+    act(() => store().setCameraPosition({ x: 0, y: 0, z: 0 }))
+    act(() => store().setCameraPosition({ x: 900, y: 30, z: -40 }))
+    expect(result.current.edges).toBe(before)
   })
 })
