@@ -3,7 +3,7 @@ import { useShallow } from 'zustand/react/shallow'
 import { useCanvasStore } from '../../store'
 import { useFocusNodeId } from '../../hooks/useFocusNodeId'
 import { useEdgeFilter, useIsChosenEdge } from '../../hooks/useEdgeFilter'
-import { useEdgeCounts } from '../../hooks/useEdgeCounts'
+import { useFarCallCount } from '../../hooks/useEdgeCounts'
 import { useEdgeFilterStore } from '../../edgeFilterStore'
 import { isNarrowFilter } from '../../edgeFilter'
 import { useEdgeIndex } from '../../hooks/useEdgeIndex'
@@ -59,8 +59,8 @@ export function useOverheadEdges(graph: IVMGraph): OverheadEdges {
   )
 
   const filter = useEdgeFilterStore((s) => s.filter)
-  const counts = useEdgeCounts()
-  const isNarrow = counts !== null && isNarrowFilter(filter, counts)
+  const farCalls = useFarCallCount()
+  const isNarrow = farCalls !== null && isNarrowFilter(filter, farCalls)
 
   const focusNodeId = useFocusNodeId()
   const edges = useCanvasStore(

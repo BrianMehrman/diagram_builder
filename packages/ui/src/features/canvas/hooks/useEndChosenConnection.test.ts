@@ -78,6 +78,15 @@ describe('useEndChosenConnection', () => {
     expect(chosen()).toBeNull()
   })
 
+  it('ends the choice when the city goes away', () => {
+    const { unmount } = renderHook(() => useEndChosenConnection())
+    choose()
+
+    unmount()
+
+    expect(chosen()).toBeNull()
+  })
+
   it('ends the choice on Escape', () => {
     renderHook(() => {
       useFocusEscape()

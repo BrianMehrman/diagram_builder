@@ -5,13 +5,14 @@
  */
 
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
-import { fireEvent, render, screen, waitFor } from '@testing-library/react'
+import { act, fireEvent, render, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { SearchBarModal } from './SearchBarModal'
 import { useSearchStore } from './searchStore'
 import { initializeSearchIndex, clearSearchIndex } from './fuzzySearch'
 import { useCanvasStore } from '../canvas/store'
 import { useEdgeFilterStore } from '../canvas/edgeFilterStore'
+import { createGraph, toParseResult } from '../canvas/skins/conformanceFixtures'
 import type { IVMEdge, IVMNode } from '../../shared/types'
 
 // Mock nodes for testing
@@ -560,6 +561,60 @@ describe('SearchBarModal', () => {
       open()
 
       expect(screen.getByText('Tip: a -> b finds connections')).toBeInTheDocument()
+    })
+  })
+
+  describe('a long list', () => {
+    /** The ids of the rows that were scrolled into view; jsdom cannot scroll */
+    let scrolled: string[]
+
+    beforeEach(() => {
+      scrolled = []
+      window.Element.prototype.scrollIntoView = function (this: { id: string }, options) {
+        expect(options).toEqual({ block: 'nearest' })
+        scrolled.push(this.id)
+      }
+    })
+    afterEach(() => {
+      Reflect.deleteProperty(window.Element.prototype, 'scrollIntoView')
+      useCanvasStore.setState({ parseResult: null })
+    })
+
+    const press = (key: string) => fireEvent.keyDown(screen.getByRole('combobox'), { key })
+    const selected = () => screen.getByRole('option', { selected: true }).id
+
+    function follows() {
+      for (const key of ['ArrowDown', 'End', 'ArrowUp', 'Home']) {
+        press(key)
+        expect(scrolled.at(-1)).toBe(selected())
+      }
+    }
+
+    it('keeps the selected node in view', () => {
+      renderSearchModal({ query: 'auth' })
+      act(() => useSearchStore.getState().setResults(mockNodes))
+      follows()
+    })
+
+    it('keeps the selected connection in view', async () => {
+      const edges = [
+        ['node-1', 'node-2'],
+        ['node-1', 'node-3'],
+        ['node-2', 'node-3'],
+      ].map(
+        ([source, target]): IVMEdge => ({
+          id: `${source}-${target}`,
+          source: source!,
+          target: target!,
+          type: 'calls',
+          lod: 2,
+          metadata: {},
+        })
+      )
+      useCanvasStore.setState({ parseResult: toParseResult(createGraph(mockNodes, edges)) })
+      renderSearchModal({ query: 'auth ->' })
+      await waitFor(() => expect(screen.getAllByRole('option')).toHaveLength(3))
+      follows()
     })
   })
 })

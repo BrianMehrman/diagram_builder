@@ -10,7 +10,7 @@
 import { useCanvasStore } from '../store'
 import { useEdgeFilterStore } from '../edgeFilterStore'
 import { isDefaultFilter, isNarrowFilter, type EdgeKind } from '../edgeFilter'
-import { useEdgeCounts } from '../hooks/useEdgeCounts'
+import { useEdgeCounts, useFarCallCount } from '../hooks/useEdgeCounts'
 import { useSkin } from '../skins'
 import { PathFilterField } from './PathFilterField'
 import { DirectionButtons } from './DirectionButtons'
@@ -41,8 +41,9 @@ export function EdgeTierControls() {
   const isFiltered = useEdgeFilterStore((s) => !isDefaultFilter(s.filter))
   const resetFilter = useEdgeFilterStore((s) => s.resetFilter)
   const counts = useEdgeCounts()
+  const farCalls = useFarCallCount()
   const hasTooManyCallsForFar = useEdgeFilterStore(
-    ({ filter }) => filter.path.trim() !== '' && counts !== null && !isNarrowFilter(filter, counts)
+    ({ filter }) => farCalls !== null && !isNarrowFilter(filter, farCalls)
   )
   const { structures } = useSkin().texts
   const transitMapMode = useCanvasStore((s) => s.citySettings.transitMapMode)
@@ -65,21 +66,24 @@ export function EdgeTierControls() {
               onChange={() => toggleKind(opt.key)}
               className="w-3.5 h-3.5 rounded border-gray-600 bg-gray-700 text-blue-500 focus:ring-blue-500 focus:ring-offset-0 cursor-pointer"
               data-testid={`edge-kind-toggle-${opt.key}`}
-              aria-label={`Toggle ${opt.label.toLowerCase()} edges`}
             />
             <span className="text-xs text-gray-200">
               {counts ? `${opt.label} (${counts[opt.key].total.toLocaleString()})` : opt.label}
             </span>
           </label>
         ))}
-        <p className="px-2 text-xs text-gray-500">Imports and inheritance run underground.</p>
+        <p className="px-2 text-xs text-gray-400">Imports and inheritance run underground.</p>
         <DirectionButtons />
-        <PathFilterField />
-        {hasTooManyCallsForFar && (
-          <p className="px-2 text-xs text-gray-500">
-            Too many calls to draw from far away. Make the path longer, or select something.
-          </p>
-        )}
+        <div>
+          <PathFilterField />
+          <div role="status">
+            {hasTooManyCallsForFar && (
+              <p className="px-2 text-xs text-gray-400">
+                Too many calls to draw from far away. Make the path longer, or select something.
+              </p>
+            )}
+          </div>
+        </div>
         <label className="flex items-center gap-2 px-2 py-1 rounded hover:bg-gray-700 cursor-pointer">
           <input
             type="checkbox"

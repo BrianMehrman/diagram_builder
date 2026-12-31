@@ -90,6 +90,13 @@ export function SearchBarModal({
     }
   }, [debouncedQuery, findConnections, setConnections, setResults])
 
+  // The arrow keys, Home and End can leave the visible part of the list
+  useEffect(() => {
+    const row = document.getElementById(`search-result-${selectedIndex}`)
+    // Not in every environment: jsdom has no scrolling
+    row?.scrollIntoView?.({ block: 'nearest' })
+  }, [selectedIndex, results, connections])
+
   // Handle node selection
   const handleNodeSelect = useCallback(
     (node: IVMNode) => {

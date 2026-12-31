@@ -8,19 +8,24 @@
 import { useId } from 'react'
 import { useCanvasStore } from '../store'
 import { useEdgeFilterStore } from '../edgeFilterStore'
-import { isDefaultFilter } from '../edgeFilter'
+import { DIRECTION_LABELS, isDefaultFilter } from '../edgeFilter'
 import { useEdgeCounts } from '../hooks/useEdgeCounts'
 
 export function EdgeFilterChip() {
   const isCity = useCanvasStore((s) => s.activeLayout === 'city')
   const isFiltered = useEdgeFilterStore((s) => !isDefaultFilter(s.filter))
   const resetFilter = useEdgeFilterStore((s) => s.resetFilter)
+  const direction = useEdgeFilterStore((s) => s.filter.direction)
   const counts = useEdgeCounts()
   const countId = useId()
 
   const kinds = counts ? Object.values(counts) : []
   const passing = kinds.reduce((sum, kind) => sum + kind.passing, 0)
   const total = kinds.reduce((sum, kind) => sum + kind.total, 0)
+  // The numbers leave the direction out, so it is said in words
+  const numbers = `${passing.toLocaleString()} of ${total.toLocaleString()} connections`
+  const only = direction === 'both' ? null : `${DIRECTION_LABELS[direction]} only`
+  const summary = only === null ? numbers : passing === total ? only : `${numbers} · ${only}`
 
   // The status region is there before the chip, so that its first number is announced too
   return (
@@ -33,10 +38,7 @@ export function EdgeFilterChip() {
           aria-label="Clear the connection filter"
           aria-describedby={countId}
         >
-          <span id={countId}>
-            {passing.toLocaleString()} of {total.toLocaleString()} connections
-          </span>{' '}
-          · Clear
+          <span id={countId}>{summary}</span> · Clear
         </button>
       )}
     </div>

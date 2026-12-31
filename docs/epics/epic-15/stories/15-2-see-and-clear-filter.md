@@ -48,7 +48,7 @@ The number is about the **codebase**, not about the screen: distance and selecti
 
 - [x] **AC-1:** Each checkbox shows how many connections of its kind the codebase has, for example "Calls (2,579)"
 - [x] **AC-2:** With the default filter there is no chip and no "Clear filter" button
-- [x] **AC-3:** With any other filter the chip shows how many connections pass, and how many there are
+- [x] **AC-3:** With any other filter the chip shows how many connections pass, and how many there are. A set direction is said in words, and alone when nothing else hides a connection
 - [x] **AC-4:** A click on the chip, or on "Clear filter", sets the default filter. The selection and the camera stay
 - [x] **AC-5:** In the Basic 3D layout there is no chip, because the filter does nothing there
 - [x] **AC-6:** With no graph loaded: no chip, no numbers, no crash
@@ -94,6 +94,11 @@ None open. The chip stands under the search box because that place is always vis
 - `DEFAULT_FILTER` is in `edgeFilter.ts`; the store starts with it. `isDefaultFilter` compares each field with it, so a new field needs a default there and nothing else.
 - The counts come from a new hook, `hooks/useEdgeCounts.ts`, used by the panel and the chip.
 - The chip's `role="status"` wrapper is always in the page, so that the first number is announced too. The number is also the button's description.
+
+### After the review of the epic (2026-12-31)
+
+- With a direction set, the chip says "Uses only" or "Used by only": alone, or beside the numbers when the rest of the filter hides connections. The numbers still leave the direction out.
+- The checkboxes are named by their labels, with the number; the `aria-label` that hid it is gone. The explanations in the panel have more contrast.
 
 ### File list
 

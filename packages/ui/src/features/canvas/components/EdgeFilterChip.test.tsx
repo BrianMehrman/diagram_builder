@@ -114,15 +114,34 @@ describe('the connection counts with a direction', () => {
     canvas().setParseResult(toParseResult(conformanceGraph))
   })
 
-  it('ignore it and the selection, while the chip still shows', () => {
-    render(<Navigation />)
+  it('ignore it and the selection', () => {
     const { result } = renderHook(() => useEdgeCounts())
+    const both = result.current
     act(() => filters().setDirection('out'))
-    expect(chip()).toHaveTextContent('5 of 5 connections')
-
-    const before = result.current
+    expect(result.current).toEqual(both)
+    const directed = result.current
     act(() => canvas().selectNode('functionB'))
-    expect(result.current).toBe(before)
-    expect(chip()).toHaveTextContent('5 of 5 connections')
+    expect(result.current).toBe(directed)
+  })
+
+  it.each([
+    ['out', 'Uses only'],
+    ['in', 'Used by only'],
+  ] as const)('are not shown when only the direction %s is set', (direction, words) => {
+    render(<Navigation />)
+    act(() => filters().setDirection(direction))
+    expect(chip()).toHaveTextContent(`${words} · Clear`)
+    expect(chip()).not.toHaveTextContent('connections')
+    expect(screen.getByRole('status')).toHaveTextContent(words)
+    expect(chip()).toHaveAccessibleDescription(words)
+  })
+
+  it('stand beside the direction when something else hides connections', () => {
+    render(<Navigation />)
+    act(() => {
+      filters().setDirection('in')
+      filters().toggleKind('imports')
+    })
+    expect(chip()).toHaveTextContent('3 of 5 connections · Used by only · Clear')
   })
 })

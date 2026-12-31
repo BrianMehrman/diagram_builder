@@ -196,12 +196,6 @@ describe('filtering by path and test files', () => {
 })
 
 describe('a narrow filter', () => {
-  const passingCalls = (passing: number) => ({
-    calls: { total: 500, passing },
-    imports: { total: 500, passing: 500 },
-    inheritance: { total: 0, passing: 0 },
-  })
-
   it.each([
     ['src', 0, true],
     ['src', 100, true],
@@ -209,8 +203,8 @@ describe('a narrow filter', () => {
     ['', 0, false],
     ['', 100, false],
     ['   ', 100, false],
-  ])('with the path "%s" and %i calls left is %s', (path, passing, narrow) => {
-    expect(isNarrowFilter({ ...ALL, path }, passingCalls(passing))).toBe(narrow)
+  ])('with the path "%s" and %i calls to draw is %s', (path, calls, narrow) => {
+    expect(isNarrowFilter({ ...ALL, path }, calls)).toBe(narrow)
   })
 })
 

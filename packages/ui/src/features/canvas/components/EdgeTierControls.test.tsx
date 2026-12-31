@@ -14,8 +14,9 @@ describe('the note on calls that are drawn only from near', () => {
     useEdgeFilterStore.getState().resetFilter()
   })
 
-  const show = (count: number, path: string) => {
-    useCanvasStore.getState().setParseResult(toRealisticParseResult(crossFolderCalls(count)))
+  const show = (count: number, path: string, inside = 0) => {
+    const graph = crossFolderCalls(count, inside)
+    useCanvasStore.getState().setParseResult(toRealisticParseResult(graph))
     render(<EdgeTierControls />)
     act(() => useEdgeFilterStore.getState().setPath(path))
   }
@@ -31,5 +32,37 @@ describe('the note on calls that are drawn only from near', () => {
   ])('is not shown when %s', (_, count, path) => {
     show(count, path)
     expect(screen.queryByText(TOO_MANY)).not.toBeInTheDocument()
+  })
+
+  it('does not count calls inside one folder, which the city does not draw from far', () => {
+    show(11, 'src/a', 110)
+    expect(screen.getByRole('checkbox', { name: 'Calls (121)' })).toBeInTheDocument()
+    expect(screen.queryByText(TOO_MANY)).not.toBeInTheDocument()
+  })
+
+  it('stays when a node is selected', () => {
+    show(101, 'src/a', 5)
+    act(() => useCanvasStore.getState().selectNode('a0'))
+    expect(screen.getByText(TOO_MANY)).toBeInTheDocument()
+  })
+
+  it('is announced when it appears', () => {
+    show(101, '')
+    const regions = screen.getAllByRole('status')
+    act(() => useEdgeFilterStore.getState().setPath('src/a'))
+    expect(regions).toContain(screen.getByText(TOO_MANY).closest('[role="status"]'))
+  })
+})
+
+describe('the checkboxes of the edge kinds', () => {
+  it('are named by their label, with the number of connections', () => {
+    useCanvasStore.getState().reset()
+    useEdgeFilterStore.getState().resetFilter()
+    useCanvasStore.getState().setParseResult(toRealisticParseResult(crossFolderCalls(3)))
+    render(<EdgeTierControls />)
+
+    for (const name of ['Calls (3)', 'Imports (0)', 'Inheritance (0)']) {
+      expect(screen.getByRole('checkbox', { name })).toBeChecked()
+    }
   })
 })

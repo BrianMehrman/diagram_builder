@@ -146,6 +146,8 @@ A new hook, `canvas/hooks/useEdgeFilter.ts`, returns the test for one edge. `use
 
 It is not applied inside `useCityFiltering`: the buildings use that hook too, and would draw again on each key typed in the path field. It is never applied to the graph given to the layout: imports decide which files stand together, so the city would move.
 
+Which edges the city can draw at all is one pure rule, `cityEdges` (`canvas/layouts/city/cityEdges.ts`): no edge inside one district, except those of the focused node. The scene and the panel both use it.
+
 ### 5.3 Order of the rules
 
 From strongest to weakest:
@@ -156,6 +158,8 @@ From strongest to weakest:
 4. **The selection.** Its edges are drawn from LOD 2, inside one folder too.
 5. **The distance**, with one exception for a narrow filter (15-6).
 6. **The look.** Highlight and dimming apply to what is left. If no drawn edge is highlighted, nothing is dimmed.
+
+The numbers of the chip and the checkboxes leave the direction out. The chip therefore says it in words ("Uses only", "Used by only"): beside the numbers when the rest of the filter hides something, else alone.
 
 ### 5.4 Test files
 
@@ -181,7 +185,7 @@ In the ⌘K window. A query with `->` (or `→`) searches connections, any other
 
 ### 5.7 The chosen connection
 
-`chosen` in `useEdgeFilterStore` holds the source, target and edge id. The search selects the source and sets `chosen` at the same time, before the flight. Any change of the selection (Escape, a click, another codebase) ends it. It is matched to the drawn edge by the pair of Symbol-tier nodes or by the id, as `callHighlight` does. It is drawn cyan, the others dimmed. It works for imports too, because the edges of the selected node are already drawn overhead, whatever their type.
+`chosen` in `useEdgeFilterStore` holds the source, target and edge id. The search selects the source and sets `chosen` at the same time, before the flight. Any change of the selection (Escape, a click, another codebase) ends it, and so does leaving the city (Basic 3D). It is matched to the drawn edge by the pair of Symbol-tier nodes or by the id, as `callHighlight` does. It is drawn cyan, the others dimmed. It works for imports too, because the edges of the selected node are already drawn overhead, whatever their type.
 
 ### 5.8 Sharing
 
@@ -198,6 +202,7 @@ One module, `canvas/edgeFilterParams.ts`, writes the filter to URL parameters an
 ### 5.9 Performance
 
 - The filter runs over the edges of the Symbol tier when it changes, not when the camera moves. Paths are looked up in a map that is made once per graph.
+- The limit of 15-6 counts the passing calls that `cityEdges` leaves with nothing selected, on the Symbol tier. So a selection does not switch it, and calls inside one folder do not use it up. It needs the districts, which the panel takes from the cached layout (`getSharedLayout`), without the effects of `useCityLayout`.
 - The path field waits 150 ms after the last key (`useDebounce`, `packages/ui/src/shared/hooks/useDebounce.ts`).
 - A filter only removes edges, so it can only lower the draw calls. The one exception is 15-6, with a limit of 100 calls: at most 300 objects in the architect skin.
 

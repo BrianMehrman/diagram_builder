@@ -92,6 +92,11 @@ None open.
 - `useEdgeFilter` reads the focus only while the direction is not `both`; else its function does not change with the selection.
 - The buttons are in their own file, `DirectionButtons.tsx`.
 
+### After the review of the epic (2026-12-31)
+
+- The chip names the direction that is set ("Uses only", "Used by only"): the counts leave it out, so they did not say that a filter was on.
+- `DIRECTION_LABELS` in `edgeFilter.ts` gives the buttons and the chip the same words.
+
 ### File list
 
 All under `packages/ui/src/features/`.

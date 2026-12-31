@@ -8,6 +8,12 @@ export type EdgeKind = 'calls' | 'imports' | 'inheritance'
 /** Of the focused node: what it uses, what uses it, or both */
 export type EdgeDirection = 'both' | 'out' | 'in'
 
+export const DIRECTION_LABELS: Record<EdgeDirection, string> = {
+  both: 'Both',
+  out: 'Uses',
+  in: 'Used by',
+}
+
 export interface EdgeFilter {
   /** True: edges of this kind are shown */
   kinds: Record<EdgeKind, boolean>
@@ -135,9 +141,12 @@ export type EdgeCounts = Record<EdgeKind, { total: number; passing: number }>
 /** So few calls can all be read, and drawn fast enough, from above the city */
 export const FAR_CALL_LIMIT = 100
 
-/** True when a path leaves few enough calls to draw them at any distance */
-export function isNarrowFilter({ path }: EdgeFilter, counts: EdgeCounts): boolean {
-  return path.trim() !== '' && counts.calls.passing <= FAR_CALL_LIMIT
+/**
+ * True when a path leaves few enough calls to draw them at any distance. `farCalls` are those
+ * that pass and that the city draws with nothing selected.
+ */
+export function isNarrowFilter({ path }: EdgeFilter, farCalls: number): boolean {
+  return path.trim() !== '' && farCalls <= FAR_CALL_LIMIT
 }
 
 /** Whether an edge of the graph is a connection the city can draw */

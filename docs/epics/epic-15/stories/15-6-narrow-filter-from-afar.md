@@ -48,7 +48,7 @@ Status: review
 - [x] **AC-2:** Path filter set, 101 calls left: drawn as today
 - [x] **AC-3:** No path filter: drawn as today, also in a repository with fewer than 100 calls
 - [x] **AC-4:** LOD 1: no calls
-- [x] **AC-5:** With a path filter and more than 100 calls left, the panel says: "Too many calls to draw from far away. Make the path longer, or select something." With 100 or fewer it does not
+- [x] **AC-5:** With a path filter and more than 100 calls between folders left, the panel says: "Too many calls to draw from far away. Make the path longer, or select something." With 100 or fewer it does not
 - [x] **AC-6:** 100 such calls add at most 300 draw calls in each skin (`skinDrawBudget.test.tsx`)
 - [x] **AC-7:** Moving the camera at LOD 2 does not make a new list of edges
 
@@ -91,6 +91,12 @@ Limits: 0, 100 and 101 calls; with and without a path.
 - The count includes calls inside one folder, which are not drawn without a selection. So the panel can say "Too many calls" when fewer than 100 would be drawn.
 - `isEdgeVisibleForLod` is not changed.
 - UI type-check, lint, Prettier and the UI unit tests (2,949) pass. Not run here: the Neo4j and browser tests.
+
+### After the review of the epic (2026-12-31)
+
+- The limit of 100 now counts only the calls the city draws with nothing selected, so without those inside one folder. The rule is `cityEdges` (`layouts/city/cityEdges.ts`), used by `useCityFiltering` and by `useFarCallCount` (`hooks/useEdgeCounts.ts`). A selection does not switch the narrow state.
+- `isNarrowFilter` takes this number. The "Too many calls" line stands in a `role="status"` region that is always there.
+- This replaces the note above that the count includes calls inside one folder.
 
 ### File List
 

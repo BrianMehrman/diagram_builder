@@ -289,8 +289,8 @@ describe('useOverheadEdges from far away', () => {
   })
 
   /** The edges drawn with nothing selected and the camera far from everything */
-  function drawFar(count: number, path: string, lod: number) {
-    const parsed = toRealisticParseResult(crossFolderCalls(count))
+  function drawFar(count: number, path: string, lod: number, inside = 0) {
+    const parsed = toRealisticParseResult(crossFolderCalls(count, inside))
     act(() => {
       store().setParseResult(parsed)
       store().setLodLevel(lod)
@@ -310,6 +310,20 @@ describe('useOverheadEdges from far away', () => {
     ['the path is only spaces', 100, '   '],
   ])('draws no call at LOD 2 when %s', (_, count, path) => {
     expect(drawFar(count, path, 2).current.edges).toEqual([])
+  })
+
+  it('counts only the calls between folders against the limit', () => {
+    expect(drawFar(11, 'src/a', 2, 110).current.edges).toHaveLength(11)
+  })
+
+  // a0 has five calls inside its folder and one to the other one: they are drawn once selected
+  it.each([
+    [100, 105],
+    [101, 6],
+  ])('is as narrow with %i calls when a node is selected', (count, drawn) => {
+    const result = drawFar(count, 'src/a', 2, 5)
+    act(() => store().selectNode('a0'))
+    expect(result.current.edges).toHaveLength(drawn)
   })
 
   it('draws no call at LOD 1', () => {

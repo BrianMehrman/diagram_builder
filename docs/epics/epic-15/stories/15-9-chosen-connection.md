@@ -53,7 +53,7 @@ Status: review
 
 - [x] **AC-1:** After choosing a connection and arriving, exactly one drawn overhead edge is highlighted (cyan, full opacity). All other overhead edges are dimmed
 - [x] **AC-2:** It works when the source is a method, a function or a file, and for calls, imports and inheritance
-- [ ] **AC-3:** It is drawn also when the filter hides its kind, its path or its direction
+- [x] **AC-3:** It is drawn also when the filter hides its kind, its path or its direction
 - [x] **AC-4:** Selecting another node, or Escape, ends it: the look is again that of 14-6. Selecting the source again later does not bring it back
 - [x] **AC-5:** A connection inside one class has no line in the city. Then the look is that of 14-6, and nothing is dimmed because of the choice
 - [x] **AC-6:** Both skins: one test per skin checks the colour and the opacity in the scene
@@ -101,6 +101,11 @@ None open. The camera goes to the source, not to a view of both ends: when they 
 - `useEndChosenConnection` also ends a stale choice when it mounts, so a choice cannot come back after the view was away.
 - A drawn edge is matched by id or by its mapped ends, not by type: an aggregated edge has one line per pair, with the most frequent type. If that type is one the city does not draw (for example `exports`), the pair has no line, and the look stays that of 14-6.
 - Arrival is tested as the second selection of the source, not with a running camera flight.
+
+### After the review of the epic (2026-12-31)
+
+- The choice also ends when the city goes away, so it does not survive a switch to Basic 3D and back.
+- AC-3 is ticked: `useOverheadEdges.test.ts` shows the chosen connection drawn when hidden by its kind, by the path, by the direction and by "hide uncertain calls".
 
 ### File list
 

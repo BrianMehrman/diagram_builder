@@ -105,6 +105,10 @@ Component tests in `SearchBarModal.test.tsx`: type, move, choose.
 - AC-8: the window passes the source to `onNodeSelect`; going inside the class is the existing flight of `flightPlan.ts`, not changed here.
 - Timing on a generated graph of 10 000 nodes and 40 000 calls: at most 23 ms per search.
 
+### After the review of the epic (2026-12-31)
+
+- The row chosen with the arrow keys, Home or End is scrolled into view, for connections and nodes.
+
 ### File list
 - `packages/ui/src/features/navigation/connectionSearch.ts` (new)
 - `packages/ui/src/features/navigation/connectionSearch.test.ts` (new)

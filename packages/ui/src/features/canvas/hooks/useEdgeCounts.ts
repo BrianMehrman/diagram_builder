@@ -11,6 +11,8 @@ import {
   type EdgeFilter,
   type FilterContext,
 } from '../edgeFilter'
+import { cityEdges } from '../layouts/city/cityEdges'
+import { getSharedLayout } from '../layouts/city/useCityLayout'
 import { useFilterContext } from './useEdgeFilter'
 import type { IVMGraph } from '../../../shared/types'
 
@@ -24,7 +26,7 @@ const lastCounts = new WeakMap<
   { filter: EdgeFilter; context: FilterContext; counts: EdgeCounts }
 >()
 
-/** The scene and the panels ask for the same numbers: they are counted once */
+/** The chip and the panel ask for the same numbers: they are counted once */
 function countsOf(graph: IVMGraph, filter: EdgeFilter, context: FilterContext): EdgeCounts {
   const last = lastCounts.get(graph)
   // Each caller has a context object of its own, with the same content
@@ -44,6 +46,25 @@ export function useEdgeCounts(): EdgeCounts | null {
   const context = useFilterContext(graph)
   const filter = useEdgeFilterStore((s) => s.filter)
   return useMemo(() => (graph ? countsOf(graph, filter, context) : null), [graph, filter, context])
+}
+
+/**
+ * The calls that pass the filter and that the city draws with nothing selected, so without those
+ * inside one folder; null while there is no path. It is counted on the tier the city is drawn
+ * from, so a selection does not change it.
+ */
+export function useFarCallCount(): number | null {
+  const graph = useDrawnGraph()
+  const context = useFilterContext(graph)
+  const filter = useEdgeFilterStore((s) => s.filter)
+  const density = useCanvasStore((s) => s.layoutDensity)
+  const memory = useCanvasStore((s) => s.placement?.memory ?? null)
+  return useMemo(() => {
+    if (!graph || !filter.path.trim()) return null
+    const { flatPositions, districts } = getSharedLayout(graph, density, memory)
+    const edges = cityEdges(graph.edges, flatPositions, districts, null)
+    return edgeCounts({ edges }, filter, context).calls.passing
+  }, [graph, context, filter, density, memory])
 }
 
 /** True when the path of the filter, on its own, leaves no connection of the codebase */

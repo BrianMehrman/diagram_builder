@@ -10,7 +10,7 @@ import { useMemo } from 'react'
 import { useCanvasStore } from '../../store'
 import { methodsByParent, type MethodIndex } from '../../interior/methodIndex'
 import { useFocusNodeId } from '../../hooks/useFocusNodeId'
-import { DRAWN_EDGE_TYPES } from '../../edgeFilter'
+import { cityEdges } from './cityEdges'
 import type { DistrictLayout } from '../../layout/types'
 import type { IVMGraph, IVMNode, Position3D } from '../../../../shared/types'
 
@@ -23,10 +23,7 @@ export interface CityFilteringResult {
   methodsByClass: MethodIndex
   /** Node ID → node lookup */
   nodeMap: Map<string, IVMNode>
-  /**
-   * Edges to draw. Those inside one district are left out, because standing close together
-   * already shows them; a selected node keeps all of its own.
-   */
+  /** Edges to draw: see `cityEdges` */
   visibleEdges: IVMGraph['edges']
 }
 
@@ -72,23 +69,10 @@ export function useCityFiltering(
     return map
   }, [graph.nodes])
 
-  const visibleEdges = useMemo(() => {
-    const districtOf = new Map<string, string>()
-    for (const { id, blocks } of districts) {
-      for (const { fileId, children } of blocks) {
-        districtOf.set(fileId, id)
-        for (const { nodeId } of children) districtOf.set(nodeId, id)
-      }
-    }
-    return graph.edges.filter(({ type, source, target }) => {
-      if (!DRAWN_EDGE_TYPES.has(type) || source === target) return false
-      if (!positions.has(source) || !positions.has(target)) return false
-      if (source === focusNodeId || target === focusNodeId) return true
-      // External libraries stand in no district
-      const district = districtOf.get(source)
-      return district === undefined || district !== districtOf.get(target)
-    })
-  }, [graph.edges, positions, districts, focusNodeId])
+  const visibleEdges = useMemo(
+    () => cityEdges(graph.edges, positions, districts, focusNodeId),
+    [graph.edges, positions, districts, focusNodeId]
+  )
 
   return {
     internalNodes,

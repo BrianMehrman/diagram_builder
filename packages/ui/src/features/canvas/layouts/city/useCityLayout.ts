@@ -73,8 +73,11 @@ interface CachedLayout {
 }
 const layoutCache = new WeakMap<IVMGraph, CachedLayout>()
 
-/** Several components use the layout of the same graph; compute it once for all of them */
-function getSharedLayout(
+/**
+ * Several components use the layout of the same graph; compute it once for all of them. A panel
+ * may call it too: it has no effects.
+ */
+export function getSharedLayout(
   graph: IVMGraph,
   density: number,
   memory: Placement | null
