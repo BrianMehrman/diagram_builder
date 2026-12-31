@@ -1,10 +1,12 @@
 /** Every control of the Tools panel does what it says: the real panel with the real stores */
 import { beforeEach, describe, expect, it } from 'vitest'
-import { fireEvent, render, screen, within } from '@testing-library/react'
+import { act, fireEvent, render, screen, within } from '@testing-library/react'
 import { MemoryRouter } from 'react-router'
 import type { ParseResult } from '@diagram-builder/core'
 import { useUIStore } from '../../shared/stores/uiStore'
 import { useCanvasStore } from '../canvas/store'
+import { useEdgeFilterStore } from '../canvas/edgeFilterStore'
+import { conformanceGraph, toParseResult } from '../canvas/skins/conformanceFixtures'
 import { RightPanel } from './RightPanel'
 
 const store = () => useCanvasStore.getState()
@@ -34,6 +36,7 @@ describe('controls of the Tools panel', () => {
   beforeEach(() => {
     localStorage.clear()
     store().reset()
+    useEdgeFilterStore.getState().resetFilter()
     useCanvasStore.setState({ parseResult })
     useUIStore.getState().openRightPanel()
     render(<RightPanel />, { wrapper: MemoryRouter })
@@ -87,14 +90,53 @@ describe('controls of the Tools panel', () => {
     expect(box('deprecated')).toBeChecked()
   })
 
-  it.each(['crossDistrict', 'inheritance'] as const)('hides and shows the %s edges', (tier) => {
-    const box = screen.getByTestId(`edge-tier-toggle-${tier}`)
+  it.each(['calls', 'imports', 'inheritance'] as const)('hides and shows the %s', (kind) => {
+    const shown = () => useEdgeFilterStore.getState().filter.kinds[kind]
+    const box = screen.getByTestId(`edge-kind-toggle-${kind}`)
     expect(box).toBeChecked()
     fireEvent.click(box)
     expect(box).not.toBeChecked()
-    expect(store().citySettings.edgeTierVisibility[tier]).toBe(false)
+    expect(shown()).toBe(false)
     fireEvent.click(box)
-    expect(store().citySettings.edgeTierVisibility[tier]).toBe(true)
+    expect(shown()).toBe(true)
+  })
+
+  it('shows how many connections of each kind the codebase has', () => {
+    act(() => useCanvasStore.getState().setParseResult(toParseResult(conformanceGraph)))
+    for (const name of ['Calls (1)', 'Imports (2)', 'Inheritance (2)']) {
+      expect(screen.getByRole('checkbox', { name })).toBeInTheDocument()
+    }
+  })
+
+  it('offers to clear the filter only while one is set', () => {
+    const clear = () => screen.queryByRole('button', { name: 'Clear filter' })
+    expect(clear()).not.toBeInTheDocument()
+    fireEvent.click(screen.getByTestId('edge-kind-toggle-calls'))
+    fireEvent.click(clear()!)
+    expect(screen.getByTestId('edge-kind-toggle-calls')).toBeChecked()
+    expect(clear()).not.toBeInTheDocument()
+  })
+
+  it('offers one direction of the selected node at a time', () => {
+    const group = within(screen.getByRole('group', { name: 'Selected node' }))
+    const pressed = () =>
+      group
+        .getAllByRole('button')
+        .filter((button) => button.getAttribute('aria-pressed') === 'true')
+        .map((button) => button.textContent)
+    expect(pressed()).toEqual(['Both'])
+
+    fireEvent.click(group.getByRole('button', { name: 'Used by' }))
+    expect(pressed()).toEqual(['Used by'])
+    expect(useEdgeFilterStore.getState().filter.direction).toBe('in')
+  })
+
+  it('hides and shows the calls that were matched by name only', () => {
+    const box = screen.getByRole('checkbox', { name: 'Hide uncertain calls' })
+    expect(box).not.toBeChecked()
+    fireEvent.click(box)
+    expect(box).toBeChecked()
+    expect(useEdgeFilterStore.getState().filter.hideUncertain).toBe(true)
   })
 
   it('turns the transit map on and off', () => {

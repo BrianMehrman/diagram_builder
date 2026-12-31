@@ -1,6 +1,6 @@
 # Story 15.8: Search for a Connection in ⌘K
 
-Status: not-started
+Status: done
 
 ## Story
 
@@ -50,16 +50,16 @@ Status: not-started
 
 ## Acceptance Criteria
 
-- [ ] **AC-1:** `runQuery ->` lists what `runQuery` uses. `-> runQuery` lists what uses it. `parser -> logger` lists connections from a match of `parser` to a match of `logger`
-- [ ] **AC-2:** A side matches a part of a label or of a path in the repository, in upper or lower case. A folder above the root of the repository never matches
-- [ ] **AC-3:** Each row says the source, the type and the target. An uncertain call has a `?` and the words "matched by name only" for a screen reader
-- [ ] **AC-4:** At most 20 rows. With more matches a line says "20 of N"
-- [ ] **AC-5:** `->` alone lists nothing and shows a short help text
-- [ ] **AC-6:** A query without an arrow works exactly as before: the existing tests of the modal and the store pass unchanged
-- [ ] **AC-7:** Arrow keys, Home, End, Enter and a click work on connections as on nodes. Enter right after typing takes the first match
-- [ ] **AC-8:** Choosing a connection closes the window and flies to its source. A source that is a method: the camera goes inside its class, as for a method today
-- [ ] **AC-9:** The search does not depend on the edge filter
-- [ ] **AC-10:** The window shows a hint, for example "Tip: a -> b finds connections". `SearchBarModal.tsx` stays under 500 lines
+- [x] **AC-1:** `runQuery ->` lists what `runQuery` uses. `-> runQuery` lists what uses it. `parser -> logger` lists connections from a match of `parser` to a match of `logger`
+- [x] **AC-2:** A side matches a part of a label or of a path in the repository, in upper or lower case. A folder above the root of the repository never matches
+- [x] **AC-3:** Each row says the source, the type and the target. An uncertain call has a `?` and the words "matched by name only" for a screen reader
+- [x] **AC-4:** At most 20 rows. With more matches a line says "20 of N"
+- [x] **AC-5:** `->` alone lists nothing and shows a short help text
+- [x] **AC-6:** A query without an arrow works exactly as before: the existing tests of the modal and the store pass unchanged
+- [x] **AC-7:** Arrow keys, Home, End, Enter and a click work on connections as on nodes. Enter right after typing takes the first match
+- [x] **AC-8:** Choosing a connection closes the window and flies to its source. A source that is a method: the camera goes inside its class, as for a method today
+- [x] **AC-9:** The search does not depend on the edge filter
+- [x] **AC-10:** The window shows a hint, for example "Tip: a -> b finds connections". `SearchBarModal.tsx` stays under 500 lines
 
 ---
 
@@ -67,15 +67,15 @@ Status: not-started
 
 Each task starts with the failing test.
 
-### [ ] Task 1: `parseConnectionQuery` (AC: 5, 6)
+### [x] Task 1: `parseConnectionQuery` (AC: 5, 6)
 Table test: `a -> b`, `a->`, `->b`, `a → b`, `->`, `a`, `a -> b -> c`.
 
-### [ ] Task 2: `searchConnections` (AC: 1, 2, 4)
+### [x] Task 2: `searchConnections` (AC: 1, 2, 4)
 A graph with methods, a file, an external library and `exports` edges (these must not be found). Order and total. An edge appears once, also when both ends match.
 
-### [ ] Task 3: The store (AC: 7)
+### [x] Task 3: The store (AC: 7)
 
-### [ ] Task 4: The window (AC: 3–10)
+### [x] Task 4: The window (AC: 3–10)
 Component tests in `SearchBarModal.test.tsx`: type, move, choose.
 
 ---
@@ -97,4 +97,24 @@ Component tests in `SearchBarModal.test.tsx`: type, move, choose.
 
 ## Dev Agent Record
 
-_Empty until the story is built._
+### Completion notes
+- `searchConnections` returns `{ edge, source, target }` per match, so 15-9 has the edge id and both ends of the chosen row. Nothing is marked yet.
+- Ranking: the ranks of the sides that have text are added (exact label 0, start of label 1, other 2), then source label, then target label. A method label is `Class.method`, so a method name alone ranks as "the rest".
+- `connections` and `connectionTotal` are new store fields; only one of `results` and `connections` is filled.
+- `SearchBarModal.tsx` uses the shared `getNodeIcon`, so interface, enum and namespace nodes now have an icon.
+- AC-8: the window passes the source to `onNodeSelect`; going inside the class is the existing flight of `flightPlan.ts`, not changed here.
+- Timing on a generated graph of 10 000 nodes and 40 000 calls: at most 23 ms per search.
+
+### After the review of the epic (2026-12-31)
+
+- The row chosen with the arrow keys, Home or End is scrolled into view, for connections and nodes.
+
+### File list
+- `packages/ui/src/features/navigation/connectionSearch.ts` (new)
+- `packages/ui/src/features/navigation/connectionSearch.test.ts` (new)
+- `packages/ui/src/features/navigation/ConnectionResults.tsx` (new)
+- `packages/ui/src/features/navigation/searchStore.ts`
+- `packages/ui/src/features/navigation/searchStore.test.ts`
+- `packages/ui/src/features/navigation/SearchBarModal.tsx`
+- `packages/ui/src/features/navigation/SearchBarModal.test.tsx`
+- `packages/ui/src/shared/components/KeyboardShortcutsModal.tsx`

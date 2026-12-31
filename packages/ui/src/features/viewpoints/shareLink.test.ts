@@ -1,5 +1,6 @@
 import { describe, it, expect } from 'vitest'
 import { encodeViewpointParam, decodeViewpointParam, MAX_VIEWPOINT_PARAM_LENGTH } from './shareLink'
+import { DEFAULT_FILTER } from '../canvas/edgeFilter'
 import type { Viewpoint } from '../../shared/types'
 
 const viewpoint: Viewpoint = {
@@ -13,6 +14,8 @@ const viewpoint: Viewpoint = {
   createdAt: '2026-01-01T00:00:00.000Z',
   updatedAt: '2026-01-01T00:00:00.000Z',
 }
+
+const edges = { ...DEFAULT_FILTER, path: 'packages/é', hideTests: true }
 
 /** The format 12.5-17 found in the wild: btoa of the whole viewpoint as JSON */
 const oldFormat = (value: unknown) => btoa(JSON.stringify(value))
@@ -36,6 +39,16 @@ describe('viewpoint share links', () => {
       cameraTarget: { x: 0, y: 0, z: 0 },
       filters: { lodLevel: 3, nodeTypes: ['class'], edgeTypes: ['calls'] },
     })
+  })
+
+  it('opens a viewpoint saved close to a building, at level 5', () => {
+    const near = { ...viewpoint, filters: { lodLevel: 5 } }
+    expect(decodeOk(asReceived(encodeViewpointParam(near))).filters).toEqual({ lodLevel: 5 })
+  })
+
+  it('carries the edge filter', () => {
+    const shared = decodeOk(asReceived(encodeViewpointParam({ ...viewpoint, filters: { edges } })))
+    expect(shared.filters).toEqual({ edges })
   })
 
   it('writes a value that needs no escaping in a URL', () => {
@@ -108,9 +121,12 @@ describe('viewpoint share links', () => {
       rejects(withChange({ cameraTarget: { x: 0, y: -1e12, z: 0 } }))
     })
     it('rejects a bad level of detail', () => {
-      for (const lodLevel of [0, 5, 2.5, '3', null]) {
+      for (const lodLevel of [0, 6, 2.5, '3', null]) {
         rejects(withChange({ filters: { lodLevel } }))
       }
+    })
+    it('rejects a bad edge filter', () => {
+      rejects(withChange({ filters: { edges: { ...DEFAULT_FILTER, direction: 'up' } } }))
     })
     it('rejects bad filter lists', () => {
       rejects(withChange({ filters: { nodeTypes: 'class' } }))

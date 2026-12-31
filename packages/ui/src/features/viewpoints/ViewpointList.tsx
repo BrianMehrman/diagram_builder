@@ -6,6 +6,7 @@
 
 import { useViewpointStore } from './store'
 import { useCanvasStore } from '../canvas/store'
+import { useEdgeFilterStore } from '../canvas/edgeFilterStore'
 import { useToastStore } from '../feedback/toastStore'
 import { buildViewpointUrl } from './shareLink'
 import type { Viewpoint } from '../../shared/types'
@@ -137,6 +138,7 @@ export function ViewpointList({ className = '', onViewpointApplied }: ViewpointL
   const setCameraTarget = useCanvasStore((state) => state.setCameraTarget)
   const setLodLevel = useCanvasStore((state) => state.setLodLevel)
   const selectNode = useCanvasStore((state) => state.selectNode)
+  const setFilter = useEdgeFilterStore((state) => state.setFilter)
 
   const showSuccess = useToastStore((state) => state.showSuccess)
   const showError = useToastStore((state) => state.showError)
@@ -150,6 +152,9 @@ export function ViewpointList({ className = '', onViewpointApplied }: ViewpointL
     if (viewpoint.filters) {
       if (viewpoint.filters.lodLevel !== undefined) {
         setLodLevel(viewpoint.filters.lodLevel)
+      }
+      if (viewpoint.filters.edges) {
+        setFilter(viewpoint.filters.edges)
       }
     }
 

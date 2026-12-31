@@ -7,7 +7,6 @@
  */
 import { describe, it, expect } from 'vitest'
 import {
-  getSkyEdgeTier,
   getSkyEdgeHeight,
   getSkyEdgeColor,
   isSkyEdgeVisible,
@@ -18,29 +17,6 @@ import type { IVMEdge } from '../../../shared/types'
 type EdgeType = IVMEdge['type']
 
 describe('skyEdgeUtils', () => {
-  // ── getSkyEdgeTier ─────────────────────────────────────────────
-  describe('getSkyEdgeTier', () => {
-    it('maps "calls" → "crossDistrict" (the only overhead type)', () => {
-      expect(getSkyEdgeTier('calls')).toBe('crossDistrict')
-    })
-
-    it('returns null for "imports" — now routes underground', () => {
-      expect(getSkyEdgeTier('imports')).toBeNull()
-    })
-
-    it('returns null for "depends_on" — now routes underground', () => {
-      expect(getSkyEdgeTier('depends_on')).toBeNull()
-    })
-
-    it('returns null for "inherits" — now routes underground', () => {
-      expect(getSkyEdgeTier('inherits')).toBeNull()
-    })
-
-    it('returns null for "contains"', () => {
-      expect(getSkyEdgeTier('contains')).toBeNull()
-    })
-  })
-
   // ── getSkyEdgeHeight ───────────────────────────────────────────
   describe('getSkyEdgeHeight', () => {
     it('returns 40 for "calls" (method call arc height)', () => {
@@ -71,25 +47,21 @@ describe('skyEdgeUtils', () => {
 
   // ── isSkyEdgeVisible ──────────────────────────────────────────
   describe('isSkyEdgeVisible', () => {
-    const allEnabled = { crossDistrict: true, inheritance: true }
-    const allDisabled = { crossDistrict: false, inheritance: false }
-
     it('returns false when lodLevel < 2', () => {
-      expect(isSkyEdgeVisible('calls', 1, allEnabled)).toBe(false)
-      expect(isSkyEdgeVisible('calls', 0, allEnabled)).toBe(false)
+      expect(isSkyEdgeVisible('calls', 1)).toBe(false)
+      expect(isSkyEdgeVisible('calls', 0)).toBe(false)
     })
 
-    it('returns false for "contains" at any LOD', () => {
-      expect(isSkyEdgeVisible('contains', 3, allEnabled)).toBe(false)
-    })
+    it.each<EdgeType>(['imports', 'depends_on', 'inherits', 'contains'])(
+      'returns false for "%s": it is not a sky edge',
+      (edgeType) => {
+        expect(isSkyEdgeVisible(edgeType, 3)).toBe(false)
+      }
+    )
 
-    it('returns true for "calls" at LOD 2+ with crossDistrict enabled', () => {
-      expect(isSkyEdgeVisible('calls', 2, allEnabled)).toBe(true)
-      expect(isSkyEdgeVisible('calls', 3, allEnabled)).toBe(true)
-    })
-
-    it('returns false for "calls" when crossDistrict disabled', () => {
-      expect(isSkyEdgeVisible('calls', 3, allDisabled)).toBe(false)
+    it('returns true for "calls" at LOD 2+', () => {
+      expect(isSkyEdgeVisible('calls', 2)).toBe(true)
+      expect(isSkyEdgeVisible('calls', 3)).toBe(true)
     })
   })
 

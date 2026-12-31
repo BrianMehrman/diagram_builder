@@ -31,7 +31,6 @@ const TRANSIT_MAP_LINE_WIDTH = 2
 
 export function SkyEdge({ edge, sourcePosition, targetPosition }: SkyEdgeProps) {
   const lodLevel = useCanvasStore((s) => s.lodLevel)
-  const edgeTierVisibility = useCanvasStore((s) => s.citySettings.edgeTierVisibility)
   const transitMapMode = useCanvasStore((s) => s.citySettings.transitMapMode)
 
   const lineObject = useMemo(() => {
@@ -84,7 +83,7 @@ export function SkyEdge({ edge, sourcePosition, targetPosition }: SkyEdgeProps) 
     transitMapMode,
   ])
 
-  if (!isSkyEdgeVisible(edge.type, lodLevel, edgeTierVisibility)) {
+  if (!isSkyEdgeVisible(edge.type, lodLevel)) {
     return null
   }
 

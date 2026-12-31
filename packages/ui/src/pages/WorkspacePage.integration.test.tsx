@@ -3,6 +3,7 @@ import { render, waitFor, act, renderHook, fireEvent } from '@testing-library/re
 import { MemoryRouter, Route, Routes, Link } from 'react-router'
 import { WorkspacePage } from './WorkspacePage'
 import { useCanvasStore } from '../features/canvas/store'
+import { useEdgeFilterStore } from '../features/canvas/edgeFilterStore'
 import { useLayout } from '../features/canvas/layouts'
 import * as endpoints from '../shared/api/endpoints'
 import { useCollaboration } from '../features/collaboration'
@@ -508,6 +509,41 @@ describe('the last click on a codebase wins', () => {
       (repo: string) =>
         placementGates[repo]?.promise ?? Promise.resolve({ own: null, previous: null })
     )
+  })
+
+  describe('the path of the edge filter', () => {
+    const filters = () => useEdgeFilterStore.getState()
+    const forget = () => {
+      filters().resetFilter()
+      useEdgeFilterStore.setState({ shownCodebaseId: null })
+    }
+    beforeEach(forget)
+    afterEach(forget)
+
+    it('is cleared when another codebase is opened, and the rest stays', async () => {
+      await renderLoaded()
+      act(() => {
+        filters().setPath('packages/api')
+        filters().toggleHideTests()
+      })
+
+      click('b')
+      await settle()
+
+      expect(shownRepo()).toBe('file:repo-b')
+      expect(filters().filter.path).toBe('')
+      expect(filters().filter.hideTests).toBe(true)
+    })
+
+    it('stays when the codebase on screen is opened again', async () => {
+      await renderLoaded()
+      act(() => filters().setPath('packages/api'))
+
+      click('a')
+      await settle()
+
+      expect(filters().filter.path).toBe('packages/api')
+    })
   })
 
   it('shows B when A answers after B', async () => {

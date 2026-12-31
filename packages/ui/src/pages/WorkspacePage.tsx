@@ -15,6 +15,7 @@ import {
 } from '../features/canvas'
 import { SkinToggle } from '../features/canvas/components/SkinToggle'
 import { useCanvasStore } from '../features/canvas/store'
+import { useEdgeFilterStore } from '../features/canvas/edgeFilterStore'
 import { loadPlacement } from '../features/canvas/layouts/city/placementSync'
 import { Navigation, SearchBarModal, useCameraFlight } from '../features/navigation'
 import { usePendingFlyTo } from '../features/navigation/usePendingFlyTo'
@@ -124,6 +125,7 @@ export function WorkspacePage() {
       setSelectedRepositoryId(null)
       chosenRef.current = null
       shownRef.current = null
+      useEdgeFilterStore.getState().setPath('')
       // The hold belongs to the link's own page; a switch ends it
       useCanvasStore.getState().setHoldCameraForSharedLink(false)
     }
@@ -228,6 +230,7 @@ export function WorkspacePage() {
           if (stale()) return
           // The list, the export and the city name the same codebase, from the winner only
           shownRef.current = completedCodebase.codebaseId
+          useEdgeFilterStore.getState().showCodebase(completedCodebase.codebaseId)
           setSelectedCodebaseId(completedCodebase.codebaseId)
           setSelectedRepositoryId(completedCodebase.repositoryId)
           setParseResult(result, placement)

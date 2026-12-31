@@ -5,12 +5,14 @@
  */
 
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
-import { fireEvent, render, screen, waitFor } from '@testing-library/react'
+import { act, fireEvent, render, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { SearchBarModal } from './SearchBarModal'
 import { useSearchStore } from './searchStore'
 import { initializeSearchIndex, clearSearchIndex } from './fuzzySearch'
-import type { IVMNode } from '../../shared/types'
+import { useCanvasStore } from '../canvas/store'
+import { useEdgeFilterStore } from '../canvas/edgeFilterStore'
+import type { IVMEdge, IVMNode } from '../../shared/types'
 
 // Mock nodes for testing
 const mockNodes: IVMNode[] = [
@@ -396,6 +398,140 @@ describe('SearchBarModal', () => {
       const liveRegion = screen.getByRole('status')
       expect(liveRegion).toHaveAttribute('aria-live', 'polite')
       expect(liveRegion).toHaveTextContent(/3 results/i)
+    })
+  })
+
+  describe('connections', () => {
+    const fn = (id: string, label: string, type: IVMNode['type'] = 'function'): IVMNode => ({
+      id,
+      type,
+      metadata: { label, path: `/repo/src/${id}.ts` },
+      lod: 1,
+      position: { x: 1, y: 2, z: 3 },
+    })
+    const call = (source: string, target: string, uncertain = false): IVMEdge => ({
+      id: `${source}-${target}`,
+      source,
+      target,
+      type: 'calls',
+      lod: 1,
+      metadata: uncertain ? { properties: { uncertain: true } } : {},
+    })
+    const method = fn('run', 'Db.runQuery', 'method')
+    const nodes = [method, fn('log', 'log'), fn('open', 'open')]
+
+    function load(graphNodes: IVMNode[], edges: IVMEdge[]) {
+      useCanvasStore.setState({
+        parseResult: {
+          graph: { nodes: graphNodes, edges, metadata: { rootPath: '/repo' } },
+        } as never,
+      })
+    }
+
+    function open(onNodeSelect = vi.fn()) {
+      renderSearchModal({ onNodeSelect })
+      return { onNodeSelect, input: screen.getByRole('combobox'), user: userEvent.setup() }
+    }
+
+    const rows = () => screen.queryAllByRole('option')
+
+    beforeEach(() => {
+      useCanvasStore.getState().reset()
+      useEdgeFilterStore.getState().chooseConnection(null)
+      load(nodes, [call('run', 'log'), call('run', 'open', true)])
+    })
+    afterEach(() => useCanvasStore.setState({ parseResult: null }))
+
+    it('lists the connections with source, type and target', async () => {
+      const { input, user } = open()
+
+      await user.type(input, 'runQuery ->')
+
+      await waitFor(() => expect(rows()).toHaveLength(2))
+      expect(rows()[0]).toHaveAccessibleName(/Db\.runQuery\s*calls\s*log/)
+      expect(rows()[0]).not.toHaveAccessibleName(/matched by name only/)
+      expect(rows()[1]).toHaveAccessibleName(/open.*matched by name only/)
+      expect(screen.getByRole('status')).toHaveTextContent(/2 connections/)
+    })
+
+    it('moves with the keys and chooses the source with Enter', async () => {
+      load(nodes, [call('run', 'log'), call('open', 'log')])
+      const { input, user, onNodeSelect } = open()
+      await user.type(input, '-> log')
+      await waitFor(() => expect(rows()).toHaveLength(2))
+      const selected = () => rows().findIndex((r) => r.getAttribute('aria-selected') === 'true')
+
+      await user.keyboard('{ArrowDown}')
+      expect(selected()).toBe(1)
+      await user.keyboard('{ArrowUp}')
+      expect(selected()).toBe(0)
+      await user.keyboard('{End}')
+      expect(selected()).toBe(1)
+      await user.keyboard('{Home}')
+      expect(selected()).toBe(0)
+      expect(input).toHaveAttribute('aria-activedescendant', rows()[0]!.id)
+
+      await user.keyboard('{ArrowDown}{Enter}')
+
+      expect(onNodeSelect).toHaveBeenCalledWith('open', { x: 1, y: 2, z: 3 })
+      expect(useSearchStore.getState().isOpen).toBe(false)
+    })
+
+    it.each(['click', 'Enter'])(
+      'selects the source and chooses the connection before the flight, by %s',
+      async (way) => {
+        const atFlight: unknown[] = []
+        const { input, user } = open(
+          vi.fn(() =>
+            atFlight.push([
+              useCanvasStore.getState().selectedNodeId,
+              useEdgeFilterStore.getState().chosen,
+            ])
+          )
+        )
+        await user.type(input, '-> open')
+        await waitFor(() => expect(rows()).toHaveLength(1))
+
+        if (way === 'click') await user.click(rows()[0]!)
+        else await user.keyboard('{Enter}')
+
+        expect(atFlight).toEqual([['run', { edgeId: 'run-open', source: 'run', target: 'open' }]])
+      }
+    )
+
+    it('takes the first match when Enter comes before the list does', () => {
+      const { input, onNodeSelect } = open()
+
+      fireEvent.change(input, { target: { value: '-> log' } })
+      fireEvent.keyDown(input, { key: 'Enter' })
+
+      expect(onNodeSelect).toHaveBeenCalledWith('run', method.position)
+      expect(useEdgeFilterStore.getState().chosen?.edgeId).toBe('run-log')
+    })
+  })
+
+  describe('a long list', () => {
+    /** The ids of the rows that were scrolled into view; jsdom cannot scroll */
+    let scrolled: string[]
+
+    beforeEach(() => {
+      scrolled = []
+      window.Element.prototype.scrollIntoView = function (this: { id: string }) {
+        scrolled.push(this.id)
+      }
+    })
+    afterEach(() => {
+      Reflect.deleteProperty(window.Element.prototype, 'scrollIntoView')
+    })
+
+    const press = (key: string) => fireEvent.keyDown(screen.getByRole('combobox'), { key })
+    const selected = () => screen.getByRole('option', { selected: true }).id
+
+    it('keeps the selected node in view', () => {
+      renderSearchModal({ query: 'auth' })
+      act(() => useSearchStore.getState().setResults(mockNodes))
+      press('End')
+      expect(scrolled.at(-1)).toBe(selected())
     })
   })
 })

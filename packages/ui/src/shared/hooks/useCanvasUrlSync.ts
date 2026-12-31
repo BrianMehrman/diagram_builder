@@ -6,7 +6,8 @@
  * On mount: reads layout/camera params from URL and applies to store.
  * On change: debounced 500ms write back to URL via history.replaceState.
  *
- * Params managed: layout, skin, cx/cy/cz (camera position), tx/ty/tz (camera target).
+ * Params managed: layout, skin, cx/cy/cz (camera position), tx/ty/tz (camera target), and
+ * hide/dir/touch (the edge filter).
  * Without a skin in the URL, the one the person chose last is used.
  * LOD is omitted — it derives from camera distance automatically.
  */
@@ -14,6 +15,9 @@
 import { useEffect, useRef } from 'react'
 import { isSkinId, loadSkin } from '../../features/canvas/skins/skinPreference'
 import { useCanvasStore } from '../../features/canvas/store'
+import type { EdgeFilter } from '../../features/canvas/edgeFilter'
+import { readFilterParams, writeFilterParams } from '../../features/canvas/edgeFilterParams'
+import { useEdgeFilterStore } from '../../features/canvas/edgeFilterStore'
 
 const DEBOUNCE_MS = 500
 
@@ -27,7 +31,8 @@ function buildUrlParams(
   layout: string,
   skin: string,
   position: { x: number; y: number; z: number },
-  target: { x: number; y: number; z: number }
+  target: { x: number; y: number; z: number },
+  filter: EdgeFilter
 ): string {
   const params = new URLSearchParams()
   params.set('layout', layout)
@@ -38,6 +43,7 @@ function buildUrlParams(
   params.set('tx', target.x.toFixed(2))
   params.set('ty', target.y.toFixed(2))
   params.set('tz', target.z.toFixed(2))
+  writeFilterParams(params, filter)
   return `${window.location.pathname}?${params.toString()}`
 }
 
@@ -70,31 +76,43 @@ export function useCanvasUrlSync(): void {
     if (tx !== null && ty !== null && tz !== null) {
       useCanvasStore.getState().setCameraTarget({ x: tx, y: ty, z: tz })
     }
+
+    const filter = readFilterParams(params)
+    if (filter) useEdgeFilterStore.getState().openLinkedFilter(filter)
   }, [])
 
   // On state change: debounced write to URL
   useEffect(() => {
-    const unsubscribe = useCanvasStore.subscribe((state) => {
+    const write = () => {
+      const { activeLayout, activeSkin, camera } = useCanvasStore.getState()
+      const url = buildUrlParams(
+        activeLayout,
+        activeSkin,
+        camera.position,
+        camera.target,
+        useEdgeFilterStore.getState().filter
+      )
+      const currentUrl = `${window.location.pathname}${window.location.search}`
+      if (url !== currentUrl) {
+        history.replaceState(null, '', url)
+      }
+      timerRef.current = null
+    }
+    const schedule = () => {
       if (timerRef.current !== null) {
         clearTimeout(timerRef.current)
       }
-      timerRef.current = setTimeout(() => {
-        const url = buildUrlParams(
-          state.activeLayout,
-          state.activeSkin,
-          state.camera.position,
-          state.camera.target
-        )
-        const currentUrl = `${window.location.pathname}${window.location.search}`
-        if (url !== currentUrl) {
-          history.replaceState(null, '', url)
-        }
-        timerRef.current = null
-      }, DEBOUNCE_MS)
+      timerRef.current = setTimeout(write, DEBOUNCE_MS)
+    }
+
+    const unsubscribeCanvas = useCanvasStore.subscribe(schedule)
+    const unsubscribeFilter = useEdgeFilterStore.subscribe((state, previous) => {
+      if (state.filter !== previous.filter) schedule()
     })
 
     return () => {
-      unsubscribe()
+      unsubscribeCanvas()
+      unsubscribeFilter()
       if (timerRef.current !== null) {
         clearTimeout(timerRef.current)
         timerRef.current = null

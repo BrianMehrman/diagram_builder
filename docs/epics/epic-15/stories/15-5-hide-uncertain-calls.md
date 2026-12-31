@@ -1,6 +1,6 @@
 # Story 15.5: Hide Uncertain Calls
 
-Status: not-started
+Status: done
 
 ## Story
 
@@ -45,12 +45,12 @@ Status: not-started
 
 ## Acceptance Criteria
 
-- [ ] **AC-1:** With the checkbox on, a pair whose calls are **all** uncertain is not drawn
-- [ ] **AC-2:** A pair with one certain and one uncertain call is drawn
-- [ ] **AC-3:** Imports and inheritance do not change
-- [ ] **AC-4:** A call without the flag (an older import) counts as certain
-- [ ] **AC-5:** The set is made once per graph: two calls with the same graph return the same object
-- [ ] **AC-6:** The detail panel still lists uncertain calls, with the `?`
+- [x] **AC-1:** With the checkbox on, a pair whose calls are **all** uncertain is not drawn
+- [x] **AC-2:** A pair with one certain and one uncertain call is drawn
+- [x] **AC-3:** Imports and inheritance do not change
+- [x] **AC-4:** A call without the flag (an older import) counts as certain
+- [x] **AC-5:** The set is made once per graph: two calls with the same graph return the same object
+- [x] **AC-6:** The detail panel still lists uncertain calls, with the `?`
 
 ---
 
@@ -58,13 +58,13 @@ Status: not-started
 
 Each task starts with the failing test.
 
-### [ ] Task 1: `certainCallPairs` (AC: 1, 2, 4, 5)
+### [x] Task 1: `certainCallPairs` (AC: 1, 2, 4, 5)
 Two methods of one class call another class, one certain and one not. A pair with one uncertain call only. A call without `properties`.
 
-### [ ] Task 2: The rule and the hook (AC: 1–3)
+### [x] Task 2: The rule and the hook (AC: 1–3)
 `useOverheadEdges.test.ts`, with a copy of `callHighlightFixtures` in which the raw call `Trio.open → Single.only` is uncertain: the drawn edge `Trio → Single` goes away, `Trio → Remote` stays.
 
-### [ ] Task 3: The checkbox (AC: 6)
+### [x] Task 3: The checkbox (AC: 6)
 
 ---
 
@@ -83,4 +83,17 @@ None open. Do this story late: it hides about 5% of the calls in this repository
 
 ## Dev Agent Record
 
-_Empty until the story is built._
+### Completion notes (2026-12-31)
+
+- Tests were written first and failed before the code existed. AC-6 needed no code: its test guards that the detail panel does not use the filter. UI type-check, lint and prettier pass; the UI unit tests pass (244 files, 2948 tests). The browser journeys and Neo4j tests were not run.
+- `certainCallPairs` maps both ends as the parser does when it builds the Symbol tier: a method becomes its class, a file or function stays.
+- `useFilterContext` adds `certainCalls` to a copy of the cached context, so the drawn edges and the counts follow it. Without a full graph nothing is hidden.
+- A drawn edge has the type of most of its references. A pair drawn as `calls` with no certain call is hidden, also when a minority of its references is of another type, as the switch for calls already does.
+- The pairs are matched against Symbol-tier ends. A drawn edge that ended at a method (none in the city today) would be hidden.
+
+### File list
+
+All under `packages/ui/src/features/`.
+
+- New: `canvas/certainCalls.ts` and `.test.ts`
+- Changed: `canvas/edgeFilter.ts` and `.test.ts`, `canvas/edgeFilterStore.ts` and `.test.ts`, `canvas/hooks/useEdgeFilter.ts`, `canvas/components/EdgeTierControls.tsx`, `canvas/components/EdgeFilterChip.test.tsx`, `canvas/components/CallRelationships.test.tsx`, `canvas/layouts/city/useOverheadEdges.test.ts`, `panels/RightPanel.controls.test.tsx`

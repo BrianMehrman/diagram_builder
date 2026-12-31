@@ -144,11 +144,6 @@ describe.each(Object.values(skins))('skin conformance: $id', (skin) => {
       const all = await cornersOf(skin, 'Overhead', conformanceGraph)
       expect(await cornersOf(skin, 'Overhead', withoutEdge(EDGES.call.id))).toBeLessThan(all)
     })
-
-    it('draws nothing when the cross-district edges are off', async () => {
-      store().toggleEdgeTierVisibility('crossDistrict')
-      expect(await cornersOf(skin, 'Overhead', conformanceGraph)).toBe(0)
-    })
   })
 
   describe('underground', () => {
@@ -157,15 +152,6 @@ describe.each(Object.values(skins))('skin conformance: $id', (skin) => {
       async (kind) => {
         const all = await cornersOf(skin, 'Underground', conformanceGraph)
         expect(await cornersOf(skin, 'Underground', withoutEdge(EDGES[kind].id))).toBeLessThan(all)
-      }
-    )
-
-    it.each(['extends', 'implements'] as const)(
-      'does not draw an edge when inheritance is off: %s',
-      async (kind) => {
-        store().toggleEdgeTierVisibility('inheritance')
-        const all = await cornersOf(skin, 'Underground', conformanceGraph)
-        expect(await cornersOf(skin, 'Underground', withoutEdge(EDGES[kind].id))).toBe(all)
       }
     )
 

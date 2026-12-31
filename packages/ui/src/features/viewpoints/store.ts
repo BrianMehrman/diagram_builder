@@ -5,6 +5,7 @@
  */
 
 import { create } from 'zustand'
+import type { EdgeFilter } from '../canvas/edgeFilter'
 import type { Viewpoint } from '../../shared/types'
 
 export interface CreateViewpointData {
@@ -16,6 +17,7 @@ export interface CreateViewpointData {
     lodLevel?: number
     nodeTypes?: string[]
     edgeTypes?: string[]
+    edges?: EdgeFilter
   }
   annotations?: Array<{
     nodeId: string

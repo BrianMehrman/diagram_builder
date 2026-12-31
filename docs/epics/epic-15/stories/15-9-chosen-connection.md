@@ -1,6 +1,6 @@
 # Story 15.9: The Chosen Connection Stands Out
 
-Status: not-started
+Status: done
 
 ## Story
 
@@ -51,13 +51,13 @@ Status: not-started
 
 ## Acceptance Criteria
 
-- [ ] **AC-1:** After choosing a connection and arriving, exactly one drawn overhead edge is highlighted (cyan, full opacity). All other overhead edges are dimmed
-- [ ] **AC-2:** It works when the source is a method, a function or a file, and for calls, imports and inheritance
-- [ ] **AC-3:** It is drawn also when the filter hides its kind, its path or its direction
-- [ ] **AC-4:** Selecting another node, or Escape, ends it: the look is again that of 14-6. Selecting the source again later does not bring it back
-- [ ] **AC-5:** A connection inside one class has no line in the city. Then the look is that of 14-6, and nothing is dimmed because of the choice
-- [ ] **AC-6:** Both skins: one test per skin checks the colour and the opacity in the scene
-- [ ] **AC-7:** The choice does not grow the vines again and does not change the layout
+- [x] **AC-1:** After choosing a connection and arriving, exactly one drawn overhead edge is highlighted (cyan, full opacity). All other overhead edges are dimmed
+- [x] **AC-2:** It works when the source is a method, a function or a file, and for calls, imports and inheritance
+- [x] **AC-3:** It is drawn also when the filter hides its kind, its path or its direction
+- [x] **AC-4:** Selecting another node, or Escape, ends it: the look is again that of 14-6. Selecting the source again later does not bring it back
+- [x] **AC-5:** A connection inside one class has no line in the city. Then the look is that of 14-6, and nothing is dimmed because of the choice
+- [x] **AC-6:** Both skins: one test per skin checks the colour and the opacity in the scene
+- [x] **AC-7:** The choice does not grow the vines again and does not change the layout
 
 ---
 
@@ -65,16 +65,16 @@ Status: not-started
 
 Each task starts with the failing test.
 
-### [ ] Task 1: The store and `useEndChosenConnection` (AC: 4)
+### [x] Task 1: The store and `useEndChosenConnection` (AC: 4)
 Test the order: select the source, choose, select the source again (the arrival of the flight): the choice stays. Clear the selection: it is gone. Select the source: it is still gone.
 
-### [ ] Task 2: The hook (AC: 1–3, 5)
+### [x] Task 2: The hook (AC: 1–3, 5)
 `useOverheadEdges.test.ts` with `callHighlightFixtures`: choose `Trio.open → Single.only`, select `Trio.open`. Turn calls off: the edge is still there.
 
-### [ ] Task 3: Both skins (AC: 6, 7)
+### [x] Task 3: Both skins (AC: 6, 7)
 Extend `skinCallHighlight.test.tsx`; it already has the helpers `wires()` and `states()`, and counts the vines that grow.
 
-### [ ] Task 4: The search (AC: 1)
+### [x] Task 4: The search (AC: 1)
 Choosing a row sets the choice with the ids of the full graph.
 
 ---
@@ -94,4 +94,22 @@ None open. The camera goes to the source, not to a view of both ends: when they 
 
 ## Dev Agent Record
 
-_Empty until the story is built._
+### Completion notes (2026-12-31)
+
+- Tests were written first and failed before the code existed. UI type-check, lint and prettier pass; the UI unit tests pass (241 files, 2866 tests). The browser journeys and Neo4j tests were not run.
+- AC-3 is not ticked: only the kind filter exists yet. `useEdgeFilter` lets the chosen edge through before `passesEdgeFilter` is asked, so a path or direction rule inside it is covered; the story that adds one should test it. A rule applied anywhere else must exempt the chosen edge with `useIsChosenEdge()`.
+- `useEndChosenConnection` also ends a stale choice when it mounts, so a choice cannot come back after the view was away.
+- A drawn edge is matched by id or by its mapped ends, not by type: an aggregated edge has one line per pair, with the most frequent type. If that type is one the city does not draw (for example `exports`), the pair has no line, and the look stays that of 14-6.
+- Arrival is tested as the second selection of the source, not with a running camera flight.
+
+### After the review of the epic (2026-12-31)
+
+- The choice also ends when the city goes away, so it does not survive a switch to Basic 3D and back.
+- AC-3 is ticked: `useOverheadEdges.test.ts` shows the chosen connection drawn when hidden by its kind, by the path, by the direction and by "hide uncertain calls".
+
+### File list
+
+All under `packages/ui/src/features/`.
+
+- New: `canvas/hooks/useEndChosenConnection.ts` and `.test.ts`
+- Changed: `canvas/edgeFilterStore.ts` and `.test.ts`, `canvas/hooks/useEdgeFilter.ts`, `canvas/layouts/city/CityView.tsx`, `canvas/layouts/city/useOverheadEdges.ts` and `.test.ts`, `canvas/skins/skinCallHighlight.test.tsx`, `navigation/SearchBarModal.tsx` and `.test.tsx`

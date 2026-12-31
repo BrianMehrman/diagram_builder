@@ -4,7 +4,7 @@
  * Renders sky-level city elements: dependency edges between buildings.
  *
  * OverheadWire arcs (rooftop-anchored, calls=solid, composes=dashed) with GroundShadow
- * projections. Gated by edgeTierVisibility.crossDistrict.
+ * projections. Which edges: see useOverheadEdges.
  *
  * Extracted from CityView as part of Epic 10, Story 10-3.
  * Updated in Story 10-17 to wire SkyEdge + GroundShadow.

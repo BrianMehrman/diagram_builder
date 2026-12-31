@@ -308,4 +308,20 @@ describe('useSearchStore', () => {
       expect(state.searchHistory).toEqual(['previous']) // Unchanged
     })
   })
+
+  describe('connections', () => {
+    const node = (id: string) => ({ id, type: 'file' as const, metadata: {}, lod: 1 })
+    const match = (id: string) => ({
+      edge: { id, source: 'a', target: 'b', type: 'calls' as const, lod: 1, metadata: {} },
+      source: node('a'),
+      target: node('b'),
+    })
+    const matches = [match('1')]
+
+    it('are gone when node results arrive', () => {
+      useSearchStore.getState().setConnections(matches, 1)
+      useSearchStore.getState().setResults([node('a')])
+      expect(useSearchStore.getState().connections).toEqual([])
+    })
+  })
 })

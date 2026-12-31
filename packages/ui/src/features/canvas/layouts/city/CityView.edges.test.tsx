@@ -7,7 +7,9 @@ import { describe, it, expect, vi, beforeEach } from 'vitest'
 import { act, render } from '@testing-library/react'
 import { CityView } from './CityView'
 import { useCanvasStore } from '../../store'
+import { useEdgeFilterStore } from '../../edgeFilterStore'
 import { resetCityStore, xOf } from './cityViewTestUtils'
+import type { EdgeKind } from '../../edgeFilter'
 
 // Leaf components are mocked by their own module paths
 vi.mock('@react-three/fiber', async () => (await import('./cityViewMocks')).fiberModule)
@@ -90,8 +92,11 @@ vi.mock(
 
 const store = () => useCanvasStore.getState()
 
+const toggleKind = (kind: EdgeKind) => useEdgeFilterStore.getState().toggleKind(kind)
+
 beforeEach(() => {
   resetCityStore()
+  useEdgeFilterStore.getState().resetFilter()
 })
 
 const FAR = { x: 1000, y: 5, z: 0 }
@@ -153,14 +158,14 @@ describe('CityView overhead wires', () => {
     expect(queryAllByTestId(/^overhead-wire-/)).toHaveLength(0)
   })
 
-  it('hides the wire when the cross-district toggle is off, and brings it back', () => {
+  it('hides the wire when calls are off, and brings it back', () => {
     store().setLodLevel(4)
     store().setCameraPosition(NEAR)
-    store().toggleEdgeTierVisibility('crossDistrict')
+    toggleKind('calls')
     const { queryAllByTestId } = render(<CityView />)
     expect(queryAllByTestId(/^overhead-wire-/)).toHaveLength(0)
 
-    act(() => store().toggleEdgeTierVisibility('crossDistrict'))
+    act(() => toggleKind('calls'))
     expect(queryAllByTestId('overhead-wire-calls')).toHaveLength(1)
   })
 
@@ -219,12 +224,22 @@ describe('CityView underground pipes', () => {
     expect(reaches('ext-lib')).toBe(true)
   })
 
-  it('hides inheritance pipes when the inheritance toggle is off', () => {
+  it('hides inheritance pipes when inheritance is off', () => {
     store().toggleUndergroundVisible()
-    store().toggleEdgeTierVisibility('inheritance')
+    toggleKind('inheritance')
     const { queryAllByTestId } = render(<CityView />)
     expect(queryAllByTestId('underground-pipe-extends')).toHaveLength(0)
     expect(queryAllByTestId('underground-pipe-imports')).toHaveLength(1)
+  })
+
+  it.each([
+    ['class-g', 'inheritance'],
+    ['file-a', 'imports'],
+  ] as const)('draws no pipe of the selected %s when %s is off', (id, kind) => {
+    store().selectNode(id)
+    toggleKind(kind)
+    const { queryAllByTestId } = render(<CityView />)
+    expect(queryAllByTestId(/^underground-pipe-/)).toHaveLength(0)
   })
 
   it('shows only the pipes of a selected node even with the layer off', () => {

@@ -1,6 +1,6 @@
 # Story 15.2: See and Clear the Filter
 
-Status: not-started
+Status: done
 
 ## Story
 
@@ -46,14 +46,14 @@ The number is about the **codebase**, not about the screen: distance and selecti
 
 ## Acceptance Criteria
 
-- [ ] **AC-1:** Each checkbox shows how many connections of its kind the codebase has, for example "Calls (2,579)"
-- [ ] **AC-2:** With the default filter there is no chip and no "Clear filter" button
-- [ ] **AC-3:** With any other filter the chip shows how many connections pass, and how many there are
-- [ ] **AC-4:** A click on the chip, or on "Clear filter", sets the default filter. The selection and the camera stay
-- [ ] **AC-5:** In the Basic 3D layout there is no chip, because the filter does nothing there
-- [ ] **AC-6:** With no graph loaded: no chip, no numbers, no crash
-- [ ] **AC-7:** The chip is a `<button>` with a name that says what it does ("Clear the connection filter"). A change of the number is announced (`role="status"`)
-- [ ] **AC-8:** The counts are worked out again when the graph or the filter changes, not when the camera moves
+- [x] **AC-1:** Each checkbox shows how many connections of its kind the codebase has, for example "Calls (2,579)"
+- [x] **AC-2:** With the default filter there is no chip and no "Clear filter" button
+- [x] **AC-3:** With any other filter the chip shows how many connections pass, and how many there are. A set direction is said in words, and alone when nothing else hides a connection
+- [x] **AC-4:** A click on the chip, or on "Clear filter", sets the default filter. The selection and the camera stay
+- [x] **AC-5:** In the Basic 3D layout there is no chip, because the filter does nothing there
+- [x] **AC-6:** With no graph loaded: no chip, no numbers, no crash
+- [x] **AC-7:** The chip is a `<button>` with a name that says what it does ("Clear the connection filter"). A change of the number is announced (`role="status"`)
+- [x] **AC-8:** The counts are worked out again when the graph or the filter changes, not when the camera moves
 
 ---
 
@@ -61,13 +61,13 @@ The number is about the **codebase**, not about the screen: distance and selecti
 
 Each task starts with the failing test.
 
-### [ ] Task 1: `edgeCounts` and `isDefaultFilter` (AC: 1, 3)
+### [x] Task 1: `edgeCounts` and `isDefaultFilter` (AC: 1, 3)
 Two calls, one import, one `exports` edge, one edge from a node to itself: totals 2 and 1. With calls off, 1 of 3 passes.
 
-### [ ] Task 2: The chip (AC: 2–7)
+### [x] Task 2: The chip (AC: 2–7)
 Component test with a small parse result in the store (`toParseResult` in `skins/conformanceFixtures.ts`).
 
-### [ ] Task 3: The panel (AC: 1, 2, 4)
+### [x] Task 3: The panel (AC: 1, 2, 4)
 Extend `packages/ui/src/features/panels/RightPanel.controls.test.tsx`.
 
 ---
@@ -87,4 +87,22 @@ None open. The chip stands under the search box because that place is always vis
 
 ## Dev Agent Record
 
-_Empty until the story is built._
+### Completion notes (2026-12-31)
+
+- Tests were written first and failed before the code existed. UI type-check, lint and prettier pass; the UI unit tests pass (241 files, 2859 tests). The browser journeys and Neo4j tests were not run.
+- `edgeCounts` asks `passesEdgeFilter` for each edge. The list of drawn types moved from `useCityFiltering.ts` to `edgeFilter.ts` (`DRAWN_EDGE_TYPES`), so the city and the counts use one list. `inherits` is not in it, so it is not counted.
+- `DEFAULT_FILTER` is in `edgeFilter.ts`; the store starts with it. `isDefaultFilter` compares each field with it, so a new field needs a default there and nothing else.
+- The counts come from a new hook, `hooks/useEdgeCounts.ts`, used by the panel and the chip.
+- The chip's `role="status"` wrapper is always in the page, so that the first number is announced too. The number is also the button's description.
+
+### After the review of the epic (2026-12-31)
+
+- With a direction set, the chip says "Uses only" or "Used by only": alone, or beside the numbers when the rest of the filter hides connections. The numbers still leave the direction out.
+- The checkboxes are named by their labels, with the number; the `aria-label` that hid it is gone. The explanations in the panel have more contrast.
+
+### File list
+
+All under `packages/ui/src/features/`.
+
+- New: `canvas/components/EdgeFilterChip.tsx` and `.test.tsx`, `canvas/hooks/useEdgeCounts.ts`
+- Changed: `canvas/edgeFilter.ts` and `.test.ts`, `canvas/edgeFilterStore.ts`, `canvas/components/EdgeTierControls.tsx`, `canvas/layouts/city/useCityFiltering.ts`, `navigation/Navigation.tsx`, `panels/RightPanel.controls.test.tsx`

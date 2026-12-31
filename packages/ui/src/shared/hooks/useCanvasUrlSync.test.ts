@@ -9,12 +9,14 @@ import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
 import { renderHook, act } from '@testing-library/react'
 import { useCanvasUrlSync } from './useCanvasUrlSync'
 import { useCanvasStore } from '../../features/canvas/store'
+import { useEdgeFilterStore } from '../../features/canvas/edgeFilterStore'
 
 describe('useCanvasUrlSync', () => {
   beforeEach(() => {
     vi.useFakeTimers()
     localStorage.clear()
     useCanvasStore.getState().reset()
+    useEdgeFilterStore.setState(useEdgeFilterStore.getInitialState(), true)
     useCanvasStore.getState().setActiveLayout('city') // explicit reset — store reset includes activeLayout but be explicit for clarity
 
     vi.spyOn(window.history, 'replaceState').mockImplementation(() => {})
@@ -244,5 +246,44 @@ describe('useCanvasUrlSync', () => {
     })
 
     expect(window.history.replaceState).not.toHaveBeenCalled()
+  })
+
+  // -------------------------------------------------------------------------
+  // The edge filter
+  // -------------------------------------------------------------------------
+
+  const writtenUrl = () => vi.mocked(window.history.replaceState).mock.calls.at(-1)?.[2] as string
+  const wait = () => act(() => void vi.advanceTimersByTime(500))
+
+  it('writes a change of the filter, and reads the same filter from that URL', () => {
+    setLocationSearch('')
+    const first = renderHook(() => useCanvasUrlSync())
+    act(() => {
+      const filters = useEdgeFilterStore.getState()
+      filters.toggleKind('imports')
+      filters.toggleHideTests()
+      filters.toggleHideUncertain()
+      filters.setDirection('in')
+      filters.setPath('packages/a & b#1')
+    })
+    wait()
+    const written = useEdgeFilterStore.getState().filter
+    first.unmount()
+
+    useEdgeFilterStore.setState(useEdgeFilterStore.getInitialState(), true)
+    setLocationSearch(new URL(writtenUrl(), 'http://localhost').search)
+    renderHook(() => useCanvasUrlSync())
+
+    expect(useEdgeFilterStore.getState().filter).toEqual(written)
+  })
+
+  it('keeps the path from the URL when the codebase loads after another one was shown', () => {
+    useEdgeFilterStore.getState().showCodebase('before')
+    setLocationSearch('?touch=packages%2Fapi')
+
+    renderHook(() => useCanvasUrlSync())
+    act(() => useEdgeFilterStore.getState().showCodebase('linked'))
+
+    expect(useEdgeFilterStore.getState().filter.path).toBe('packages/api')
   })
 })

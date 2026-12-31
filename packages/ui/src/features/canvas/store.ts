@@ -69,21 +69,12 @@ export interface AtmosphereOverlays {
 }
 
 /**
- * Edge tier visibility toggles
- */
-export interface EdgeTierVisibility {
-  crossDistrict: boolean
-  inheritance: boolean
-}
-
-/**
  * City settings namespace — forward-planned state for Phases 1-4
  */
 export interface CitySettings {
   heightEncoding: HeightEncoding
   transitMapMode: boolean
   atmosphereOverlays: AtmosphereOverlays
-  edgeTierVisibility: EdgeTierVisibility
   cameraTiltAssist: boolean
   /** Whether the underground pipe layer is visible (Story 11-10). Default: false. */
   undergroundVisible: boolean
@@ -95,11 +86,6 @@ export interface CitySettings {
  * Atmosphere overlay key
  */
 export type AtmosphereOverlayKey = keyof AtmosphereOverlays
-
-/**
- * Edge tier key
- */
-export type EdgeTierKey = keyof EdgeTierVisibility
 
 /**
  * Initial ParseResult-related state (exported for tests)
@@ -203,7 +189,6 @@ interface CanvasState {
   setHeightEncoding: (encoding: HeightEncoding) => void
   toggleTransitMapMode: () => void
   toggleAtmosphereOverlay: (key: AtmosphereOverlayKey) => void
-  toggleEdgeTierVisibility: (key: EdgeTierKey) => void
   toggleCameraTiltAssist: () => void
   /** Toggle underground pipe layer on/off (Story 11-10) */
   toggleUndergroundVisible: () => void
@@ -253,10 +238,6 @@ const DEFAULT_CITY_SETTINGS: CitySettings = {
     smog: false,
     lighting: false,
     deprecated: false,
-  },
-  edgeTierVisibility: {
-    crossDistrict: true,
-    inheritance: true,
   },
   cameraTiltAssist: true,
   undergroundVisible: false,
@@ -399,16 +380,6 @@ export const useCanvasStore = create<CanvasState>((set) => ({
         atmosphereOverlays: {
           ...state.citySettings.atmosphereOverlays,
           [key]: !state.citySettings.atmosphereOverlays[key],
-        },
-      },
-    })),
-  toggleEdgeTierVisibility: (key) =>
-    set((state) => ({
-      citySettings: {
-        ...state.citySettings,
-        edgeTierVisibility: {
-          ...state.citySettings.edgeTierVisibility,
-          [key]: !state.citySettings.edgeTierVisibility[key],
         },
       },
     })),
