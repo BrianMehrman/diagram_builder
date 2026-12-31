@@ -92,8 +92,8 @@ Change the tests listed above to the new store. Reset the new store in `beforeEa
 
 ## Decisions
 
-- **Open, owner (D1):** the filter wins over the selection. Recommended: yes. AC-2 assumes it.
-- **Open, owner (D2):** the new switches replace the old ones. Recommended: yes. AC-1 and AC-7 assume it.
+- **Decided by the owner on 2026-12-31 (D1):** the filter wins over the selection (AC-2).
+- **Decided by the owner on 2026-12-31 (D2):** the new switches replace the old ones (AC-1, AC-7).
 
 ---
 

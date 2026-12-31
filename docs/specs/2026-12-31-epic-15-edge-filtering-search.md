@@ -1,6 +1,6 @@
 # Epic 15: Edge Filtering and Search
 
-> **Status:** Draft, waiting for the owner's decisions (section 8)
+> **Status:** Draft. D1 and D2 are decided, so 15-1 can start; D3 to D8 are open (section 8)
 > **Date:** 2026-12-31
 > **Follows:** Epic 14 (`docs/specs/2026-05-16-epic-14-semantic-code-intelligence.md`), which left this out: "Does not add edge filtering or search — future epic"
 
@@ -247,12 +247,14 @@ One module, `canvas/edgeFilterParams.ts`, writes the filter to URL parameters an
 
 ---
 
-## 8. Open decisions for the owner
+## 8. Decisions for the owner
+
+D1 and D2 were decided on 2026-12-31, as recommended. D3 to D8 are open.
 
 | # | Question | Recommendation | Affects |
 | --- | --- | --- | --- |
-| D1 | A switched-off kind: hidden for the selected node too? Today the selection wins | **Yes, the filter wins.** Otherwise the filter does not help at a node with 66 connections, where it is needed most. 15-2 always says that a filter is on | 15-1 |
-| D2 | Replace "Cross-District" and "Inheritance" with Calls, Imports, Inheritance, or add new switches beside them? | **Replace.** "Cross-District" already switches calls, under a wrong description. Two switches for one thing confuse | 15-1 |
+| D1 | A switched-off kind: hidden for the selected node too? Today the selection wins | **Decided: yes, the filter wins.** Otherwise the filter does not help at a node with 66 connections, where it is needed most. 15-2 always says that a filter is on | 15-1 |
+| D2 | Replace "Cross-District" and "Inheritance" with Calls, Imports, Inheritance, or add new switches beside them? | **Decided: replace.** "Cross-District" already switches calls, under a wrong description. Two switches for one thing confuse | 15-1 |
 | D3 | Path filter: must one end match, or both? | **One end.** "What touches this folder" is the common question. Both ends would hide how a folder is connected | 15-4 |
 | D4 | Hide test files from the start? | **No, off by default.** Half of the connections touch tests, but a first view that leaves things out without being asked is hard to trust | 15-4 |
 | D5 | Remember the filter in the browser for the next visit? | **No.** Only in the URL. A forgotten filter from last week looks like missing data | 15-10 |
