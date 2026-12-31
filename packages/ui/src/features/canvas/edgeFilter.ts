@@ -16,6 +16,8 @@ export interface EdgeFilter {
   /** True: no edge with an end in a test file */
   hideTests: boolean
   direction: EdgeDirection
+  /** True: no call that was only guessed from the name */
+  hideUncertain: boolean
 }
 
 /** What the rule needs to know about the graph, beside the edge itself */
@@ -24,6 +26,8 @@ export interface FilterContext {
   paths: ReadonlyMap<string, string>
   /** The node the direction is read from */
   focusNodeId?: string | null
+  /** "<source>-><target>" with a certain call; not there while the calls are not known */
+  certainCalls?: ReadonlySet<string> | undefined
 }
 
 /** The filter that hides nothing */
@@ -32,6 +36,7 @@ export const DEFAULT_FILTER: EdgeFilter = {
   path: '',
   hideTests: false,
   direction: 'both',
+  hideUncertain: false,
 }
 
 /** The types of edge the city draws */
@@ -99,11 +104,14 @@ function isAgainstDirection(
 export function passesEdgeFilter(
   edge: Pick<IVMEdge, 'type' | 'source' | 'target'>,
   filter: EdgeFilter,
-  { paths, focusNodeId }: FilterContext
+  { paths, focusNodeId, certainCalls }: FilterContext
 ): boolean {
   if (isAgainstDirection(edge, filter.direction, focusNodeId)) return false
   const kind = edgeKind(edge.type)
   if (kind !== null && !filter.kinds[kind]) return false
+  if (kind === 'calls' && filter.hideUncertain && certainCalls) {
+    if (!certainCalls.has(`${edge.source}->${edge.target}`)) return false
+  }
   const source = paths.get(edge.source) ?? ''
   const target = paths.get(edge.target) ?? ''
   if (filter.hideTests && (isTestPath(source) || isTestPath(target))) return false

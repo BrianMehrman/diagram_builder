@@ -310,14 +310,14 @@ development_status:
   15-2-see-and-clear-filter: review  # How many connections pass, and a chip that clears the filter
   15-3-connection-direction: review  # Only what the selected node uses, or only what uses it
   15-4-path-and-test-filter: review  # Only connections that touch a path; hide test files
-  15-5-hide-uncertain-calls: in-progress  # Hide calls matched by name only
+  15-5-hide-uncertain-calls: review  # Hide calls matched by name only
   15-6-narrow-filter-from-afar: review  # At most 100 calls left by a path filter show from LOD 2 (owner decision D7)
   # Epic 15-B: Search
   15-7-search-call-lists: review  # Open and search the call lists in the detail panel
   15-8-connection-search: review  # a -> b in the search window
   15-9-chosen-connection: review  # The connection chosen in the search stands out, in both skins
   # Epic 15-C: Share
-  15-10-share-filter: not-started  # The filter in the URL, the copied link and viewpoints
+  15-10-share-filter: in-progress  # The filter in the URL, the copied link and viewpoints
 
 # Status Definitions:
 # - not-started: Story exists but work hasn't begun

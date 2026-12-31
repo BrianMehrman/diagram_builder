@@ -1,4 +1,5 @@
 import { useCallback, useMemo } from 'react'
+import { certainCallPairs } from '../certainCalls'
 import { filterContext, passesEdgeFilter, type FilterContext } from '../edgeFilter'
 import { useEdgeFilterStore } from '../edgeFilterStore'
 import { useCanvasStore } from '../store'
@@ -25,7 +26,12 @@ export function useIsChosenEdge(): (edge: IVMEdge) => boolean {
 
 /** What the rule needs beside the filter, for the drawn edges and the counts alike */
 export function useFilterContext(graph: IVMGraph | undefined): FilterContext {
-  return useMemo(() => filterContext(graph), [graph])
+  // The drawn graph does not say which calls are uncertain, the full graph does
+  const fullGraph = useCanvasStore((s) => s.parseResult?.graph)
+  return useMemo(
+    () => ({ ...filterContext(graph), certainCalls: fullGraph && certainCallPairs(fullGraph) }),
+    [graph, fullGraph]
+  )
 }
 
 /**

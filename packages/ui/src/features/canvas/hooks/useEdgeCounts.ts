@@ -27,7 +27,12 @@ const lastCounts = new WeakMap<
 /** The scene and the panels ask for the same numbers: they are counted once */
 function countsOf(graph: IVMGraph, filter: EdgeFilter, context: FilterContext): EdgeCounts {
   const last = lastCounts.get(graph)
-  if (last && last.filter === filter && last.context === context) return last.counts
+  // Each caller has a context object of its own, with the same content
+  const isSame =
+    last?.filter === filter &&
+    last.context.paths === context.paths &&
+    last.context.certainCalls === context.certainCalls
+  if (isSame) return last.counts
   const counts = edgeCounts(graph, filter, context)
   lastCounts.set(graph, { filter, context, counts })
   return counts

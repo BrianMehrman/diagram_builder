@@ -153,6 +153,15 @@ describe('controls of the Tools panel', () => {
     expect(direction()).toBe('both')
   })
 
+  it('hides and shows the calls that were matched by name only', () => {
+    const box = screen.getByRole('checkbox', { name: 'Hide uncertain calls' })
+    expect(box).not.toBeChecked()
+    expect(box.closest('label')).toHaveAttribute('title', 'Calls that were matched by name only')
+    fireEvent.click(box)
+    expect(box).toBeChecked()
+    expect(useEdgeFilterStore.getState().filter.hideUncertain).toBe(true)
+  })
+
   it('says where imports and inheritance are drawn', () => {
     expect(screen.getByText('Imports and inheritance run underground.')).toBeInTheDocument()
   })

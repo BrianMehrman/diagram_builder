@@ -2,6 +2,7 @@ import { describe, it, expect, beforeEach } from 'vitest'
 import { render, screen, fireEvent, within } from '@testing-library/react'
 import { CallRelationships } from './CallRelationships'
 import { useCanvasStore } from '../store'
+import { useEdgeFilterStore } from '../edgeFilterStore'
 import { createGraph, toParseResult } from '../skins/conformanceFixtures'
 import type { IVMEdge, IVMNode } from '../../../shared/types'
 
@@ -61,6 +62,7 @@ describe('CallRelationships', () => {
   beforeEach(() => {
     useCanvasStore.getState().reset()
     useCanvasStore.getState().clearWorkspaceData()
+    useEdgeFilterStore.getState().resetFilter()
   })
 
   it('shows counts, labels and icons of what a method calls and who calls it', () => {
@@ -126,6 +128,13 @@ describe('CallRelationships', () => {
     expect(uncertain!.textContent).toContain('?')
     expect(uncertain!.textContent).toContain('matched by name only')
     expect(certain!.textContent).not.toContain('?')
+  })
+
+  it('still lists an uncertain call while the city hides them', () => {
+    useEdgeFilterStore.getState().toggleHideUncertain()
+    const nodes = load([run, helper], [call('A.run', 'helper', true)])
+    render(<CallRelationships node={run} nodes={nodes} />)
+    expect(screen.getByRole('button').textContent).toContain('?')
   })
 
   it('shows Calls unavailable when no graph is loaded', () => {

@@ -4,6 +4,7 @@ import { useCanvasStore } from '../store'
 import { useEdgeFilterStore } from '../edgeFilterStore'
 import { useEdgeCounts } from '../hooks/useEdgeCounts'
 import { conformanceGraph, toParseResult } from '../skins/conformanceFixtures'
+import { toCallParseResult } from '../skins/callHighlightFixtures'
 import { Navigation } from '../../navigation/Navigation'
 
 const canvas = () => useCanvasStore.getState()
@@ -33,6 +34,20 @@ describe('the connection filter chip', () => {
     expect(chip()).toHaveTextContent('4 of 5 connections')
     act(() => filters().setPath('lodash'))
     expect(chip()).toHaveTextContent('1 of 5 connections')
+  })
+
+  it('counts without the pairs that have only uncertain calls', () => {
+    const parsed = toCallParseResult()
+    const uncertain = parsed.graph.edges.map((call) =>
+      call.source === 'Trio.open'
+        ? { ...call, metadata: { properties: { uncertain: true } } }
+        : call
+    )
+    act(() => {
+      canvas().setParseResult({ ...parsed, graph: { ...parsed.graph, edges: uncertain } })
+      filters().toggleHideUncertain()
+    })
+    expect(chip()).toHaveTextContent('2 of 3 connections')
   })
 
   it('announces a change of the number', () => {

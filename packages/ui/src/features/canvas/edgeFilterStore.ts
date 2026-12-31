@@ -26,6 +26,7 @@ interface EdgeFilterState {
   toggleKind: (kind: EdgeKind) => void
   setPath: (path: string) => void
   toggleHideTests: () => void
+  toggleHideUncertain: () => void
   setDirection: (direction: EdgeDirection) => void
   /** A path belongs to one codebase: another one clears it, the first one keeps it */
   showCodebase: (codebaseId: string) => void
@@ -50,6 +51,8 @@ export const useEdgeFilterStore = create<EdgeFilterState>((set) => ({
   setPath: (path) => set((state) => withPath(state, path)),
   toggleHideTests: () =>
     set(({ filter }) => ({ filter: { ...filter, hideTests: !filter.hideTests } })),
+  toggleHideUncertain: () =>
+    set(({ filter }) => ({ filter: { ...filter, hideUncertain: !filter.hideUncertain } })),
   setDirection: (direction) => set(({ filter }) => ({ filter: { ...filter, direction } })),
   showCodebase: (codebaseId) =>
     set((state) => ({

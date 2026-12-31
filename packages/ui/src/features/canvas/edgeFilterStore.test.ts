@@ -52,6 +52,15 @@ describe('useEdgeFilterStore path and test files', () => {
     expect(store().filter).toMatchObject({ path: '', hideTests: false })
   })
 
+  it('hides uncertain calls only when asked, until the filter is cleared', () => {
+    expect(store().filter.hideUncertain).toBe(false)
+    store().toggleHideUncertain()
+    expect(store().filter.hideUncertain).toBe(true)
+    expect(isDefaultFilter(store().filter)).toBe(false)
+    store().resetFilter()
+    expect(store().filter.hideUncertain).toBe(false)
+  })
+
   it('takes a path of spaces only for no filter', () => {
     store().setPath('   ')
     expect(isDefaultFilter(store().filter)).toBe(true)

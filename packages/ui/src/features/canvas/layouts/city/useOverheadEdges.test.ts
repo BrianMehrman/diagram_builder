@@ -6,7 +6,12 @@ import { useEdgeFilterStore, type ChosenConnection } from '../../edgeFilterStore
 import { createGraph } from '../../skins/conformanceFixtures'
 import { crossFolderCalls } from '../../skins/farCallFixtures'
 import { interiorNodes, toRealisticParseResult } from '../../interior/interiorFixtures'
-import { drawnCalls, symbolGraph, toCallParseResult } from '../../skins/callHighlightFixtures'
+import {
+  drawnCalls,
+  rawCalls,
+  symbolGraph,
+  toCallParseResult,
+} from '../../skins/callHighlightFixtures'
 import { useOverheadEdges } from './useOverheadEdges'
 import { useEdgeFilter } from '../../hooks/useEdgeFilter'
 import type { EdgeDirection } from '../../edgeFilter'
@@ -403,5 +408,63 @@ describe('useOverheadEdges with a direction', () => {
     const directed = result.current
     select('Trio')
     expect(result.current).not.toBe(directed)
+  })
+})
+
+describe('useOverheadEdges with uncertain calls hidden', () => {
+  /** The only call from Trio to Single was matched by name */
+  const parsed = () => ({
+    ...toCallParseResult(),
+    graph: createGraph(
+      interiorNodes,
+      rawCalls.map((call) =>
+        call.source === 'Trio.open'
+          ? { ...call, metadata: { properties: { uncertain: true } } }
+          : call
+      )
+    ),
+  })
+  const toggle = () => act(() => useEdgeFilterStore.getState().toggleHideUncertain())
+
+  beforeEach(() => {
+    store().reset()
+    useEdgeFilterStore.getState().resetFilter()
+    useEdgeFilterStore.getState().chooseConnection(null)
+    act(() => {
+      store().setParseResult(parsed())
+      store().setLodLevel(2)
+      store().selectNode('Trio')
+    })
+  })
+  afterEach(() => {
+    useEdgeFilterStore.getState().resetFilter()
+    useEdgeFilterStore.getState().chooseConnection(null)
+    store().clearWorkspaceData()
+    store().reset()
+  })
+
+  const idsOf = ({ edges }: ReturnType<typeof useOverheadEdges>) => edges.map(({ id }) => id)
+
+  it('draws no pair that has only uncertain calls, and keeps the others', () => {
+    const { result } = renderHook(() => useOverheadEdges(symbolGraph))
+    expect(idsOf(result.current)).toEqual([trioSingle.id, trioRemote.id])
+    toggle()
+    expect(idsOf(result.current)).toEqual([trioRemote.id])
+  })
+
+  it('draws the chosen connection, also when it is uncertain', () => {
+    const { result } = renderHook(() => useOverheadEdges(symbolGraph))
+    toggle()
+    act(() => {
+      store().selectNode('Trio.open')
+      useEdgeFilterStore.getState().chooseConnection({
+        edgeId: 'Trio.open--calls--Single.only',
+        source: 'Trio.open',
+        target: 'Single.only',
+      })
+    })
+
+    expect(idsOf(result.current)).toContain(trioSingle.id)
+    expect(result.current.highlightOf(trioSingle)).toBe('highlighted')
   })
 })

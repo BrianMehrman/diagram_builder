@@ -2,7 +2,8 @@
  * EdgeTierControls Component
  *
  * One switch each for calls, imports and inheritance, the direction of the selected node, a
- * path field, a switch for test files, and a prominent transit map mode button.
+ * path field, switches for test files and uncertain calls, and a prominent transit map mode
+ * button.
  * Only rendered in city view mode.
  */
 
@@ -35,6 +36,8 @@ export function EdgeTierControls() {
   const toggleKind = useEdgeFilterStore((s) => s.toggleKind)
   const hideTests = useEdgeFilterStore((s) => s.filter.hideTests)
   const toggleHideTests = useEdgeFilterStore((s) => s.toggleHideTests)
+  const hideUncertain = useEdgeFilterStore((s) => s.filter.hideUncertain)
+  const toggleHideUncertain = useEdgeFilterStore((s) => s.toggleHideUncertain)
   const isFiltered = useEdgeFilterStore((s) => !isDefaultFilter(s.filter))
   const resetFilter = useEdgeFilterStore((s) => s.resetFilter)
   const counts = useEdgeCounts()
@@ -85,6 +88,18 @@ export function EdgeTierControls() {
             className="w-3.5 h-3.5 rounded border-gray-600 bg-gray-700 text-blue-500 focus:ring-blue-500 focus:ring-offset-0 cursor-pointer"
           />
           <span className="text-xs text-gray-200">Hide test files</span>
+        </label>
+        <label
+          className="flex items-center gap-2 px-2 py-1 rounded hover:bg-gray-700 cursor-pointer"
+          title="Calls that were matched by name only"
+        >
+          <input
+            type="checkbox"
+            checked={hideUncertain}
+            onChange={toggleHideUncertain}
+            className="w-3.5 h-3.5 rounded border-gray-600 bg-gray-700 text-blue-500 focus:ring-blue-500 focus:ring-offset-0 cursor-pointer"
+          />
+          <span className="text-xs text-gray-200">Hide uncertain calls</span>
         </label>
         {isFiltered && (
           <button

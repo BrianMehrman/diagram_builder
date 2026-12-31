@@ -239,3 +239,26 @@ describe('the direction of the focused node', () => {
     }
   })
 })
+
+describe('hiding uncertain calls', () => {
+  const context = { ...NO_PATHS, certainCalls: new Set(['a->b']) }
+  const hiding: EdgeFilter = { ...ALL, hideUncertain: true }
+  const passesFrom = (type: IVMEdge['type'], source: string, filter = hiding) =>
+    passesEdgeFilter({ type, source, target: 'b' }, filter, context)
+
+  it('hides a call whose pair has no certain call', () => {
+    expect(passesFrom('calls', 'c')).toBe(false)
+    expect(passesFrom('calls', 'a')).toBe(true)
+    expect(passesFrom('calls', 'c', ALL)).toBe(true)
+  })
+
+  it.each(['imports', 'depends_on', 'extends', 'implements'] as const)('keeps %s', (type) => {
+    expect(passesFrom(type, 'c')).toBe(true)
+  })
+
+  it('hides nothing while the calls of the codebase are not known', () => {
+    expect(passesEdgeFilter({ type: 'calls', source: 'c', target: 'b' }, hiding, NO_PATHS)).toBe(
+      true
+    )
+  })
+})
