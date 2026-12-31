@@ -1,11 +1,12 @@
 /** Every control of the Tools panel does what it says: the real panel with the real stores */
 import { beforeEach, describe, expect, it } from 'vitest'
-import { fireEvent, render, screen, within } from '@testing-library/react'
+import { act, fireEvent, render, screen, within } from '@testing-library/react'
 import { MemoryRouter } from 'react-router'
 import type { ParseResult } from '@diagram-builder/core'
 import { useUIStore } from '../../shared/stores/uiStore'
 import { useCanvasStore } from '../canvas/store'
 import { useEdgeFilterStore } from '../canvas/edgeFilterStore'
+import { conformanceGraph, toParseResult } from '../canvas/skins/conformanceFixtures'
 import { RightPanel } from './RightPanel'
 
 const store = () => useCanvasStore.getState()
@@ -98,6 +99,29 @@ describe('controls of the Tools panel', () => {
     expect(shown()).toBe(false)
     fireEvent.click(box)
     expect(shown()).toBe(true)
+  })
+
+  it('shows how many connections of each kind the codebase has', () => {
+    act(() => useCanvasStore.getState().setParseResult(toParseResult(conformanceGraph)))
+    expect(screen.getByText('Calls (1)')).toBeInTheDocument()
+    expect(screen.getByText('Imports (2)')).toBeInTheDocument()
+    expect(screen.getByText('Inheritance (2)')).toBeInTheDocument()
+  })
+
+  it('shows no numbers without a graph', () => {
+    act(() => store().clearWorkspaceData())
+    const controls = within(screen.getByTestId('edge-tier-controls'))
+    expect(controls.getByText('Calls')).toBeInTheDocument()
+    expect(controls.getByText('Imports')).toBeInTheDocument()
+  })
+
+  it('offers to clear the filter only while one is set', () => {
+    const clear = () => screen.queryByRole('button', { name: 'Clear filter' })
+    expect(clear()).not.toBeInTheDocument()
+    fireEvent.click(screen.getByTestId('edge-kind-toggle-calls'))
+    fireEvent.click(clear()!)
+    expect(screen.getByTestId('edge-kind-toggle-calls')).toBeChecked()
+    expect(clear()).not.toBeInTheDocument()
   })
 
   it('says where imports and inheritance are drawn', () => {

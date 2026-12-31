@@ -307,7 +307,7 @@ development_status:
   epic-15: in-progress
   # Epic 15-A: Filter
   15-1-one-edge-filter: review  # Switches for calls, imports and inheritance, one rule for both skins, also for the selected node
-  15-2-see-and-clear-filter: not-started  # How many connections pass, and a chip that clears the filter
+  15-2-see-and-clear-filter: review  # How many connections pass, and a chip that clears the filter
   15-3-connection-direction: not-started  # Only what the selected node uses, or only what uses it
   15-4-path-and-test-filter: not-started  # Only connections that touch a path; hide test files
   15-5-hide-uncertain-calls: not-started  # Hide calls matched by name only
@@ -315,7 +315,7 @@ development_status:
   # Epic 15-B: Search
   15-7-search-call-lists: review  # Open and search the call lists in the detail panel
   15-8-connection-search: review  # a -> b in the search window
-  15-9-chosen-connection: not-started  # The connection chosen in the search stands out, in both skins
+  15-9-chosen-connection: in-progress  # The connection chosen in the search stands out, in both skins
   # Epic 15-C: Share
   15-10-share-filter: not-started  # The filter in the URL, the copied link and viewpoints
 

@@ -10,16 +10,9 @@ import { useMemo } from 'react'
 import { useCanvasStore } from '../../store'
 import { methodsByParent, type MethodIndex } from '../../interior/methodIndex'
 import { useFocusNodeId } from '../../hooks/useFocusNodeId'
+import { DRAWN_EDGE_TYPES } from '../../edgeFilter'
 import type { DistrictLayout } from '../../layout/types'
-import type { IVMEdge, IVMGraph, IVMNode, Position3D } from '../../../../shared/types'
-
-const DRAWN_EDGE_TYPES: ReadonlySet<IVMEdge['type']> = new Set([
-  'imports',
-  'depends_on',
-  'calls',
-  'extends',
-  'implements',
-] as const)
+import type { IVMGraph, IVMNode, Position3D } from '../../../../shared/types'
 
 export interface CityFilteringResult {
   /** Nodes that are not external libraries */

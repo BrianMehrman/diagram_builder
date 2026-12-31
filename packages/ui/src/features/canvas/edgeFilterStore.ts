@@ -5,9 +5,7 @@
  */
 
 import { create } from 'zustand'
-import type { EdgeFilter, EdgeKind } from './edgeFilter'
-
-const SHOW_ALL: EdgeFilter = { kinds: { calls: true, imports: true, inheritance: true } }
+import { DEFAULT_FILTER, type EdgeFilter, type EdgeKind } from './edgeFilter'
 
 interface EdgeFilterState {
   filter: EdgeFilter
@@ -16,10 +14,10 @@ interface EdgeFilterState {
 }
 
 export const useEdgeFilterStore = create<EdgeFilterState>((set) => ({
-  filter: SHOW_ALL,
+  filter: DEFAULT_FILTER,
   toggleKind: (kind) =>
     set(({ filter }) => ({
       filter: { ...filter, kinds: { ...filter.kinds, [kind]: !filter.kinds[kind] } },
     })),
-  resetFilter: () => set({ filter: SHOW_ALL }),
+  resetFilter: () => set({ filter: DEFAULT_FILTER }),
 }))

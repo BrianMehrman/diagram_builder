@@ -1,5 +1,13 @@
 import { describe, expect, it } from 'vitest'
-import { edgeKind, passesEdgeFilter, type EdgeFilter, type EdgeKind } from './edgeFilter'
+import {
+  edgeCounts,
+  edgeKind,
+  isDefaultFilter,
+  passesEdgeFilter,
+  type EdgeFilter,
+  type EdgeKind,
+} from './edgeFilter'
+import { useEdgeFilterStore } from './edgeFilterStore'
 import type { IVMEdge } from '../../shared/types'
 
 const ALL: EdgeFilter = { kinds: { calls: true, imports: true, inheritance: true } }
@@ -28,5 +36,47 @@ describe('an edge of none of the kinds', () => {
     const none: EdgeFilter = { kinds: { calls: false, imports: false, inheritance: false } }
     expect(edgeKind('contains')).toBeNull()
     expect(passesEdgeFilter({ type: 'contains' }, none)).toBe(true)
+  })
+})
+
+describe('edgeCounts', () => {
+  const edge = (type: IVMEdge['type'], source = 'a', target = 'b') => ({ type, source, target })
+  const graph = {
+    edges: [
+      edge('calls'),
+      edge('calls', 'b', 'a'),
+      edge('imports'),
+      edge('exports'),
+      edge('inherits'),
+      edge('calls', 'a', 'a'),
+    ],
+  }
+
+  it('counts, per kind, the edges the city can draw', () => {
+    expect(edgeCounts(graph, ALL)).toEqual({
+      calls: { total: 2, passing: 2 },
+      imports: { total: 1, passing: 1 },
+      inheritance: { total: 0, passing: 0 },
+    })
+  })
+
+  it('counts what the filter lets through', () => {
+    expect(edgeCounts(graph, without('calls'))).toMatchObject({
+      calls: { total: 2, passing: 0 },
+      imports: { total: 1, passing: 1 },
+    })
+  })
+})
+
+describe('isDefaultFilter', () => {
+  it('is true for the filter the store starts with and returns to', () => {
+    const store = useEdgeFilterStore.getState
+    expect(isDefaultFilter(store().filter)).toBe(true)
+    store().toggleKind('imports')
+    expect(isDefaultFilter(store().filter)).toBe(false)
+    store().toggleKind('imports')
+    expect(isDefaultFilter(store().filter)).toBe(true)
+    store().resetFilter()
+    expect(isDefaultFilter(store().filter)).toBe(true)
   })
 })

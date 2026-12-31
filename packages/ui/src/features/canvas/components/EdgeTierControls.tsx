@@ -7,7 +7,8 @@
 
 import { useCanvasStore } from '../store'
 import { useEdgeFilterStore } from '../edgeFilterStore'
-import type { EdgeKind } from '../edgeFilter'
+import { isDefaultFilter, type EdgeKind } from '../edgeFilter'
+import { useEdgeCounts } from '../hooks/useEdgeCounts'
 import { useSkin } from '../skins'
 
 interface EdgeKindOption {
@@ -29,6 +30,9 @@ const EDGE_KIND_OPTIONS: EdgeKindOption[] = [
 export function EdgeTierControls() {
   const shownKinds = useEdgeFilterStore((s) => s.filter.kinds)
   const toggleKind = useEdgeFilterStore((s) => s.toggleKind)
+  const isFiltered = useEdgeFilterStore((s) => !isDefaultFilter(s.filter))
+  const resetFilter = useEdgeFilterStore((s) => s.resetFilter)
+  const counts = useEdgeCounts()
   const { structures } = useSkin().texts
   const transitMapMode = useCanvasStore((s) => s.citySettings.transitMapMode)
   const toggleTransit = useCanvasStore((s) => s.toggleTransitMapMode)
@@ -52,10 +56,21 @@ export function EdgeTierControls() {
               data-testid={`edge-kind-toggle-${opt.key}`}
               aria-label={`Toggle ${opt.label.toLowerCase()} edges`}
             />
-            <span className="text-xs text-gray-200">{opt.label}</span>
+            <span className="text-xs text-gray-200">
+              {counts ? `${opt.label} (${counts[opt.key].total.toLocaleString()})` : opt.label}
+            </span>
           </label>
         ))}
         <p className="px-2 text-xs text-gray-500">Imports and inheritance run underground.</p>
+        {isFiltered && (
+          <button
+            type="button"
+            onClick={resetFilter}
+            className="px-2 text-xs text-blue-400 hover:text-blue-300 underline"
+          >
+            Clear filter
+          </button>
+        )}
       </div>
 
       {/* Transit map mode button */}
