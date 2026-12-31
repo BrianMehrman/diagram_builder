@@ -256,6 +256,19 @@ The same codebase can be shown as a city (Architect) or as a garden (Gardener). 
 
 Fly close to a class (or search for one of its methods) and its walls fade out while its methods come into view: in the city, a room for each method with the method's name on it; in the garden, a cluster of leaves for each method, with its name. Only the structures near the camera show this, so a large codebase costs no more. Click a room or a cluster to select the method, double-click it to fly to it. With a method selected the city is dimmed as if its class were selected. An interface shows a room or a cluster for each method name it has (there are no method nodes behind them, so a click, a double-click or the pointer on one means the interface itself). `X` (X-Ray) makes every structure of the city see-through, at any distance, and draws the outline of each at its real size, so you can still tell them apart; the nearest structures (at most 12, within 60) also show their rooms or leaf clusters from outside. A see-through structure can still be clicked. In the garden the leaves (and the blossoms for nested types) go faint and the branches stay; on the roofs of the city the tiers of nested types go faint and keep an outline.
 
+## Finding Connections
+
+A large codebase has more calls and imports than anybody can read. The **Edges** section of the Tools panel decides which are drawn, the same in the city and the garden:
+
+- **Calls, Imports, Inheritance**: one switch each, also for the connections of the selected node. Imports and inheritance run underground, so switch that layer on to see all of them.
+- **Both, Uses, Used by**: for the selected node, everything, only what it uses, or only what uses it.
+- **Path**: only connections with at least one end in a path that contains the text, for example `packages/api`. When few calls are left (at most 100), they also show from farther away, except at the widest zoom (LOD 1).
+- **Hide test files** and **Hide uncertain calls** (calls the parser matched by name only).
+
+While a filter is on, a button below the search box says so and clears it. A filter never moves a building. It is in the address, in the link of `⌘⇧S` and in saved viewpoints; the browser does not remember it for the next visit.
+
+To find one connection, press `⌘K` and type its two ends: `parser -> logger`, `runQuery ->` (what it uses) or `-> store.ts` (what uses it). The one you choose stands out, also when the filter hides it, until you select something else. In the detail panel, long lists of calls open in full and can be searched.
+
 ## City Indicators
 
 The Atmosphere and Building Height controls need data from the import. A control is disabled, with the reason shown, when the loaded codebase has none:
