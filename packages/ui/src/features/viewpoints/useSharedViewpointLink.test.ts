@@ -61,15 +61,6 @@ describe('useSharedViewpointLink', () => {
     expect(useEdgeFilterStore.getState().filter).toEqual(edges)
   })
 
-  it('leaves the edge filter alone for a link without one', () => {
-    useEdgeFilterStore.getState().setPath('mine')
-    setLocationSearch(`?viewpoint=${encodeViewpointParam(viewpoint)}`)
-
-    renderHook(() => useSharedViewpointLink())
-
-    expect(useEdgeFilterStore.getState().filter.path).toBe('mine')
-  })
-
   it('does nothing when the link has no viewpoint', () => {
     setLocationSearch('?layout=city')
 

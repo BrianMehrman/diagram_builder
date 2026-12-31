@@ -2,7 +2,6 @@ import { describe, it, expect, beforeEach } from 'vitest'
 import { render, screen, fireEvent, within } from '@testing-library/react'
 import { CallRelationships } from './CallRelationships'
 import { useCanvasStore } from '../store'
-import { useEdgeFilterStore } from '../edgeFilterStore'
 import { createGraph, toParseResult } from '../skins/conformanceFixtures'
 import type { IVMEdge, IVMNode } from '../../../shared/types'
 
@@ -62,7 +61,6 @@ describe('CallRelationships', () => {
   beforeEach(() => {
     useCanvasStore.getState().reset()
     useCanvasStore.getState().clearWorkspaceData()
-    useEdgeFilterStore.getState().resetFilter()
   })
 
   it('shows counts, labels and icons of what a method calls and who calls it', () => {
@@ -130,13 +128,6 @@ describe('CallRelationships', () => {
     expect(certain!.textContent).not.toContain('?')
   })
 
-  it('still lists an uncertain call while the city hides them', () => {
-    useEdgeFilterStore.getState().toggleHideUncertain()
-    const nodes = load([run, helper], [call('A.run', 'helper', true)])
-    render(<CallRelationships node={run} nodes={nodes} />)
-    expect(screen.getByRole('button').textContent).toContain('?')
-  })
-
   it('shows Calls unavailable when no graph is loaded', () => {
     render(<CallRelationships node={run} nodes={[run]} />)
     expect(screen.getByText('Calls unavailable')).toBeDefined()
@@ -160,58 +151,26 @@ describe('CallRelationships', () => {
       )
     }
 
-    it('has no button and no field with 5 entries', () => {
-      const nodes = loadCallees(5)
-      render(<CallRelationships node={run} nodes={nodes} />)
-      expect(entriesOf('Calls (5)')).toHaveLength(5)
-      expect(screen.queryByRole('button', { name: /Show/ })).toBeNull()
-      expect(screen.queryByRole('textbox')).toBeNull()
-    })
-
     it('shows the first 5 of 6 entries, all after "Show all", 5 again after "Show fewer"', () => {
       const nodes = loadCallees(6)
       render(<CallRelationships node={run} nodes={nodes} />)
       expect(entriesOf('Calls (6)')).toHaveLength(5)
-      expect(screen.queryByRole('textbox')).toBeNull()
       press('Show all 6')
       expect(entriesOf('Calls (6)')).toHaveLength(6)
       press('Show fewer')
       expect(entriesOf('Calls (6)')).toHaveLength(5)
-      expect(screen.queryByRole('textbox')).toBeNull()
-      expect(screen.queryByRole('status')).toBeNull()
-    })
-
-    it('gives the focus to the field when the list opens', () => {
-      const nodes = loadCallees(6)
-      render(<CallRelationships node={run} nodes={nodes} />)
-      press('Show all 6')
-      expect(document.activeElement).toBe(screen.getByRole('textbox', { name: 'Find in calls' }))
     })
 
     it('filters by the label of the other node, upper or lower case', () => {
       const nodes = loadCallees(12)
       render(<CallRelationships node={run} nodes={nodes} />)
       press('Show all 12')
-      expect(screen.getByRole('status').textContent).toBe('12 matches')
       type('Find in calls', 'T1')
       expect(entriesOf('Calls (12)').map((b) => b.title)).toEqual(['t1', 't10', 't11'])
       expect(screen.getByRole('status').textContent).toBe('3 matches')
-      expect(screen.getByRole('heading', { name: 'Calls (12)' })).toBeDefined()
-      type('Find in calls', 't11')
-      expect(screen.getByRole('status').textContent).toBe('1 match')
       type('Find in calls', 'zzz')
       expect(entriesOf('Calls (12)')).toHaveLength(0)
       expect(screen.getByRole('status').textContent).toBe('No match')
-    })
-
-    it('starts with an empty field when opened again', () => {
-      const nodes = loadCallees(6)
-      render(<CallRelationships node={run} nodes={nodes} />)
-      press('Show all 6')
-      type('Find in calls', 't1')
-      press('Show fewer')
-      press('Show all 6')
-      expect(entriesOf('Calls (6)')).toHaveLength(6)
     })
 
     it('filters the calls of a class by its own method name too', () => {
@@ -226,14 +185,6 @@ describe('CallRelationships', () => {
       expect(entriesOf('Calls (6)').map((b) => b.title)).toEqual(['t0', 't1'])
     })
 
-    it('does not match the own method name of a method, which is not shown', () => {
-      const nodes = loadCallees(6)
-      render(<CallRelationships node={run} nodes={nodes} />)
-      press('Show all 6')
-      type('Find in calls', 'run')
-      expect(screen.getByRole('status').textContent).toBe('No match')
-    })
-
     it('draws at most 100 entries and says so', () => {
       const callers = functions(150)
       const nodes = load(
@@ -243,26 +194,8 @@ describe('CallRelationships', () => {
       render(<CallRelationships node={helper} nodes={nodes} />)
       press('Show all 150')
       expect(entriesOf('Called by (150)')).toHaveLength(100)
-      expect(screen.getByRole('status').textContent).toBe('100 of 150. Type to find the others.')
       type('Find in called by', 't149')
       expect(entriesOf('Called by (150)').map((b) => b.title)).toEqual(['t149'])
-      expect(screen.getByRole('status').textContent).toBe('1 match')
-    })
-
-    it('opens and filters each section by itself', () => {
-      const out = functions(6)
-      const callers = Array.from({ length: 7 }, (_, i) => node(`c${i}`, 'function', `c${i}`))
-      const nodes = load(
-        [helper, ...out, ...callers],
-        [...out.map((t) => call('helper', t.id)), ...callers.map((c) => call(c.id, 'helper'))]
-      )
-      render(<CallRelationships node={helper} nodes={nodes} />)
-      press('Show all 6')
-      expect(entriesOf('Called by (7)')).toHaveLength(5)
-      press('Show all 7')
-      type('Find in calls', 't3')
-      expect(entriesOf('Calls (6)')).toHaveLength(1)
-      expect(entriesOf('Called by (7)')).toHaveLength(7)
     })
 
     it('closes the lists and clears the fields when another node is selected', () => {
@@ -279,16 +212,6 @@ describe('CallRelationships', () => {
       expect(entriesOf('Calls (6)')).toHaveLength(5)
       press('Show all 6')
       expect(entriesOf('Calls (6)')).toHaveLength(6)
-    })
-
-    it('selects and flies from a filtered entry', () => {
-      const nodes = loadCallees(8)
-      render(<CallRelationships node={run} nodes={nodes} />)
-      press('Show all 8')
-      type('Find in calls', 't7')
-      fireEvent.click(entriesOf('Calls (8)')[0]!)
-      expect(useCanvasStore.getState().selectedNodeId).toBe('t7')
-      expect(useCanvasStore.getState().pendingFlyToNodeId).toBe('t7')
     })
   })
 

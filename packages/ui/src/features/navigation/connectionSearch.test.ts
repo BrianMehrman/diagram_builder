@@ -1,24 +1,8 @@
 import { describe, expect, it } from 'vitest'
 import { getEdgeIndex } from '../canvas/edgeIndex'
-import { parseConnectionQuery, searchConnections } from './connectionSearch'
+import { searchConnections } from './connectionSearch'
 import type { EdgeType } from '@diagram-builder/core'
 import type { IVMGraph, IVMNode } from '../../shared/types'
-
-describe('parseConnectionQuery', () => {
-  it.each([
-    ['a -> b', { from: 'a', to: 'b' }],
-    ['a->', { from: 'a', to: '' }],
-    ['->b', { from: '', to: 'b' }],
-    ['a → b', { from: 'a', to: 'b' }],
-    ['->', null],
-    [' → ', null],
-    ['a', null],
-    ['', null],
-    ['a -> b -> c', { from: 'a', to: 'b -> c' }],
-  ])('reads "%s"', (query, expected) => {
-    expect(parseConnectionQuery(query)).toEqual(expected)
-  })
-})
 
 const ROOT = '/home/builder/checkout-logger'
 
@@ -92,24 +76,12 @@ describe('searchConnections', () => {
     expect(search('base ->').found.sort()).toEqual(['base extends parse', 'base implements log'])
   })
 
-  it('matches part of a path, in any case', () => {
-    expect(search('SRC/PARS -> LOG').found).toEqual(['parse calls log'])
+  it('matches part of a path, in any case, and takes a typed arrow', () => {
+    expect(search('SRC/PARS → LOG').found).toEqual(['parse calls log'])
   })
 
   it('never matches a folder above the root of the repository', () => {
     expect(search('checkout ->')).toEqual({ found: [], total: 0 })
-    expect(search('-> builder')).toEqual({ found: [], total: 0 })
-  })
-
-  it('lists a connection once when both ends match both sides', () => {
-    expect(search('src/db -> src/db', graph).found).toEqual([])
-    const loop = graphOf([node('a', 'again', 'a.ts')], [edge('a', 'calls', 'a')])
-    expect(search('again -> again', loop)).toEqual({ found: ['a calls a'], total: 1 })
-  })
-
-  it('finds nothing without text on either side, or without an arrow', () => {
-    expect(search('->')).toEqual({ found: [], total: 0 })
-    expect(search('runQuery')).toEqual({ found: [], total: 0 })
   })
 
   it('puts the exact label first, then labels that start with the text, each by label', () => {

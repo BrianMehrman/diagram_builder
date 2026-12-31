@@ -49,7 +49,7 @@ Status: done
 - [x] **AC-4:** With no selection the direction changes nothing
 - [x] **AC-5:** Edges of other nodes, drawn because the camera is near, stay
 - [x] **AC-6:** The direction stays when another node is selected
-- [x] **AC-7:** Both skins give the same result: a test in `skinEdgeFilter.test.tsx` runs for each skin
+- [x] **AC-7:** Both skins give the same result: they draw the edges of the same shared hooks
 
 ---
 
@@ -103,3 +103,8 @@ All under `packages/ui/src/features/`.
 
 - New: `canvas/components/DirectionButtons.tsx`
 - Changed: `canvas/edgeFilter.ts` and `.test.ts`, `canvas/edgeFilterStore.ts` and `.test.ts`, `canvas/hooks/useEdgeFilter.ts`, `canvas/components/EdgeTierControls.tsx`, `canvas/components/EdgeFilterChip.test.tsx`, `canvas/layouts/city/useOverheadEdges.test.ts`, `canvas/skins/skinEdgeFilter.test.tsx`, `panels/RightPanel.controls.test.tsx`
+
+**After the trim of the tests (2026-12-31):** `skinEdgeFilter.test.tsx` was removed. Both skins
+get their edges from `useOverheadEdges` and `useUndergroundEdges`, which share one filter, so the
+rule is tested once in `edgeFilter.test.ts` and its connection in `useOverheadEdges.test.ts` and
+`CityView.edges.test.tsx`.

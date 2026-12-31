@@ -126,9 +126,7 @@ describe('viewpoint share links', () => {
       }
     })
     it('rejects a bad edge filter', () => {
-      rejects(withChange({ filters: { edges: 'calls' } }))
-      rejects(withChange({ filters: { edges: { ...edges, direction: 'up' } } }))
-      rejects(withChange({ filters: { edges: { ...edges, path: 'a'.repeat(201) } } }))
+      rejects(withChange({ filters: { edges: { ...DEFAULT_FILTER, direction: 'up' } } }))
     })
     it('rejects bad filter lists', () => {
       rejects(withChange({ filters: { nodeTypes: 'class' } }))

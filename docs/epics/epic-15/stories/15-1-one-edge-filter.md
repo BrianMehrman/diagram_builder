@@ -122,3 +122,8 @@ All under `packages/ui/src/features/`.
 
 - New: `canvas/edgeFilter.ts`, `canvas/edgeFilter.test.ts`, `canvas/edgeFilterStore.ts`, `canvas/edgeFilterStore.test.ts`, `canvas/hooks/useEdgeFilter.ts`, `canvas/skins/skinEdgeFilter.test.tsx`
 - Changed: `canvas/layouts/city/useOverheadEdges.ts` and `.test.ts`, `canvas/layouts/city/useUndergroundEdges.ts`, `canvas/layouts/city/CityView.edges.test.tsx`, `canvas/layouts/city/CitySky.tsx`, `canvas/components/EdgeTierControls.tsx`, `canvas/components/skyEdgeUtils.ts` and `.test.ts`, `canvas/components/GroundShadow.tsx`, `canvas/components/SkyEdge.tsx`, `canvas/skins/gardener/GardenerOverhead.tsx`, `canvas/skins/skinConformance.test.tsx`, `canvas/store.ts` and `store.test.ts`, `canvas/visualization/types.ts`, `panels/RightPanel.controls.test.tsx`
+
+**After the trim of the tests (2026-12-31):** `skinEdgeFilter.test.tsx` (and `edgeFilterStore.test.ts`) was removed. Both skins
+get their edges from `useOverheadEdges` and `useUndergroundEdges`, which share one filter, so the
+rule is tested once in `edgeFilter.test.ts` and its connection in `useOverheadEdges.test.ts` and
+`CityView.edges.test.tsx`.

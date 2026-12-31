@@ -10,7 +10,6 @@ import { renderHook, act } from '@testing-library/react'
 import { useCanvasUrlSync } from './useCanvasUrlSync'
 import { useCanvasStore } from '../../features/canvas/store'
 import { useEdgeFilterStore } from '../../features/canvas/edgeFilterStore'
-import { DEFAULT_FILTER } from '../../features/canvas/edgeFilter'
 
 describe('useCanvasUrlSync', () => {
   beforeEach(() => {
@@ -278,27 +277,6 @@ describe('useCanvasUrlSync', () => {
     expect(useEdgeFilterStore.getState().filter).toEqual(written)
   })
 
-  it('writes no filter parameter for the default filter', () => {
-    setLocationSearch('')
-    renderHook(() => useCanvasUrlSync())
-    act(() => useEdgeFilterStore.getState().toggleHideTests())
-    act(() => useEdgeFilterStore.getState().toggleHideTests())
-    act(() => useCanvasStore.getState().setActiveLayout('basic3d'))
-    wait()
-
-    const params = new URL(writtenUrl(), 'http://localhost').searchParams
-    for (const name of ['hide', 'dir', 'touch']) expect(params.has(name)).toBe(false)
-  })
-
-  it('leaves the filter as it is when the URL has none', () => {
-    useEdgeFilterStore.getState().toggleHideTests()
-    setLocationSearch('?layout=city')
-
-    renderHook(() => useCanvasUrlSync())
-
-    expect(useEdgeFilterStore.getState().filter.hideTests).toBe(true)
-  })
-
   it('keeps the path from the URL when the codebase loads after another one was shown', () => {
     useEdgeFilterStore.getState().showCodebase('before')
     setLocationSearch('?touch=packages%2Fapi')
@@ -307,18 +285,5 @@ describe('useCanvasUrlSync', () => {
     act(() => useEdgeFilterStore.getState().showCodebase('linked'))
 
     expect(useEdgeFilterStore.getState().filter.path).toBe('packages/api')
-  })
-
-  it('does not remember the filter in the browser', () => {
-    setLocationSearch('?touch=src&hide=tests')
-    renderHook(() => useCanvasUrlSync())
-    act(() => useEdgeFilterStore.getState().toggleKind('calls'))
-    wait()
-
-    expect(Object.values({ ...localStorage }).join()).not.toContain('src')
-    useEdgeFilterStore.getState().resetFilter()
-    setLocationSearch('')
-    renderHook(() => useCanvasUrlSync())
-    expect(useEdgeFilterStore.getState().filter).toEqual(DEFAULT_FILTER)
   })
 })

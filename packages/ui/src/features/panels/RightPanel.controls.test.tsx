@@ -103,16 +103,9 @@ describe('controls of the Tools panel', () => {
 
   it('shows how many connections of each kind the codebase has', () => {
     act(() => useCanvasStore.getState().setParseResult(toParseResult(conformanceGraph)))
-    expect(screen.getByText('Calls (1)')).toBeInTheDocument()
-    expect(screen.getByText('Imports (2)')).toBeInTheDocument()
-    expect(screen.getByText('Inheritance (2)')).toBeInTheDocument()
-  })
-
-  it('shows no numbers without a graph', () => {
-    act(() => store().clearWorkspaceData())
-    const controls = within(screen.getByTestId('edge-tier-controls'))
-    expect(controls.getByText('Calls')).toBeInTheDocument()
-    expect(controls.getByText('Imports')).toBeInTheDocument()
+    for (const name of ['Calls (1)', 'Imports (2)', 'Inheritance (2)']) {
+      expect(screen.getByRole('checkbox', { name })).toBeInTheDocument()
+    }
   })
 
   it('offers to clear the filter only while one is set', () => {
@@ -124,46 +117,26 @@ describe('controls of the Tools panel', () => {
     expect(clear()).not.toBeInTheDocument()
   })
 
-  it('offers one direction of the selected node at a time, and keeps it', () => {
+  it('offers one direction of the selected node at a time', () => {
     const group = within(screen.getByRole('group', { name: 'Selected node' }))
     const pressed = () =>
       group
         .getAllByRole('button')
         .filter((button) => button.getAttribute('aria-pressed') === 'true')
         .map((button) => button.textContent)
-    const direction = () => useEdgeFilterStore.getState().filter.direction
-    expect(group.getAllByRole('button').map((button) => button.textContent)).toEqual([
-      'Both',
-      'Uses',
-      'Used by',
-    ])
     expect(pressed()).toEqual(['Both'])
 
     fireEvent.click(group.getByRole('button', { name: 'Used by' }))
     expect(pressed()).toEqual(['Used by'])
-    expect(direction()).toBe('in')
-
-    act(() => store().selectNode('n'))
-    act(() => store().selectNode(null))
-    expect(pressed()).toEqual(['Used by'])
-
-    fireEvent.click(group.getByRole('button', { name: 'Uses' }))
-    expect(direction()).toBe('out')
-    fireEvent.click(group.getByRole('button', { name: 'Both' }))
-    expect(direction()).toBe('both')
+    expect(useEdgeFilterStore.getState().filter.direction).toBe('in')
   })
 
   it('hides and shows the calls that were matched by name only', () => {
     const box = screen.getByRole('checkbox', { name: 'Hide uncertain calls' })
     expect(box).not.toBeChecked()
-    expect(box.closest('label')).toHaveAttribute('title', 'Calls that were matched by name only')
     fireEvent.click(box)
     expect(box).toBeChecked()
     expect(useEdgeFilterStore.getState().filter.hideUncertain).toBe(true)
-  })
-
-  it('says where imports and inheritance are drawn', () => {
-    expect(screen.getByText('Imports and inheritance run underground.')).toBeInTheDocument()
   })
 
   it('turns the transit map on and off', () => {

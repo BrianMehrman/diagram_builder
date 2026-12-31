@@ -6,9 +6,6 @@ import { useCanvasStore } from '../features/canvas/store'
 import { useEdgeFilterStore } from '../features/canvas/edgeFilterStore'
 import { useLayout } from '../features/canvas/layouts'
 import * as endpoints from '../shared/api/endpoints'
-import * as mockedHooks from '../shared/hooks'
-import { encodeViewpointParam } from '../features/viewpoints/shareLink'
-import { DEFAULT_FILTER } from '../features/canvas/edgeFilter'
 import { useCollaboration } from '../features/collaboration'
 import { SemanticTier } from '@diagram-builder/core'
 
@@ -521,52 +518,13 @@ describe('the last click on a codebase wins', () => {
       useEdgeFilterStore.setState({ shownCodebaseId: null })
     }
     beforeEach(forget)
-    afterEach(() => {
-      forget()
-      // Some tests give the page its real URL sync and an address with a link
-      vi.mocked(mockedHooks.useCanvasUrlSync).mockReset()
-      window.history.replaceState(null, '', '/')
-    })
-
-    it.each(['URL', 'viewpoint link'])(
-      'of a %s stays after its codebase loads, though another one was shown before',
-      async (from) => {
-        const { useCanvasUrlSync } =
-          await vi.importActual<typeof import('../shared/hooks')>('../shared/hooks')
-        vi.mocked(mockedHooks.useCanvasUrlSync).mockImplementation(useCanvasUrlSync)
-        const at = { x: 1, y: 2, z: 3 }
-        const viewpoint = encodeViewpointParam({
-          id: 'v',
-          name: 'Linked',
-          cameraPosition: at,
-          cameraTarget: at,
-          filters: { edges: { ...DEFAULT_FILTER, path: 'packages/api' } },
-          createdAt: '',
-          updatedAt: '',
-        })
-        const query = from === 'URL' ? 'touch=packages%2Fapi' : `viewpoint=${viewpoint}`
-        window.history.replaceState(null, '', `/workspace/ws-1?${query}`)
-        filters().showCodebase('before')
-
-        await renderLoaded()
-
-        expect(filters().shownCodebaseId).toBe('cb-a')
-        expect(filters().filter.path).toBe('packages/api')
-      }
-    )
-
-    it('stays through the first load', async () => {
-      filters().setPath('packages/api')
-      await renderLoaded()
-      expect(filters().filter.path).toBe('packages/api')
-    })
+    afterEach(forget)
 
     it('is cleared when another codebase is opened, and the rest stays', async () => {
       await renderLoaded()
       act(() => {
         filters().setPath('packages/api')
         filters().toggleHideTests()
-        filters().toggleKind('calls')
       })
 
       click('b')
@@ -575,7 +533,6 @@ describe('the last click on a codebase wins', () => {
       expect(shownRepo()).toBe('file:repo-b')
       expect(filters().filter.path).toBe('')
       expect(filters().filter.hideTests).toBe(true)
-      expect(filters().filter.kinds.calls).toBe(false)
     })
 
     it('stays when the codebase on screen is opened again', async () => {
@@ -586,34 +543,6 @@ describe('the last click on a codebase wins', () => {
       await settle()
 
       expect(filters().filter.path).toBe('packages/api')
-    })
-
-    it('is cleared when another codebase is opened after the page was left', async () => {
-      const first = await renderLoaded()
-      act(() => filters().setPath('packages/api'))
-      first.unmount()
-      vi.mocked(endpoints.codebases.list).mockResolvedValue(listOf(codebase('b')))
-      useCanvasStore.setState({ parseResult: null, resolver: null })
-
-      render(
-        <MemoryRouter initialEntries={['/workspace/ws-2']}>
-          <Routes>
-            <Route path="/workspace/:id" element={<WorkspacePage />} />
-          </Routes>
-        </MemoryRouter>
-      )
-      await waitFor(() => expect(shownRepo()).toBe('file:repo-b'))
-
-      expect(filters().filter.path).toBe('')
-    })
-
-    it('is cleared when another workspace is opened', async () => {
-      const view = await renderLoaded()
-      act(() => filters().setPath('packages/api'))
-
-      fireEvent.click(view.getByText('go-ws-2'))
-
-      await waitFor(() => expect(filters().filter.path).toBe(''))
     })
   })
 

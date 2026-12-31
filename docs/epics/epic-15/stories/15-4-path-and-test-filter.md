@@ -55,7 +55,7 @@ Status: done
 - [x] **AC-6:** Typing in the field changes the city once, 150 ms after the last key. The buildings do not draw again
 - [x] **AC-7:** Opening another codebase or workspace clears the path. The other parts of the filter stay
 - [x] **AC-8:** A text that matches nothing hides all connections, and the panel says "No connection touches this path"
-- [x] **AC-9:** Both skins: a test in `skinEdgeFilter.test.tsx` runs for each skin
+- [x] **AC-9:** Both skins: they draw the edges of the same shared hooks
 
 ---
 
@@ -110,3 +110,8 @@ All under `packages/ui/src/`.
 
 - New: `features/canvas/components/PathFilterField.tsx` and `.test.tsx`
 - Changed: `features/canvas/edgeFilter.ts` and `.test.ts`, `features/canvas/edgeFilterStore.ts` and `.test.ts`, `features/canvas/hooks/useEdgeFilter.ts`, `features/canvas/hooks/useEdgeCounts.ts`, `features/canvas/layouts/city/useOverheadEdges.ts` and `.test.ts`, `features/canvas/layouts/city/useUndergroundEdges.ts`, `features/canvas/components/EdgeTierControls.tsx`, `features/canvas/components/EdgeFilterChip.test.tsx`, `features/canvas/skins/skinEdgeFilter.test.tsx`, `pages/WorkspacePage.tsx`, `pages/WorkspacePage.integration.test.tsx`
+
+**After the trim of the tests (2026-12-31):** `skinEdgeFilter.test.tsx` was removed. Both skins
+get their edges from `useOverheadEdges` and `useUndergroundEdges`, which share one filter, so the
+rule is tested once in `edgeFilter.test.ts` and its connection in `useOverheadEdges.test.ts` and
+`CityView.edges.test.tsx`.

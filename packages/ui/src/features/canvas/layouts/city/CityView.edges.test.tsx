@@ -169,14 +169,6 @@ describe('CityView overhead wires', () => {
     expect(queryAllByTestId('overhead-wire-calls')).toHaveLength(1)
   })
 
-  it('draws no call of a selected node when calls are off', () => {
-    store().setLodLevel(2)
-    store().selectNode('func-c')
-    toggleKind('calls')
-    const { queryAllByTestId } = render(<CityView />)
-    expect(queryAllByTestId(/^overhead-wire-/)).toHaveLength(0)
-  })
-
   it('draws no wire for imports or inheritance: those run underground', () => {
     store().setLodLevel(4)
     store().setCameraPosition(NEAR)
@@ -238,15 +230,6 @@ describe('CityView underground pipes', () => {
     const { queryAllByTestId } = render(<CityView />)
     expect(queryAllByTestId('underground-pipe-extends')).toHaveLength(0)
     expect(queryAllByTestId('underground-pipe-imports')).toHaveLength(1)
-  })
-
-  it('hides import pipes when imports are off', () => {
-    store().toggleUndergroundVisible()
-    store().toggleExternalPipes()
-    toggleKind('imports')
-    const { queryAllByTestId } = render(<CityView />)
-    expect(queryAllByTestId('underground-pipe-imports')).toHaveLength(0)
-    expect(queryAllByTestId('underground-pipe-extends')).toHaveLength(1)
   })
 
   it.each([

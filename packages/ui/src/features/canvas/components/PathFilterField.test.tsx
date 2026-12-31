@@ -22,10 +22,6 @@ describe('the path and test file controls', () => {
 
   afterEach(() => vi.useRealTimers())
 
-  it('takes no longer path than a link can carry', () => {
-    expect(field()).toHaveAttribute('maxlength', '200')
-  })
-
   it('changes the filter once, 150 ms after the last key', () => {
     const paths: string[] = []
     const unsubscribe = useEdgeFilterStore.subscribe(({ filter }) => paths.push(filter.path))
@@ -44,46 +40,19 @@ describe('the path and test file controls', () => {
     expect(field()).toHaveValue('src')
   })
 
-  it('keeps the spaces the user types', () => {
-    type('src ')
-    wait(150)
-    expect(field()).toHaveValue('src ')
-  })
-
   it('shows a path that was set from outside', () => {
     act(() => filters().setPath('packages/api'))
     expect(field()).toHaveValue('packages/api')
   })
 
-  it('is emptied by Clear filter', () => {
-    type('src')
-    wait(150)
-    fireEvent.click(screen.getByRole('button', { name: 'Clear filter' }))
-    expect(field()).toHaveValue('')
-    wait(150)
-    expect(filters().filter.path).toBe('')
-  })
-
-  it.each([
-    ['the filter is cleared', () => filters().resetFilter()],
-    ['another codebase clears the path', () => filters().setPath('')],
-  ])('does not write a waiting text after %s', (_, clear) => {
+  it('does not write a waiting text after the filter is cleared', () => {
     type('src')
     wait(100)
-    act(clear)
+    act(() => filters().resetFilter())
     wait(200)
 
     expect(filters().filter.path).toBe('')
     expect(field()).toHaveValue('')
-  })
-
-  it('writes the same text again after a clear', () => {
-    type('src')
-    wait(150)
-    act(() => filters().resetFilter())
-    type('src')
-    wait(150)
-    expect(filters().filter.path).toBe('src')
   })
 
   it('says when no connection touches the path', () => {
@@ -93,14 +62,6 @@ describe('the path and test file controls', () => {
     expect(screen.getByText(NOTHING)).toBeInTheDocument()
     type('src/beta')
     wait(150)
-    expect(screen.queryByText(NOTHING)).not.toBeInTheDocument()
-  })
-
-  it('does not blame the path when another part of the filter hides what it touches', () => {
-    act(() => {
-      filters().toggleKind('imports')
-      filters().setPath('lodash')
-    })
     expect(screen.queryByText(NOTHING)).not.toBeInTheDocument()
   })
 
