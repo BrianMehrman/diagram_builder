@@ -5,12 +5,14 @@
  *   its own edges also when it is off.
  * - `citySettings.externalPipesVisible` adds the edges to external libraries, which are left
  *   out otherwise to avoid clutter.
+ * - Nothing the edge filter hides is drawn, also for a selected node.
  */
 
 import { useMemo } from 'react'
 import type { Pipe } from '../../components/UndergroundPipes'
 import { useCanvasStore } from '../../store'
 import { useFocusNodeId } from '../../hooks/useFocusNodeId'
+import { useEdgeFilter } from '../../hooks/useEdgeFilter'
 import { classifyEdgeRouting } from '../../views/wireUtils'
 import { useCityLayout } from './useCityLayout'
 import { useCityFiltering } from './useCityFiltering'
@@ -19,7 +21,7 @@ import type { IVMGraph } from '../../../../shared/types'
 export function useUndergroundEdges(graph: IVMGraph): Pipe[] {
   const undergroundVisible = useCanvasStore((s) => s.citySettings.undergroundVisible)
   const externalPipesVisible = useCanvasStore((s) => s.citySettings.externalPipesVisible)
-  const edgeTierVisibility = useCanvasStore((s) => s.citySettings.edgeTierVisibility)
+  const passesFilter = useEdgeFilter()
   const focusNodeId = useFocusNodeId()
 
   const { positions, districts } = useCityLayout()
@@ -38,7 +40,7 @@ export function useUndergroundEdges(graph: IVMGraph): Pipe[] {
     // Master gate: nothing when the underground layer is off and nothing is selected
     if (!undergroundVisible && focusNodeId === null) return []
 
-    return visibleEdges.flatMap((edge): Pipe[] => {
+    return visibleEdges.filter(passesFilter).flatMap((edge): Pipe[] => {
       if (classifyEdgeRouting(edge.type) !== 'underground') return []
 
       if (focusNodeId !== null) {
@@ -47,10 +49,6 @@ export function useUndergroundEdges(graph: IVMGraph): Pipe[] {
       } else if (!externalPipesVisible) {
         if (externalNodeIds.has(edge.source) || externalNodeIds.has(edge.target)) return []
       }
-
-      const type = edge.type.toLowerCase()
-      const isInheritance = type === 'extends' || type === 'implements' || type === 'inherits'
-      if (isInheritance && !edgeTierVisibility.inheritance) return []
 
       const sourcePosition = positions.get(edge.source)
       const targetPosition = positions.get(edge.target)
@@ -65,6 +63,6 @@ export function useUndergroundEdges(graph: IVMGraph): Pipe[] {
     focusNodeId,
     undergroundVisible,
     externalPipesVisible,
-    edgeTierVisibility.inheritance,
+    passesFilter,
   ])
 }

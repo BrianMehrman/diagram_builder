@@ -187,20 +187,19 @@ function VinesOfType({ vines, state, color: baseColor, edgeType }: VinesOfTypePr
 /** Straight lines on the ground below the vines, which the transit map shows clearly */
 function Paths({ placed }: { placed: PlacedEdge[] }) {
   const lodLevel = useCanvasStore((s) => s.lodLevel)
-  const edgeTierVisibility = useCanvasStore((s) => s.citySettings.edgeTierVisibility)
   const transitMapMode = useCanvasStore((s) => s.citySettings.transitMapMode)
 
   const points = useMemo(
     () =>
       placed
-        .filter(({ edge }) => isSkyEdgeVisible(edge.type, lodLevel, edgeTierVisibility))
+        .filter(({ edge }) => isSkyEdgeVisible(edge.type, lodLevel))
         .flatMap(
           ({ from, to }): Array<[number, number, number]> => [
             [from.x, PATH_Y, from.z],
             [to.x, PATH_Y, to.z],
           ]
         ),
-    [placed, lodLevel, edgeTierVisibility]
+    [placed, lodLevel]
   )
   if (points.length === 0) return null
   return (

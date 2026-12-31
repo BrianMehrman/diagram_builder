@@ -1,6 +1,6 @@
 # Story 15.1: One Edge Filter for Calls, Imports and Inheritance
 
-Status: not-started
+Status: review
 
 ## Story
 
@@ -58,14 +58,14 @@ Do **not** filter inside `useCityFiltering`: buildings use that hook and would d
 
 ## Acceptance Criteria
 
-- [ ] **AC-1:** The "Edges" section has three checkboxes: Calls, Imports, Inheritance. All are on at the start, and the city looks as before
-- [ ] **AC-2:** With a kind off, no edge of that kind is drawn, overhead or underground, **also when one of its ends is selected**
-- [ ] **AC-3:** With Imports on and the Underground layer off, imports are drawn only for the selected node, as today. A line under the checkboxes says that imports and inheritance run underground
-- [ ] **AC-4:** A selected class with calls, and Calls off: its other edges have the default look. Nothing is dimmed when no drawn edge is highlighted
-- [ ] **AC-5:** Changing the filter does not change `layoutPositions` (the same object) and does not move the camera
-- [ ] **AC-6:** Both skins: with a kind off, the scene of each skin has no edge of that kind; with it on again, the scene is as before
-- [ ] **AC-7:** The old switch is gone from the code: a search for `edgeTierVisibility` and `crossDistrict` in `packages/ui/src` finds nothing, except the tier name inside `skyEdgeUtils.ts` if it is kept
-- [ ] **AC-8:** `store.ts` has fewer lines than before; no `any`
+- [x] **AC-1:** The "Edges" section has three checkboxes: Calls, Imports, Inheritance. All are on at the start, and the city looks as before
+- [x] **AC-2:** With a kind off, no edge of that kind is drawn, overhead or underground, **also when one of its ends is selected**
+- [x] **AC-3:** With Imports on and the Underground layer off, imports are drawn only for the selected node, as today. A line under the checkboxes says that imports and inheritance run underground
+- [x] **AC-4:** A selected class with calls, and Calls off: its other edges have the default look. Nothing is dimmed when no drawn edge is highlighted
+- [x] **AC-5:** Changing the filter does not change `layoutPositions` (the same object) and does not move the camera
+- [x] **AC-6:** Both skins: with a kind off, the scene of each skin has no edge of that kind; with it on again, the scene is as before
+- [x] **AC-7:** The old switch is gone from the code: a search for `edgeTierVisibility` and `crossDistrict` in `packages/ui/src` finds nothing, except the tier name inside `skyEdgeUtils.ts` if it is kept
+- [x] **AC-8:** `store.ts` has fewer lines than before; no `any`
 
 ---
 
@@ -73,19 +73,19 @@ Do **not** filter inside `useCityFiltering`: buildings use that hook and would d
 
 Each task starts with the failing test.
 
-### [ ] Task 1: The rule (AC: 2)
+### [x] Task 1: The rule (AC: 2)
 Table test for `edgeKind` and `passesEdgeFilter`: each type, with its kind on and off.
 
-### [ ] Task 2: The store (AC: 1)
+### [x] Task 2: The store (AC: 1)
 Toggle one kind, the others stay; `resetFilter` turns all on.
 
-### [ ] Task 3: The hooks (AC: 2, 4, 5)
+### [x] Task 3: The hooks (AC: 2, 4, 5)
 `useOverheadEdges.test.ts`: select `Trio` (`skins/callHighlightFixtures.ts`), turn calls off, no edges are left. For AC-4 the fixture needs an import beside the calls: build it in the test. The underground hook has no test of its own; use `CityView.edges.test.tsx`.
 
-### [ ] Task 4: The controls, and remove the old switch (AC: 1, 3, 7, 8)
+### [x] Task 4: The controls, and remove the old switch (AC: 1, 3, 7, 8)
 Change the tests listed above to the new store. Reset the new store in `beforeEach`: `useCanvasStore.reset()` does not do it.
 
-### [ ] Task 5: Both skins (AC: 6)
+### [x] Task 5: Both skins (AC: 6)
 `skinEdgeFilter.test.tsx`, with `describe.each(Object.values(skins))`, `conformanceGraph` and `countCorners`. For each kind: fewer corners when off, the same number when on again.
 
 ---
@@ -108,4 +108,17 @@ Change the tests listed above to the new store. Reset the new store in `beforeEa
 
 ## Dev Agent Record
 
-_Empty until the story is built._
+### Completion notes (2026-12-31)
+
+- All tests were written first and failed before the code existed. UI type-check, lint and prettier pass; the UI unit tests pass (239 files, 2806 tests). The browser journeys and Neo4j tests were not run.
+- Highlight and dimming (AC-4) are used when at least one edge left by the filter is highlighted, before the LOD and distance rules. From LOD 2 the edges of the selection are always drawn, so this shows the same as a check of the drawn list, and `highlightOf` keeps its identity while the camera moves.
+- The sky-edge tier (`getSkyEdgeTier`, `SkyEdgeTier`) only looked up the old switch, so it was removed; `isSkyEdgeVisible(type, lodLevel)` checks for `calls`.
+- The filter is not reset by `useCanvasStore.reset()` or `clearWorkspaceData()`: it is a setting. Tests call `resetFilter()`.
+- The two conformance tests of the old switches were removed; `skinEdgeFilter.test.tsx` covers all three kinds in both skins.
+
+### File list
+
+All under `packages/ui/src/features/`.
+
+- New: `canvas/edgeFilter.ts`, `canvas/edgeFilter.test.ts`, `canvas/edgeFilterStore.ts`, `canvas/edgeFilterStore.test.ts`, `canvas/hooks/useEdgeFilter.ts`, `canvas/skins/skinEdgeFilter.test.tsx`
+- Changed: `canvas/layouts/city/useOverheadEdges.ts` and `.test.ts`, `canvas/layouts/city/useUndergroundEdges.ts`, `canvas/layouts/city/CityView.edges.test.tsx`, `canvas/layouts/city/CitySky.tsx`, `canvas/components/EdgeTierControls.tsx`, `canvas/components/skyEdgeUtils.ts` and `.test.ts`, `canvas/components/GroundShadow.tsx`, `canvas/components/SkyEdge.tsx`, `canvas/skins/gardener/GardenerOverhead.tsx`, `canvas/skins/skinConformance.test.tsx`, `canvas/store.ts` and `store.test.ts`, `canvas/visualization/types.ts`, `panels/RightPanel.controls.test.tsx`

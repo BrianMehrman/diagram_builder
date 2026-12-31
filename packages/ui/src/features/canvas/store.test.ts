@@ -67,23 +67,6 @@ describe('useCanvasStore', () => {
       })
     })
 
-    describe('toggleEdgeTierVisibility', () => {
-      it.each(['crossDistrict', 'inheritance'] as const)(
-        'toggles %s off (default is true)',
-        (key) => {
-          useCanvasStore.getState().toggleEdgeTierVisibility(key)
-          expect(useCanvasStore.getState().citySettings.edgeTierVisibility[key]).toBe(false)
-        }
-      )
-
-      it('does not affect other edge tiers', () => {
-        useCanvasStore.getState().toggleEdgeTierVisibility('inheritance')
-        const { edgeTierVisibility } = useCanvasStore.getState().citySettings
-        expect(edgeTierVisibility.inheritance).toBe(false)
-        expect(edgeTierVisibility.crossDistrict).toBe(true)
-      })
-    })
-
     describe('selector isolation (AC-7)', () => {
       it('changing transitMapMode does not alter layoutPositions reference', () => {
         const positionsBefore = useCanvasStore.getState().layoutPositions
@@ -107,7 +90,6 @@ describe('useCanvasStore', () => {
         useCanvasStore.getState().toggleTransitMapMode()
         useCanvasStore.getState().toggleAtmosphereOverlay('cranes')
         useCanvasStore.getState().toggleAtmosphereOverlay('smog')
-        useCanvasStore.getState().toggleEdgeTierVisibility('crossDistrict')
 
         useCanvasStore.getState().reset()
 
@@ -119,10 +101,6 @@ describe('useCanvasStore', () => {
           smog: false,
           lighting: false,
           deprecated: false,
-        })
-        expect(citySettings.edgeTierVisibility).toEqual({
-          crossDistrict: true,
-          inheritance: true,
         })
       })
     })

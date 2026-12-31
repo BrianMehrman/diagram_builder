@@ -5,6 +5,7 @@ import { MemoryRouter } from 'react-router'
 import type { ParseResult } from '@diagram-builder/core'
 import { useUIStore } from '../../shared/stores/uiStore'
 import { useCanvasStore } from '../canvas/store'
+import { useEdgeFilterStore } from '../canvas/edgeFilterStore'
 import { RightPanel } from './RightPanel'
 
 const store = () => useCanvasStore.getState()
@@ -34,6 +35,7 @@ describe('controls of the Tools panel', () => {
   beforeEach(() => {
     localStorage.clear()
     store().reset()
+    useEdgeFilterStore.getState().resetFilter()
     useCanvasStore.setState({ parseResult })
     useUIStore.getState().openRightPanel()
     render(<RightPanel />, { wrapper: MemoryRouter })
@@ -87,14 +89,19 @@ describe('controls of the Tools panel', () => {
     expect(box('deprecated')).toBeChecked()
   })
 
-  it.each(['crossDistrict', 'inheritance'] as const)('hides and shows the %s edges', (tier) => {
-    const box = screen.getByTestId(`edge-tier-toggle-${tier}`)
+  it.each(['calls', 'imports', 'inheritance'] as const)('hides and shows the %s', (kind) => {
+    const shown = () => useEdgeFilterStore.getState().filter.kinds[kind]
+    const box = screen.getByTestId(`edge-kind-toggle-${kind}`)
     expect(box).toBeChecked()
     fireEvent.click(box)
     expect(box).not.toBeChecked()
-    expect(store().citySettings.edgeTierVisibility[tier]).toBe(false)
+    expect(shown()).toBe(false)
     fireEvent.click(box)
-    expect(store().citySettings.edgeTierVisibility[tier]).toBe(true)
+    expect(shown()).toBe(true)
+  })
+
+  it('says where imports and inheritance are drawn', () => {
+    expect(screen.getByText('Imports and inheritance run underground.')).toBeInTheDocument()
   })
 
   it('turns the transit map on and off', () => {

@@ -20,10 +20,6 @@ export interface VisualizationSettings {
     lighting: boolean
     deprecated: boolean
   }
-  edgeTierVisibility: {
-    crossDistrict: boolean
-    inheritance: boolean
-  }
   cameraTiltAssist: boolean
 }
 

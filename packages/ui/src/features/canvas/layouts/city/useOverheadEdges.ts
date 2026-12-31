@@ -2,6 +2,7 @@ import { useCallback, useMemo } from 'react'
 import { useShallow } from 'zustand/react/shallow'
 import { useCanvasStore } from '../../store'
 import { useFocusNodeId } from '../../hooks/useFocusNodeId'
+import { useEdgeFilter } from '../../hooks/useEdgeFilter'
 import { useEdgeIndex } from '../../hooks/useEdgeIndex'
 import { callHighlight } from '../../hooks/callHighlight'
 import { methodsByParent } from '../../interior/methodIndex'
@@ -37,22 +38,26 @@ export interface OverheadEdges {
 }
 
 /**
- * The edges to draw above the ground, for every skin: calls and composition, when the
- * cross-district toggle is on and the camera is near. A selected node shows all of its edges.
+ * The edges to draw above the ground, for every skin: calls and composition, when the camera
+ * is near. A selected node shows its edges of every type. Nothing the edge filter hides is drawn.
  */
 export function useOverheadEdges(graph: IVMGraph): OverheadEdges {
   const { positions, districts } = useCityLayout()
   const { visibleEdges, nodeMap } = useCityFiltering(graph, positions, districts)
 
+  const passesFilter = useEdgeFilter()
+  const filteredEdges = useMemo(
+    () => visibleEdges.filter(passesFilter),
+    [visibleEdges, passesFilter]
+  )
+
   const focusNodeId = useFocusNodeId()
   const edges = useCanvasStore(
-    useShallow(({ citySettings, lodLevel, camera }) =>
-      visibleEdges.filter(({ type, source, target }) => {
+    useShallow(({ lodLevel, camera }) =>
+      filteredEdges.filter(({ type, source, target }) => {
         const isOfSelected =
           focusNodeId !== null && (source === focusNodeId || target === focusNodeId)
-        const isOverhead =
-          classifyEdgeRouting(type) === 'overhead' && citySettings.edgeTierVisibility.crossDistrict
-        if (!isOfSelected && !isOverhead) return false
+        if (!isOfSelected && classifyEdgeRouting(type) !== 'overhead') return false
         return isEdgeVisibleForLod(
           source,
           target,
@@ -77,14 +82,23 @@ export function useOverheadEdges(graph: IVMGraph): OverheadEdges {
         : null,
     [fullGraph, edgeIndex, selectedNodeId]
   )
-  const highlightOf = useCallback(
-    ({ id, source, target }: IVMEdge): WireHighlight => {
-      if (!highlight) return 'default'
-      return highlight.edgeIds.has(id) || highlight.pairs.has(`${source}->${target}`)
-        ? 'highlighted'
-        : 'dimmed'
-    },
+  const isHighlighted = useCallback(
+    ({ id, source, target }: IVMEdge): boolean =>
+      highlight !== null &&
+      (highlight.edgeIds.has(id) || highlight.pairs.has(`${source}->${target}`)),
     [highlight]
+  )
+  // Nothing is dimmed when the filter leaves no highlighted edge to set it against
+  const hasHighlight = useMemo(
+    () => filteredEdges.some(isHighlighted),
+    [filteredEdges, isHighlighted]
+  )
+  const highlightOf = useCallback(
+    (edge: IVMEdge): WireHighlight => {
+      if (!hasHighlight) return 'default'
+      return isHighlighted(edge) ? 'highlighted' : 'dimmed'
+    },
+    [hasHighlight, isHighlighted]
   )
   return { edges, positions, nodeMap, highlightOf }
 }

@@ -2,38 +2,10 @@
  * SkyEdge Utilities
  *
  * Pure utility functions for the SkyEdge component:
- * tier classification, height, color, visibility, and dash style.
+ * height, color, visibility, and dash style.
  */
 
 import type { IVMEdge } from '../../../shared/types'
-import type { EdgeTierVisibility } from '../store'
-
-/**
- * Sky-edge tier classification.
- *
- * After Story 11-9: only runtime relationships render as sky arcs.
- * - crossDistrict: method calls
- *
- * Structural relationships (imports, depends_on, inherits) were moved to the
- * underground layer in Story 11-9 and no longer appear in the sky.
- */
-export type SkyEdgeTier = 'crossDistrict'
-
-/**
- * Map a IVMEdge type to its sky-edge tier.
- * Returns null for edge types that are not rendered as sky edges.
- *
- * After Story 11-9: only 'calls' edges arc overhead.
- * Imports/inherits route underground and are excluded here.
- */
-export function getSkyEdgeTier(edgeType: IVMEdge['type']): SkyEdgeTier | null {
-  switch (edgeType) {
-    case 'calls':
-      return 'crossDistrict'
-    default:
-      return null
-  }
-}
 
 /**
  * Type-based Y-height for the bezier arc peak.
@@ -59,24 +31,11 @@ export function getSkyEdgeColor(edgeType: IVMEdge['type']): string {
 }
 
 /**
- * Whether a sky edge should be visible given the current LOD level
- * and the user's edge-tier visibility settings.
- *
- * - LOD < 2 → always hidden
- * - Edge type not in sky tiers → hidden
- * - The matching tier toggle must be enabled
+ * Whether an edge is a sky edge that the current LOD level shows. What the user has switched off
+ * is left out before, by the edge filter.
  */
-export function isSkyEdgeVisible(
-  edgeType: IVMEdge['type'],
-  lodLevel: number,
-  edgeTierVisibility: EdgeTierVisibility
-): boolean {
-  if (lodLevel < 2) return false
-
-  const tier = getSkyEdgeTier(edgeType)
-  if (tier === null) return false
-
-  return edgeTierVisibility[tier]
+export function isSkyEdgeVisible(edgeType: IVMEdge['type'], lodLevel: number): boolean {
+  return lodLevel >= 2 && edgeType === 'calls'
 }
 
 /** Whether the edge should render as a dashed line. None currently. */

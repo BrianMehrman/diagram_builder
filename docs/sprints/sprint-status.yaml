@@ -306,7 +306,7 @@ development_status:
   # Epic 15: Edge Filtering and Search — narrow down which connections are shown, and find one (follows Epic 14)
   epic-15: in-progress
   # Epic 15-A: Filter
-  15-1-one-edge-filter: in-progress  # Switches for calls, imports and inheritance, one rule for both skins, also for the selected node
+  15-1-one-edge-filter: review  # Switches for calls, imports and inheritance, one rule for both skins, also for the selected node
   15-2-see-and-clear-filter: not-started  # How many connections pass, and a chip that clears the filter
   15-3-connection-direction: not-started  # Only what the selected node uses, or only what uses it
   15-4-path-and-test-filter: not-started  # Only connections that touch a path; hide test files

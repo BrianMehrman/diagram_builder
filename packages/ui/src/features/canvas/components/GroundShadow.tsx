@@ -29,7 +29,6 @@ const GROUND_Y = 0.01
 
 export function GroundShadow({ edge, sourcePosition, targetPosition }: GroundShadowProps) {
   const lodLevel = useCanvasStore((s) => s.lodLevel)
-  const edgeTierVisibility = useCanvasStore((s) => s.citySettings.edgeTierVisibility)
   const transitMapMode = useCanvasStore((s) => s.citySettings.transitMapMode)
 
   const lineObject = useMemo(() => {
@@ -75,7 +74,7 @@ export function GroundShadow({ edge, sourcePosition, targetPosition }: GroundSha
   useDispose(lineObject.geometry)
   useDispose(lineObject.material)
 
-  if (!isSkyEdgeVisible(edge.type, lodLevel, edgeTierVisibility)) {
+  if (!isSkyEdgeVisible(edge.type, lodLevel)) {
     return null
   }
 
