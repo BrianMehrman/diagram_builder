@@ -32,6 +32,7 @@ const shortcutCategories: ShortcutCategory[] = [
     name: 'Search',
     shortcuts: [
       { keys: ['⌘', 'K'], description: 'Open search' },
+      { keys: ['->'], description: 'Search connections (a -> b)' },
       { keys: ['↑', '↓'], description: 'Navigate results' },
       { keys: ['Enter'], description: 'Select result' },
       { keys: ['Esc'], description: 'Close search' },

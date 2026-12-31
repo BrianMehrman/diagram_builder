@@ -10,7 +10,8 @@ import userEvent from '@testing-library/user-event'
 import { SearchBarModal } from './SearchBarModal'
 import { useSearchStore } from './searchStore'
 import { initializeSearchIndex, clearSearchIndex } from './fuzzySearch'
-import type { IVMNode } from '../../shared/types'
+import { useCanvasStore } from '../canvas/store'
+import type { IVMEdge, IVMNode } from '../../shared/types'
 
 // Mock nodes for testing
 const mockNodes: IVMNode[] = [
@@ -396,6 +397,141 @@ describe('SearchBarModal', () => {
       const liveRegion = screen.getByRole('status')
       expect(liveRegion).toHaveAttribute('aria-live', 'polite')
       expect(liveRegion).toHaveTextContent(/3 results/i)
+    })
+  })
+
+  describe('connections', () => {
+    const fn = (id: string, label: string, type: IVMNode['type'] = 'function'): IVMNode => ({
+      id,
+      type,
+      metadata: { label, path: `/repo/src/${id}.ts` },
+      lod: 1,
+      position: { x: 1, y: 2, z: 3 },
+    })
+    const call = (source: string, target: string, uncertain = false): IVMEdge => ({
+      id: `${source}-${target}`,
+      source,
+      target,
+      type: 'calls',
+      lod: 1,
+      metadata: uncertain ? { properties: { uncertain: true } } : {},
+    })
+    const method = fn('run', 'Db.runQuery', 'method')
+    const nodes = [method, fn('log', 'log'), fn('open', 'open')]
+
+    function load(graphNodes: IVMNode[], edges: IVMEdge[]) {
+      useCanvasStore.setState({
+        parseResult: {
+          graph: { nodes: graphNodes, edges, metadata: { rootPath: '/repo' } },
+        } as never,
+      })
+    }
+
+    function open(onNodeSelect = vi.fn()) {
+      renderSearchModal({ onNodeSelect })
+      return { onNodeSelect, input: screen.getByRole('combobox'), user: userEvent.setup() }
+    }
+
+    const rows = () => screen.queryAllByRole('option')
+
+    beforeEach(() => load(nodes, [call('run', 'log'), call('run', 'open', true)]))
+    afterEach(() => useCanvasStore.setState({ parseResult: null }))
+
+    it('lists the connections with source, type and target', async () => {
+      const { input, user } = open()
+
+      await user.type(input, 'runQuery ->')
+
+      await waitFor(() => expect(rows()).toHaveLength(2))
+      expect(rows()[0]).toHaveAccessibleName(/Db\.runQuery\s*calls\s*log/)
+      expect(rows()[0]).not.toHaveAccessibleName(/matched by name only/)
+      expect(rows()[1]).toHaveAccessibleName(/open.*matched by name only/)
+      expect(rows()[1]).toHaveTextContent('?')
+      expect(screen.getByRole('status')).toHaveTextContent(/2 connections/)
+      expect(screen.queryByText(/ of 2/)).not.toBeInTheDocument()
+    })
+
+    it('says how many connections are not listed', async () => {
+      const targets = Array.from({ length: 23 }, (_, i) => fn(`t${i}`, `t${i}`))
+      load(
+        [method, ...targets],
+        targets.map((target) => call('run', target.id))
+      )
+      const { input, user } = open()
+
+      await user.type(input, 'runQuery ->')
+
+      expect(await screen.findByText('20 of 23')).toBeInTheDocument()
+      expect(rows()).toHaveLength(20)
+    })
+
+    it('shows help for an arrow alone', async () => {
+      const { input, user, onNodeSelect } = open()
+
+      await user.type(input, '->{Enter}')
+
+      expect(screen.getByText(/type a name before or after the arrow/i)).toBeInTheDocument()
+      expect(rows()).toHaveLength(0)
+      expect(screen.queryByText(/no .* found/i)).not.toBeInTheDocument()
+      expect(onNodeSelect).not.toHaveBeenCalled()
+    })
+
+    it('says when no connection matches', async () => {
+      const { input, user } = open()
+
+      await user.type(input, 'log -> open')
+
+      expect(await screen.findByText(/no connections found/i)).toBeInTheDocument()
+    })
+
+    it('moves with the keys and chooses the source with Enter', async () => {
+      load(nodes, [call('run', 'log'), call('open', 'log')])
+      const { input, user, onNodeSelect } = open()
+      await user.type(input, '-> log')
+      await waitFor(() => expect(rows()).toHaveLength(2))
+      const selected = () => rows().findIndex((r) => r.getAttribute('aria-selected') === 'true')
+
+      await user.keyboard('{ArrowDown}')
+      expect(selected()).toBe(1)
+      await user.keyboard('{ArrowUp}')
+      expect(selected()).toBe(0)
+      await user.keyboard('{End}')
+      expect(selected()).toBe(1)
+      await user.keyboard('{Home}')
+      expect(selected()).toBe(0)
+      expect(input).toHaveAttribute('aria-activedescendant', rows()[0]!.id)
+
+      await user.keyboard('{ArrowDown}{Enter}')
+
+      expect(onNodeSelect).toHaveBeenCalledWith('open', { x: 1, y: 2, z: 3 })
+      expect(useSearchStore.getState().isOpen).toBe(false)
+    })
+
+    it('chooses the source of the clicked connection', async () => {
+      const { input, user, onNodeSelect } = open()
+      await user.type(input, '-> log')
+      await waitFor(() => expect(rows()).toHaveLength(1))
+
+      await user.click(rows()[0]!)
+
+      expect(onNodeSelect).toHaveBeenCalledWith('run', method.position)
+      expect(useSearchStore.getState().isOpen).toBe(false)
+      expect(useSearchStore.getState().searchHistory).toContain('-> log')
+    })
+
+    it('takes the first match when Enter comes before the list does', () => {
+      const { input, onNodeSelect } = open()
+
+      fireEvent.change(input, { target: { value: '-> log' } })
+      fireEvent.keyDown(input, { key: 'Enter' })
+
+      expect(onNodeSelect).toHaveBeenCalledWith('run', method.position)
+    })
+
+    it('tells how to search for connections', () => {
+      open()
+
+      expect(screen.getByText('Tip: a -> b finds connections')).toBeInTheDocument()
     })
   })
 })

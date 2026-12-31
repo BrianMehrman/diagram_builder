@@ -5,6 +5,7 @@
  */
 
 import { create } from 'zustand'
+import type { ConnectionMatch } from './connectionSearch'
 import type { IVMNode } from '../../shared/types'
 
 /**
@@ -15,6 +16,10 @@ interface SearchStore {
   isOpen: boolean
   query: string
   results: IVMNode[]
+  /** Filled instead of `results` when the query asks for connections */
+  connections: ConnectionMatch[]
+  /** All connections that match, also those not in `connections` */
+  connectionTotal: number
   selectedIndex: number
   searchHistory: string[]
 
@@ -23,6 +28,7 @@ interface SearchStore {
   closeSearch: () => void
   setQuery: (query: string) => void
   setResults: (results: IVMNode[]) => void
+  setConnections: (connections: ConnectionMatch[], total: number) => void
   selectNext: () => void
   selectPrevious: () => void
   selectFirst: () => void
@@ -33,6 +39,10 @@ interface SearchStore {
   resetSearch: () => void
 }
 
+/** Length of the list in use: only one of the two is filled */
+const listLength = ({ results, connections }: SearchStore): number =>
+  connections.length || results.length
+
 /**
  * Search store
  */
@@ -41,6 +51,8 @@ export const useSearchStore = create<SearchStore>((set) => ({
   isOpen: false,
   query: '',
   results: [],
+  connections: [],
+  connectionTotal: 0,
   selectedIndex: -1,
   searchHistory: [],
 
@@ -52,6 +64,8 @@ export const useSearchStore = create<SearchStore>((set) => ({
       isOpen: false,
       query: '',
       results: [],
+      connections: [],
+      connectionTotal: 0,
       selectedIndex: -1,
     }),
 
@@ -60,29 +74,34 @@ export const useSearchStore = create<SearchStore>((set) => ({
   setResults: (results) =>
     set({
       results,
+      connections: [],
+      connectionTotal: 0,
       selectedIndex: results.length > 0 ? 0 : -1,
     }),
 
+  setConnections: (connections, connectionTotal) =>
+    set({
+      results: [],
+      connections,
+      connectionTotal,
+      selectedIndex: connections.length > 0 ? 0 : -1,
+    }),
+
   selectNext: () =>
-    set((state) => ({
-      selectedIndex:
-        state.results.length > 0 ? (state.selectedIndex + 1) % state.results.length : -1,
-    })),
+    set((state) => {
+      const length = listLength(state)
+      return { selectedIndex: length > 0 ? (state.selectedIndex + 1) % length : -1 }
+    }),
 
   selectPrevious: () =>
-    set((state) => ({
-      selectedIndex:
-        state.results.length > 0
-          ? (state.selectedIndex - 1 + state.results.length) % state.results.length
-          : -1,
-    })),
+    set((state) => {
+      const length = listLength(state)
+      return { selectedIndex: length > 0 ? (state.selectedIndex - 1 + length) % length : -1 }
+    }),
 
   selectFirst: () => set({ selectedIndex: 0 }),
 
-  selectLast: () =>
-    set((state) => ({
-      selectedIndex: state.results.length > 0 ? state.results.length - 1 : -1,
-    })),
+  selectLast: () => set((state) => ({ selectedIndex: listLength(state) - 1 })),
 
   selectByIndex: (index) => set({ selectedIndex: index }),
 
@@ -97,6 +116,8 @@ export const useSearchStore = create<SearchStore>((set) => ({
     set({
       query: '',
       results: [],
+      connections: [],
+      connectionTotal: 0,
       selectedIndex: -1,
     }),
 }))

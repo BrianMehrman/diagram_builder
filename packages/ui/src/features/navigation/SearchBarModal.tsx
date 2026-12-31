@@ -10,6 +10,11 @@ import * as Dialog from '@radix-ui/react-dialog'
 import { useSearchStore } from './searchStore'
 import { searchNodes, initializeSearchIndex } from './fuzzySearch'
 import { useDebounce } from '../../shared/hooks'
+import { getNodeIcon } from '../canvas/components/nodeIcon'
+import { useEdgeIndex } from '../canvas/hooks/useEdgeIndex'
+import { useCanvasStore } from '../canvas/store'
+import { ConnectionResults } from './ConnectionResults'
+import { hasArrow, parseConnectionQuery, searchConnections } from './connectionSearch'
 import type { IVMNode, Position3D } from '../../shared/types'
 
 /**
@@ -18,26 +23,6 @@ import type { IVMNode, Position3D } from '../../shared/types'
 interface SearchBarModalProps {
   nodes: IVMNode[]
   onNodeSelect: (nodeId: string, position?: Position3D) => void
-}
-
-/**
- * Get icon for node type
- */
-function getNodeIcon(type: IVMNode['type']): string {
-  switch (type) {
-    case 'file':
-      return '📄'
-    case 'class':
-      return '🏛️'
-    case 'function':
-      return '⚡'
-    case 'method':
-      return '🔧'
-    case 'variable':
-      return '📦'
-    default:
-      return '•'
-  }
 }
 
 /**
@@ -57,11 +42,18 @@ export function SearchBarModal({
   const query = useSearchStore((state) => state.query)
   const results = useSearchStore((state) => state.results)
   const selectedIndex = useSearchStore((state) => state.selectedIndex)
+  const connections = useSearchStore((state) => state.connections)
+  const connectionTotal = useSearchStore((state) => state.connectionTotal)
+
+  // Connections come from the full graph, whatever the view shows
+  const graph = useCanvasStore((state) => state.parseResult?.graph)
+  const edgeIndex = useEdgeIndex()
 
   // Store actions
   const closeSearch = useSearchStore((state) => state.closeSearch)
   const setQuery = useSearchStore((state) => state.setQuery)
   const setResults = useSearchStore((state) => state.setResults)
+  const setConnections = useSearchStore((state) => state.setConnections)
   const selectNext = useSearchStore((state) => state.selectNext)
   const selectPrevious = useSearchStore((state) => state.selectPrevious)
   const selectFirst = useSearchStore((state) => state.selectFirst)
@@ -78,15 +70,21 @@ export function SearchBarModal({
     }
   }, [nodes])
 
+  const findConnections = useCallback(
+    (text: string) =>
+      graph && edgeIndex ? searchConnections(graph, edgeIndex, text) : { matches: [], total: 0 },
+    [graph, edgeIndex]
+  )
+
   // Perform search when debounced query changes
   useEffect(() => {
-    if (debouncedQuery.trim()) {
-      const searchResults = searchNodes(debouncedQuery)
-      setResults(searchResults)
+    if (hasArrow(debouncedQuery)) {
+      const { matches, total } = findConnections(debouncedQuery)
+      setConnections(matches, total)
     } else {
-      setResults([])
+      setResults(debouncedQuery.trim() ? searchNodes(debouncedQuery) : [])
     }
-  }, [debouncedQuery, setResults])
+  }, [debouncedQuery, findConnections, setConnections, setResults])
 
   // Handle node selection
   const handleNodeSelect = useCallback(
@@ -116,7 +114,10 @@ export function SearchBarModal({
           event.preventDefault()
           // Right after typing the results are not there yet: search now, do not lose the key
           const isWaiting = query !== debouncedQuery && query.trim() !== ''
-          const node = results[selectedIndex] ?? (isWaiting ? searchNodes(query)[0] : undefined)
+          const node = hasArrow(query)
+            ? (connections[selectedIndex] ?? (isWaiting ? findConnections(query).matches[0] : null))
+                ?.source
+            : (results[selectedIndex] ?? (isWaiting ? searchNodes(query)[0] : undefined))
           if (node) handleNodeSelect(node)
           break
         }
@@ -135,6 +136,8 @@ export function SearchBarModal({
       query,
       debouncedQuery,
       results,
+      connections,
+      findConnections,
       selectedIndex,
       selectNext,
       selectPrevious,
@@ -176,16 +179,26 @@ export function SearchBarModal({
     [closeSearch]
   )
 
+  // Only one of the two lists is filled
+  const listLength = connections.length || results.length
+
   // Compute aria-activedescendant
   const activeDescendant = useMemo(() => {
-    if (selectedIndex >= 0 && results[selectedIndex]) {
+    if (selectedIndex >= 0 && selectedIndex < listLength) {
       return `search-result-${selectedIndex}`
     }
     return undefined
-  }, [selectedIndex, results])
+  }, [selectedIndex, listLength])
 
-  // Show empty state?
-  const showEmptyState = query.trim() && results.length === 0
+  const isConnectionQuery = hasArrow(query)
+  const showHelp = isConnectionQuery && !parseConnectionQuery(query)
+  const showEmptyState = query.trim() && listLength === 0 && !showHelp
+  const noun = isConnectionQuery ? 'connections' : 'matches'
+  const found = connections.length
+    ? `${connectionTotal} connections`
+    : results.length
+      ? `${results.length} results`
+      : ''
 
   return (
     <Dialog.Root open={isOpen} onOpenChange={handleOpenChange}>
@@ -236,7 +249,7 @@ export function SearchBarModal({
                 role="combobox"
                 aria-autocomplete="list"
                 aria-controls="search-results"
-                aria-expanded={results.length > 0}
+                aria-expanded={listLength > 0}
                 aria-activedescendant={activeDescendant}
                 aria-label="Search for files, classes, methods"
                 value={query}
@@ -306,20 +319,38 @@ export function SearchBarModal({
             </div>
           )}
 
+          {connections.length > 0 && (
+            <ConnectionResults
+              matches={connections}
+              total={connectionTotal}
+              selectedIndex={selectedIndex}
+              onSelect={(match) => handleNodeSelect(match.source)}
+            />
+          )}
+
+          {showHelp && (
+            <div className="px-4 py-8 text-center text-gray-500 dark:text-gray-400">
+              <p>Type a name before or after the arrow</p>
+              <p className="text-sm mt-1">For example: parser -&gt; logger</p>
+            </div>
+          )}
+
           {/* Empty state */}
           {showEmptyState && (
             <div className="px-4 py-8 text-center text-gray-500 dark:text-gray-400">
-              <p>No matches found for "{query}"</p>
+              <p>
+                No {noun} found for "{query}"
+              </p>
               <p className="text-sm mt-1">Try a different search term</p>
             </div>
           )}
 
           {/* Screen reader announcement */}
           <div role="status" aria-live="polite" aria-atomic="true" className="sr-only">
-            {results.length > 0
-              ? `${results.length} results for "${query}"`
-              : query.trim()
-                ? `No results for "${query}"`
+            {found
+              ? `${found} for "${query}"`
+              : showEmptyState
+                ? `No ${isConnectionQuery ? 'connections' : 'results'} for "${query}"`
                 : ''}
           </div>
 
@@ -343,6 +374,7 @@ export function SearchBarModal({
               </kbd>{' '}
               Close
             </span>
+            <span className="ml-auto">Tip: a -&gt; b finds connections</span>
           </div>
         </Dialog.Content>
       </Dialog.Portal>

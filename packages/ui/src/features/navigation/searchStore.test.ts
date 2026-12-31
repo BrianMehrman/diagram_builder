@@ -308,4 +308,52 @@ describe('useSearchStore', () => {
       expect(state.searchHistory).toEqual(['previous']) // Unchanged
     })
   })
+
+  describe('connections', () => {
+    const node = (id: string) => ({ id, type: 'file' as const, metadata: {}, lod: 1 })
+    const match = (id: string) => ({
+      edge: { id, source: 'a', target: 'b', type: 'calls' as const, lod: 1, metadata: {} },
+      source: node('a'),
+      target: node('b'),
+    })
+    const matches = [match('1'), match('2'), match('3')]
+    const selected = () => useSearchStore.getState().selectedIndex
+
+    it('takes the place of the node results and selects the first one', () => {
+      useSearchStore.getState().setResults([node('a')])
+
+      useSearchStore.getState().setConnections(matches, 7)
+
+      const state = useSearchStore.getState()
+      expect(state.results).toEqual([])
+      expect(state.connections).toEqual(matches)
+      expect(state.connectionTotal).toBe(7)
+      expect(state.selectedIndex).toBe(0)
+    })
+
+    it('moves through the connections', () => {
+      useSearchStore.getState().setConnections(matches, 3)
+
+      useSearchStore.getState().selectPrevious()
+      expect(selected()).toBe(2)
+      useSearchStore.getState().selectNext()
+      expect(selected()).toBe(0)
+      useSearchStore.getState().selectLast()
+      expect(selected()).toBe(2)
+      useSearchStore.getState().selectFirst()
+      expect(selected()).toBe(0)
+    })
+
+    it('are gone when node results arrive or the search closes', () => {
+      useSearchStore.getState().setConnections(matches, 3)
+      useSearchStore.getState().setResults([node('a')])
+      expect(useSearchStore.getState().connections).toEqual([])
+      expect(useSearchStore.getState().connectionTotal).toBe(0)
+
+      useSearchStore.getState().setConnections(matches, 3)
+      useSearchStore.getState().closeSearch()
+      expect(useSearchStore.getState().connections).toEqual([])
+      expect(useSearchStore.getState().connectionTotal).toBe(0)
+    })
+  })
 })
