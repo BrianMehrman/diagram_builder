@@ -1,6 +1,6 @@
 # Story 15.7: Open and Search the Call Lists in the Detail Panel
 
-Status: not-started
+Status: review
 
 ## Story
 
@@ -41,15 +41,15 @@ Status: not-started
 
 ## Acceptance Criteria
 
-- [ ] **AC-1:** 5 or fewer entries: no button and no field, as today
-- [ ] **AC-2:** 6 or more entries: the first 5 and a button "Show all N". A click shows all entries, up to 100
-- [ ] **AC-3:** The open list has a text field with a name ("Find in calls", "Find in called by"). It gets the focus when the list opens
-- [ ] **AC-4:** The field filters by the label of the other node and by the own method name (for a class)
-- [ ] **AC-5:** The heading keeps the full number. Under the field a line with `role="status"` says how many match, "No match" for none
-- [ ] **AC-6:** More than 100 matches: 100 entries and the line that says so
-- [ ] **AC-7:** Each section opens and filters by itself
-- [ ] **AC-8:** Selecting another node closes the lists and clears the fields
-- [ ] **AC-9:** A click on an entry selects and flies, as today
+- [x] **AC-1:** 5 or fewer entries: no button and no field, as today
+- [x] **AC-2:** 6 or more entries: the first 5 and a button "Show all N". A click shows all entries, up to 100
+- [x] **AC-3:** The open list has a text field with a name ("Find in calls", "Find in called by"). It gets the focus when the list opens
+- [x] **AC-4:** The field filters by the label of the other node and by the own method name (for a class)
+- [x] **AC-5:** The heading keeps the full number. Under the field a line with `role="status"` says how many match, "No match" for none
+- [x] **AC-6:** More than 100 matches: 100 entries and the line that says so
+- [x] **AC-7:** Each section opens and filters by itself
+- [x] **AC-8:** Selecting another node closes the lists and clears the fields
+- [x] **AC-9:** A click on an entry selects and flies, as today
 
 ---
 
@@ -57,12 +57,12 @@ Status: not-started
 
 Each task starts with the failing test.
 
-### [ ] Task 1: Open and close (AC: 1, 2, 7, 8)
+### [x] Task 1: Open and close (AC: 1, 2, 7, 8)
 Change the existing test "shows the first 5 entries and a line with the rest that is not a button": now it is a button.
 
-### [ ] Task 2: The field (AC: 3–5, 9)
+### [x] Task 2: The field (AC: 3–5, 9)
 
-### [ ] Task 3: Many entries (AC: 6)
+### [x] Task 3: Many entries (AC: 6)
 A node with 150 callers.
 
 ---
@@ -83,4 +83,13 @@ None open. The edge filter does not change these lists: the panel shows the fact
 
 ## Dev Agent Record
 
-_Empty until the story is built._
+### Completion Notes (2026-12-31)
+- A closed list and an open one are one state per section: `null` is closed, a string is the text in the field. "Show fewer" therefore also clears the field.
+- Each section has a key with the node id, so another node starts closed.
+- The status line shows "N matches", "1 match" or "No match". With more than 100 matches the same line reads "100 of N. Type to find the others."
+- The list of a file is headed "Top-level calls", so its field is named "Find in top-level calls".
+- UI type-check, lint, Prettier and the UI unit tests pass. Not tried in a browser.
+
+### File List
+- `packages/ui/src/features/canvas/components/CallRelationships.tsx`
+- `packages/ui/src/features/canvas/components/CallRelationships.test.tsx`

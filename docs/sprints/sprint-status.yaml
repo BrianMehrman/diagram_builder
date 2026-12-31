@@ -313,7 +313,7 @@ development_status:
   15-5-hide-uncertain-calls: not-started  # Hide calls matched by name only
   15-6-narrow-filter-from-afar: not-started  # At most 100 calls left by a path filter show from LOD 2 (owner decision D7)
   # Epic 15-B: Search
-  15-7-search-call-lists: in-progress  # Open and search the call lists in the detail panel
+  15-7-search-call-lists: review  # Open and search the call lists in the detail panel
   15-8-connection-search: in-progress  # a -> b in the search window
   15-9-chosen-connection: not-started  # The connection chosen in the search stands out, in both skins
   # Epic 15-C: Share
