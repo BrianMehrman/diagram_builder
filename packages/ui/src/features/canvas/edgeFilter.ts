@@ -5,6 +5,9 @@ import type { IVMEdge, IVMGraph } from '../../shared/types'
 
 export type EdgeKind = 'calls' | 'imports' | 'inheritance'
 
+/** Of the focused node: what it uses, what uses it, or both */
+export type EdgeDirection = 'both' | 'out' | 'in'
+
 export interface EdgeFilter {
   /** True: edges of this kind are shown */
   kinds: Record<EdgeKind, boolean>
@@ -12,12 +15,15 @@ export interface EdgeFilter {
   path: string
   /** True: no edge with an end in a test file */
   hideTests: boolean
+  direction: EdgeDirection
 }
 
 /** What the rule needs to know about the graph, beside the edge itself */
 export interface FilterContext {
   /** Path below the root of the repository, by node id */
   paths: ReadonlyMap<string, string>
+  /** The node the direction is read from */
+  focusNodeId?: string | null
 }
 
 /** The filter that hides nothing */
@@ -25,6 +31,7 @@ export const DEFAULT_FILTER: EdgeFilter = {
   kinds: { calls: true, imports: true, inheritance: true },
   path: '',
   hideTests: false,
+  direction: 'both',
 }
 
 /** The types of edge the city draws */
@@ -78,12 +85,23 @@ export function filterContext(graph: FilterGraph | undefined): FilterContext {
   return context
 }
 
+/** True for an edge of the focused node that runs the other way; other edges never do */
+function isAgainstDirection(
+  { source, target }: Pick<IVMEdge, 'source' | 'target'>,
+  direction: EdgeDirection,
+  focusNodeId: string | null | undefined
+): boolean {
+  if (direction === 'both' || (source !== focusNodeId && target !== focusNodeId)) return false
+  return (direction === 'out' ? source : target) !== focusNodeId
+}
+
 /** True when every part of the filter lets the edge through */
 export function passesEdgeFilter(
   edge: Pick<IVMEdge, 'type' | 'source' | 'target'>,
   filter: EdgeFilter,
-  { paths }: FilterContext
+  { paths, focusNodeId }: FilterContext
 ): boolean {
+  if (isAgainstDirection(edge, filter.direction, focusNodeId)) return false
   const kind = edgeKind(edge.type)
   if (kind !== null && !filter.kinds[kind]) return false
   const source = paths.get(edge.source) ?? ''

@@ -30,14 +30,20 @@ export function useFilterContext(graph: IVMGraph | undefined): FilterContext {
 
 /**
  * The test for one edge of the graph; the same function while the graph, the filter and the
- * choice stay the same. The chosen connection passes, whatever the filter hides.
+ * choice stay the same, and the focus too while the filter has a direction. The chosen
+ * connection passes, whatever the filter hides.
  */
 export function useEdgeFilter(graph: IVMGraph): (edge: IVMEdge) => boolean {
   const filter = useEdgeFilterStore((s) => s.filter)
   const context = useFilterContext(graph)
   const isChosen = useIsChosenEdge()
+  // Not read while it means nothing, so that a selection does not make a new test
+  const focusNodeId = useCanvasStore((s) =>
+    filter.direction === 'both' ? null : resolveFocusNodeId(s.selectedNodeId, s.parseResult?.graph)
+  )
   return useCallback(
-    (edge: IVMEdge) => isChosen(edge) || passesEdgeFilter(edge, filter, context),
-    [filter, context, isChosen]
+    (edge: IVMEdge) =>
+      isChosen(edge) || passesEdgeFilter(edge, filter, { ...context, focusNodeId }),
+    [filter, context, focusNodeId, isChosen]
   )
 }

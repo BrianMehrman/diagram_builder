@@ -1,8 +1,8 @@
 /**
  * EdgeTierControls Component
  *
- * One switch each for calls, imports and inheritance, a path field, a switch for test files,
- * and a prominent transit map mode button.
+ * One switch each for calls, imports and inheritance, the direction of the selected node, a
+ * path field, a switch for test files, and a prominent transit map mode button.
  * Only rendered in city view mode.
  */
 
@@ -12,6 +12,7 @@ import { isDefaultFilter, isNarrowFilter, type EdgeKind } from '../edgeFilter'
 import { useEdgeCounts } from '../hooks/useEdgeCounts'
 import { useSkin } from '../skins'
 import { PathFilterField } from './PathFilterField'
+import { DirectionButtons } from './DirectionButtons'
 
 interface EdgeKindOption {
   key: EdgeKind
@@ -69,6 +70,7 @@ export function EdgeTierControls() {
           </label>
         ))}
         <p className="px-2 text-xs text-gray-500">Imports and inheritance run underground.</p>
+        <DirectionButtons />
         <PathFilterField />
         {hasTooManyCallsForFar && (
           <p className="px-2 text-xs text-gray-500">

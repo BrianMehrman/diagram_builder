@@ -8,6 +8,8 @@ import { crossFolderCalls } from '../../skins/farCallFixtures'
 import { interiorNodes, toRealisticParseResult } from '../../interior/interiorFixtures'
 import { drawnCalls, symbolGraph, toCallParseResult } from '../../skins/callHighlightFixtures'
 import { useOverheadEdges } from './useOverheadEdges'
+import { useEdgeFilter } from '../../hooks/useEdgeFilter'
+import type { EdgeDirection } from '../../edgeFilter'
 import { SemanticTier } from '@diagram-builder/core'
 import type { IVMEdge, IVMNode } from '../../../../shared/types'
 
@@ -315,5 +317,91 @@ describe('useOverheadEdges from far away', () => {
     act(() => store().setCameraPosition({ x: 0, y: 0, z: 0 }))
     act(() => store().setCameraPosition({ x: 900, y: 30, z: -40 }))
     expect(result.current.edges).toBe(before)
+  })
+})
+
+describe('useOverheadEdges with a direction', () => {
+  const direct = (direction: EdgeDirection) =>
+    act(() => useEdgeFilterStore.getState().setDirection(direction))
+  const ids = ({ edges }: ReturnType<typeof useOverheadEdges>) => edges.map((edge) => edge.id)
+  const select = (id: string | null) => act(() => store().selectNode(id))
+
+  beforeEach(() => {
+    store().reset()
+    useEdgeFilterStore.getState().resetFilter()
+    useEdgeFilterStore.getState().chooseConnection(null)
+    act(() => {
+      store().setParseResult(toCallParseResult())
+      store().setLodLevel(2)
+    })
+  })
+  afterEach(() => {
+    useEdgeFilterStore.getState().resetFilter()
+    useEdgeFilterStore.getState().chooseConnection(null)
+    store().clearWorkspaceData()
+    store().reset()
+  })
+
+  it.each(['Single', 'Single.only'])('reads it from the class when %s is selected', (id) => {
+    const { result } = renderHook(() => useOverheadEdges(symbolGraph))
+    select(id)
+    direct('out')
+    expect(ids(result.current)).toEqual([singleRemote.id])
+    direct('in')
+    expect(ids(result.current)).toEqual([trioSingle.id])
+    direct('both')
+    expect(ids(result.current)).toEqual([trioSingle.id, singleRemote.id])
+  })
+
+  it('stays when another node is selected', () => {
+    const { result } = renderHook(() => useOverheadEdges(symbolGraph))
+    direct('in')
+    select('Single')
+    select('Remote')
+
+    expect(ids(result.current)).toEqual([trioRemote.id, singleRemote.id])
+    select('Trio')
+    expect(ids(result.current)).toEqual([])
+  })
+
+  it('leaves the edges of other nodes near the camera', () => {
+    act(() => {
+      store().setLodLevel(4)
+      store().setCameraPosition({ x: 0, y: 0, z: 0 })
+    })
+    const { result } = renderHook(() => useOverheadEdges(symbolGraph))
+    const all = ids(result.current)
+    direct('out')
+    expect(ids(result.current)).toEqual(all)
+
+    select('Single')
+    expect(ids(result.current)).toEqual(all.filter((id) => id !== trioSingle.id))
+  })
+
+  it('draws the chosen call also against the direction', () => {
+    const { result } = renderHook(() => useOverheadEdges(symbolGraph))
+    direct('in')
+    act(() => {
+      store().selectNode('Trio.open')
+      useEdgeFilterStore.getState().chooseConnection({
+        edgeId: 'Trio.open--calls--Single.only',
+        source: 'Trio.open',
+        target: 'Single.only',
+      })
+    })
+
+    expect(ids(result.current)).toEqual([trioSingle.id])
+  })
+
+  it('keeps one test for the edges while the selection changes and the direction is both', () => {
+    const { result } = renderHook(() => useEdgeFilter(symbolGraph))
+    const before = result.current
+    select('Single')
+    expect(result.current).toBe(before)
+
+    direct('out')
+    const directed = result.current
+    select('Trio')
+    expect(result.current).not.toBe(directed)
   })
 })

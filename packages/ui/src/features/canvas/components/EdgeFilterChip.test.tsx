@@ -91,3 +91,23 @@ describe('the connection counts', () => {
     expect(result.current).not.toBe(before)
   })
 })
+
+describe('the connection counts with a direction', () => {
+  beforeEach(() => {
+    canvas().reset()
+    filters().resetFilter()
+    canvas().setParseResult(toParseResult(conformanceGraph))
+  })
+
+  it('ignore it and the selection, while the chip still shows', () => {
+    render(<Navigation />)
+    const { result } = renderHook(() => useEdgeCounts())
+    act(() => filters().setDirection('out'))
+    expect(chip()).toHaveTextContent('5 of 5 connections')
+
+    const before = result.current
+    act(() => canvas().selectNode('functionB'))
+    expect(result.current).toBe(before)
+    expect(chip()).toHaveTextContent('5 of 5 connections')
+  })
+})

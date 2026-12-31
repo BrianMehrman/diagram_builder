@@ -57,3 +57,16 @@ describe('useEdgeFilterStore path and test files', () => {
     expect(isDefaultFilter(store().filter)).toBe(true)
   })
 })
+
+describe('useEdgeFilterStore direction', () => {
+  beforeEach(() => store().resetFilter())
+
+  it('starts with both, is a filter while it is not, and is reset', () => {
+    expect(store().filter.direction).toBe('both')
+    store().setDirection('in')
+    expect(store().filter.direction).toBe('in')
+    expect(isDefaultFilter(store().filter)).toBe(false)
+    store().resetFilter()
+    expect(store().filter.direction).toBe('both')
+  })
+})

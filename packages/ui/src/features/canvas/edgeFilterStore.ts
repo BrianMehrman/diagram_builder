@@ -5,7 +5,7 @@
  */
 
 import { create } from 'zustand'
-import { DEFAULT_FILTER, type EdgeFilter, type EdgeKind } from './edgeFilter'
+import { DEFAULT_FILTER, type EdgeDirection, type EdgeFilter, type EdgeKind } from './edgeFilter'
 
 /** One connection picked out of all of them, with the ids of the full graph */
 export interface ChosenConnection {
@@ -26,6 +26,7 @@ interface EdgeFilterState {
   toggleKind: (kind: EdgeKind) => void
   setPath: (path: string) => void
   toggleHideTests: () => void
+  setDirection: (direction: EdgeDirection) => void
   /** A path belongs to one codebase: another one clears it, the first one keeps it */
   showCodebase: (codebaseId: string) => void
   resetFilter: () => void
@@ -49,6 +50,7 @@ export const useEdgeFilterStore = create<EdgeFilterState>((set) => ({
   setPath: (path) => set((state) => withPath(state, path)),
   toggleHideTests: () =>
     set(({ filter }) => ({ filter: { ...filter, hideTests: !filter.hideTests } })),
+  setDirection: (direction) => set(({ filter }) => ({ filter: { ...filter, direction } })),
   showCodebase: (codebaseId) =>
     set((state) => ({
       ...(state.shownCodebaseId !== null &&

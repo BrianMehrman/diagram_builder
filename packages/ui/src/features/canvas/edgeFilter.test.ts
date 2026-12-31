@@ -213,3 +213,29 @@ describe('a narrow filter', () => {
     expect(isNarrowFilter({ ...ALL, path }, passingCalls(passing))).toBe(narrow)
   })
 })
+
+describe('the direction of the focused node', () => {
+  const out = { type: 'calls' as const, source: 'me', target: 'a' }
+  const into = { type: 'calls' as const, source: 'b', target: 'me' }
+  const others = { type: 'calls' as const, source: 'a', target: 'b' }
+  const focused = { ...NO_PATHS, focusNodeId: 'me' }
+
+  it.each([
+    ['both', true, true],
+    ['out', true, false],
+    ['in', false, true],
+  ] as const)('%s keeps out: %s, in: %s, and every edge of others', (direction, o, i) => {
+    const filter = { ...ALL, direction }
+    expect(passesEdgeFilter(out, filter, focused)).toBe(o)
+    expect(passesEdgeFilter(into, filter, focused)).toBe(i)
+    expect(passesEdgeFilter(others, filter, focused)).toBe(true)
+  })
+
+  it.each(['out', 'in'] as const)('%s changes nothing without a focus', (direction) => {
+    for (const context of [NO_PATHS, { ...NO_PATHS, focusNodeId: null }]) {
+      for (const edge of [out, into, others]) {
+        expect(passesEdgeFilter(edge, { ...ALL, direction }, context)).toBe(true)
+      }
+    }
+  })
+})

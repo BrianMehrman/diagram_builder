@@ -124,6 +124,35 @@ describe('controls of the Tools panel', () => {
     expect(clear()).not.toBeInTheDocument()
   })
 
+  it('offers one direction of the selected node at a time, and keeps it', () => {
+    const group = within(screen.getByRole('group', { name: 'Selected node' }))
+    const pressed = () =>
+      group
+        .getAllByRole('button')
+        .filter((button) => button.getAttribute('aria-pressed') === 'true')
+        .map((button) => button.textContent)
+    const direction = () => useEdgeFilterStore.getState().filter.direction
+    expect(group.getAllByRole('button').map((button) => button.textContent)).toEqual([
+      'Both',
+      'Uses',
+      'Used by',
+    ])
+    expect(pressed()).toEqual(['Both'])
+
+    fireEvent.click(group.getByRole('button', { name: 'Used by' }))
+    expect(pressed()).toEqual(['Used by'])
+    expect(direction()).toBe('in')
+
+    act(() => store().selectNode('n'))
+    act(() => store().selectNode(null))
+    expect(pressed()).toEqual(['Used by'])
+
+    fireEvent.click(group.getByRole('button', { name: 'Uses' }))
+    expect(direction()).toBe('out')
+    fireEvent.click(group.getByRole('button', { name: 'Both' }))
+    expect(direction()).toBe('both')
+  })
+
   it('says where imports and inheritance are drawn', () => {
     expect(screen.getByText('Imports and inheritance run underground.')).toBeInTheDocument()
   })

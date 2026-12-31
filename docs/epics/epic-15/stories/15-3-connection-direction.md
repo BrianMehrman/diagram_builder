@@ -1,6 +1,6 @@
 # Story 15.3: Direction of the Selected Node's Connections
 
-Status: not-started
+Status: review
 
 ## Story
 
@@ -43,13 +43,13 @@ Status: not-started
 
 ## Acceptance Criteria
 
-- [ ] **AC-1:** The "Edges" section has a group "Selected node" with Both, Uses, Used by. Exactly one is active (`aria-pressed`); Both at the start
-- [ ] **AC-2:** "Uses" with a selected node: only the edges that start at it are drawn, overhead and underground. "Used by": only those that end at it
-- [ ] **AC-3:** With a selected method, the direction is that of its class
-- [ ] **AC-4:** With no selection the direction changes nothing
-- [ ] **AC-5:** Edges of other nodes, drawn because the camera is near, stay
-- [ ] **AC-6:** The direction stays when another node is selected
-- [ ] **AC-7:** Both skins give the same result: a test in `skinEdgeFilter.test.tsx` runs for each skin
+- [x] **AC-1:** The "Edges" section has a group "Selected node" with Both, Uses, Used by. Exactly one is active (`aria-pressed`); Both at the start
+- [x] **AC-2:** "Uses" with a selected node: only the edges that start at it are drawn, overhead and underground. "Used by": only those that end at it
+- [x] **AC-3:** With a selected method, the direction is that of its class
+- [x] **AC-4:** With no selection the direction changes nothing
+- [x] **AC-5:** Edges of other nodes, drawn because the camera is near, stay
+- [x] **AC-6:** The direction stays when another node is selected
+- [x] **AC-7:** Both skins give the same result: a test in `skinEdgeFilter.test.tsx` runs for each skin
 
 ---
 
@@ -57,16 +57,16 @@ Status: not-started
 
 Each task starts with the failing test.
 
-### [ ] Task 1: The rule (AC: 2, 4, 5)
+### [x] Task 1: The rule (AC: 2, 4, 5)
 Table test: an edge out, an edge in and an edge between two others, for each direction, with and without a focus.
 
-### [ ] Task 2: The hook (AC: 2, 3)
+### [x] Task 2: The hook (AC: 2, 3)
 In `useOverheadEdges.test.ts` with `callHighlightFixtures`: select `Single`; "Uses" leaves `Single → Remote`, "Used by" leaves `Trio → Single`. The same for the method `Single.only`. Use LOD 2, so that no other edges are drawn.
 
-### [ ] Task 3: The buttons (AC: 1, 6)
+### [x] Task 3: The buttons (AC: 1, 6)
 Component test in `packages/ui/src/features/panels/RightPanel.controls.test.tsx`.
 
-### [ ] Task 4: Both skins (AC: 7)
+### [x] Task 4: Both skins (AC: 7)
 
 ---
 
@@ -85,4 +85,16 @@ None open.
 
 ## Dev Agent Record
 
-_Empty until the story is built._
+### Completion notes (2026-12-31)
+
+- Tests were written first and failed before the code existed. UI type-check, lint and prettier pass; the UI unit tests pass (243 files, 2948 tests). The browser journeys and Neo4j tests were not run.
+- `FilterContext` has an optional `focusNodeId`. Only `useEdgeFilter` adds it, to a copy of the cached context, so the counts ignore the direction and do not change with the selection.
+- `useEdgeFilter` reads the focus only while the direction is not `both`; else its function does not change with the selection.
+- The buttons are in their own file, `DirectionButtons.tsx`.
+
+### File list
+
+All under `packages/ui/src/features/`.
+
+- New: `canvas/components/DirectionButtons.tsx`
+- Changed: `canvas/edgeFilter.ts` and `.test.ts`, `canvas/edgeFilterStore.ts` and `.test.ts`, `canvas/hooks/useEdgeFilter.ts`, `canvas/components/EdgeTierControls.tsx`, `canvas/components/EdgeFilterChip.test.tsx`, `canvas/layouts/city/useOverheadEdges.test.ts`, `canvas/skins/skinEdgeFilter.test.tsx`, `panels/RightPanel.controls.test.tsx`

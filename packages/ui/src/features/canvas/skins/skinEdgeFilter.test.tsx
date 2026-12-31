@@ -11,7 +11,7 @@ import { useCanvasStore } from '../store'
 import { useEdgeFilterStore } from '../edgeFilterStore'
 import { edgeKind, type EdgeKind } from '../edgeFilter'
 import { useCityLayout } from '../layouts/city/useCityLayout'
-import { conformanceGraph, createGraph, toParseResult } from './conformanceFixtures'
+import { conformanceGraph, createGraph, EDGES, toParseResult } from './conformanceFixtures'
 import { countCorners, drawIn, renderer } from './conformanceHarness'
 import { skins } from './index'
 import type { SceneSkin } from './types'
@@ -166,4 +166,51 @@ describe.each(Object.values(skins))('edge filter: $id', (skin) => {
 
     expect(onRender).not.toHaveBeenCalled()
   })
+
+  it.each(['functionA', 'fileA'])(
+    'draws only the edges of %s in the chosen direction',
+    async (focus) => {
+      const { nodes, edges } = conformanceGraph
+      const back = (source: string, target: string, type: 'calls' | 'imports') => ({
+        ...EDGES.call,
+        id: `${source}--${type}--${target}`,
+        source,
+        target,
+        type,
+      })
+      const twoWays = [
+        ...edges,
+        back('functionB', 'functionA', 'calls'),
+        back('ClassB', 'functionA', 'calls'),
+        back('fileB', 'fileA', 'imports'),
+      ]
+      store().selectNode(focus)
+      const uses = await cornersOf(
+        skin,
+        createGraph(
+          nodes,
+          twoWays.filter(({ target }) => target !== focus)
+        )
+      )
+      const usedBy = await cornersOf(
+        skin,
+        createGraph(
+          nodes,
+          twoWays.filter(({ source }) => source !== focus)
+        )
+      )
+      const both = await cornersOf(skin, createGraph(nodes, twoWays))
+      expect(uses).toBeLessThan(both)
+      expect(usedBy).toBeLessThan(both)
+      expect(uses).not.toBe(usedBy)
+
+      const { setDirection } = useEdgeFilterStore.getState()
+      act(() => setDirection('out'))
+      expect(await corners(skin)).toBe(uses)
+      act(() => setDirection('in'))
+      expect(await corners(skin)).toBe(usedBy)
+      act(() => setDirection('both'))
+      expect(await corners(skin)).toBe(both)
+    }
+  )
 })
