@@ -43,6 +43,10 @@ api:
     localImportRoots: ""
     # Imports that run at once in each API pod; the rest wait, shown as pending
     importConcurrency: "2"
+    # Scan the files of an import for secrets, and what to do about one: warn (log it), redact
+    # (remove the value before parsing) or fail (refuse the import)
+    enableSecretScanning: "true"
+    secretAction: "warn"
   secrets:
     jwtSecret: "changeme" # at least 32 characters in production
     neo4jPassword: "changeme"

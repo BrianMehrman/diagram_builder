@@ -231,13 +231,13 @@ line 4`
             pattern: 'AWS Access Key ID',
             match: 'AKIAIOSFODNN7EXAMPLE',
             line: 2,
-            column: 24,
+            column: 25,
           },
           {
             pattern: 'GitHub Personal Access Token',
             match: 'ghp_1234567890abcdefghijklmnopqrstuv',
             line: 3,
-            column: 29,
+            column: 30,
           },
         ],
         action: 'redact' as const,
@@ -339,6 +339,105 @@ line 4`
       const result = scanAndProcessFile('test.ts', content)
 
       expect(result).toBe(content)
+    })
+  })
+
+  describe('what is found', () => {
+    const awsKey = ['AKIA', 'QWERTYUIOP123456'].join('')
+    const names = (content: string) =>
+      (scanFileContent('a.ts', content)?.secrets ?? []).map((s) => s.pattern)
+
+    it('reports one secret once, under its most specific name', () => {
+      expect(names(`const k = '${awsKey}'`)).toEqual(['AWS Access Key ID'])
+      expect(names(`const api_key = '${awsKey}'`)).toEqual(['AWS Access Key ID'])
+    })
+
+    it('takes a random string for a secret, but not a path, a hash, an alphabet or inlined data', () => {
+      const random = ['k7Qz9XwP2mVb4RtY', '8uJnC3sLd6HfG1aE', 'o5Ti0KyW'].join('')
+      expect(names(`const s = '${random}'`)).toEqual(['High-Entropy String'])
+      for (const harmless of [
+        'packages/parser/src/observability/pipeline',
+        'src/features/canvas/skins/CityView2/BuildingRenderer',
+        '882a145fb26e926d0bcc12ef82ea6f583c2aabb01',
+        'e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855',
+        'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789',
+        random.repeat(20),
+      ]) {
+        expect(names(`const s = '${harmless}'`)).toEqual([])
+      }
+    })
+
+    it('finds a value on the line after its name, and a quoted name', () => {
+      const wrapped = scanFileContent('a.ts', "const password =\n  'correct-horse-1'")
+      expect(wrapped?.secrets[0]).toMatchObject({ match: 'correct-horse-1', line: 2, column: 4 })
+      expect(names(`{ "password": "correct-horse-1" }`)).toEqual(['Password in Config'])
+    })
+
+    it('does not take a password read from elsewhere for a secret', () => {
+      expect(names('const password = `${process.env.DB_PASSWORD}`')).toEqual([])
+    })
+
+    it('does not take code that only mentions a key marker for a key', () => {
+      const code = `const isKey = (s) => s.startsWith('-----BEGIN PRIVATE KEY-----')
+const isWhole = (s) => isKey(s) && s.endsWith('-----END PRIVATE KEY-----')`
+      expect(names(code)).toEqual([])
+    })
+
+    it('scans large minified and hostile files quickly', () => {
+      const size = 2_000_000
+      for (const start of ['-----BEGIN PRIVATE KEY-----', 'ghp_', 'sk_live_']) {
+        expect(names(start + 'A'.repeat(10_000_000))).toHaveLength(1)
+      }
+      for (const piece of [
+        'function a(b){return b?"x":c.d};',
+        'password=',
+        'password' + ' '.repeat(30),
+        'pwd="',
+        'password="\\',
+        '-----BEGIN PRIVATE KEY-----',
+        "'",
+        'a',
+        '\\',
+      ]) {
+        const started = performance.now()
+        scanFileContent('a.ts', piece.repeat(Math.ceil(size / piece.length)))
+        expect(performance.now() - started).toBeLessThan(3000)
+      }
+    })
+  })
+
+  describe('redaction', () => {
+    const token = ['ghp', 'aB3dE5gH7jK9mN1pQ3sT5vW7yZ9bC1dE3fG5'].join('_')
+    const redact = (content: string) => {
+      process.env.SECRET_ACTION = 'redact'
+      resetParserConfig()
+      return scanAndProcessFile('a.ts', content)
+    }
+
+    it('replaces only the value, every time, also where patterns overlap', () => {
+      expect(
+        redact(`const password = 'password'
+const a = { apiKey: "Bearer ${token}", password: "it's a secret" }
+const b = ['${token}', '${token}']`)
+      ).toBe(`const password = '[REDACTED]'
+const a = { apiKey: "[REDACTED]", password: "[REDACTED]" }
+const b = ['[REDACTED]', '[REDACTED]']`)
+    })
+
+    it('removes the body of a private key and keeps the lines and quotes', () => {
+      const begin = ['-----BEGIN RSA', 'PRIVATE KEY-----'].join(' ')
+      const end = ['-----END RSA', 'PRIVATE KEY-----'].join(' ')
+      const body = ['MIIEpAIBAAKCAQEA1x', 'Zm9vYmFyYmF6cXV4+/', 'q9A=']
+      const template = ['const k = `' + begin, ...body, end + '`', 'after()'].join('\n')
+      const joined = [`const k = '${begin}\\n' +`, `'${body[0]}\\n' +`, `'${end}'`].join('\n')
+
+      const redacted = redact(template)
+      for (const part of body) expect(redacted).not.toContain(part)
+      expect(redacted.split('\n')).toHaveLength(6)
+      expect(redacted).toContain(end + '`\nafter()')
+      expect(redact(joined)).toBe(
+        [`const k = '${begin}\\n' +`, `'[REDACTED]\\n' +`, `'${end}'`].join('\n')
+      )
     })
   })
 
