@@ -11,6 +11,7 @@ import { logger } from '../logger'
 import { getParserConfig } from '../config'
 import { addIndicatorData } from '../graph/indicator-data'
 import { shouldSkipLargeFile, validateFileCount } from '../validation/size-validator'
+import { logSecretSummary, scanAndProcessFile, type SecretTally } from '../security/secret-scanner'
 import type { GraphBuildInput } from '../graph/graph-builder'
 
 function detectLanguage(filePath: string): string {
@@ -25,10 +26,55 @@ function detectLanguage(filePath: string): string {
 }
 
 /**
+ * Reads the source files, each of them through `scanForSecrets`. A file that cannot be read is
+ * left out; an error from the scan stops the run.
+ */
+async function readSourceFiles(
+  files: string[],
+  scanForSecrets: (filePath: string, content: string) => string
+): Promise<GraphBuildInput[]> {
+  const inputs: GraphBuildInput[] = []
+
+  for (const filePath of files) {
+    const lang = detectLanguage(filePath)
+    let content: string
+    try {
+      // Enforce MAX_FILE_SIZE_MB before the file is read; keep the file without contents
+      if (await shouldSkipLargeFile(filePath)) {
+        inputs.push({
+          filePath,
+          content: '',
+          skipReason: `File is larger than the ${getParserConfig().MAX_FILE_SIZE_MB} MB limit`,
+        })
+        parserFilesTotal.add(1, { language: lang, status: 'skipped' })
+        continue
+      }
+      content = await readFile(filePath, 'utf-8')
+    } catch (err) {
+      logger.warn('Failed to read file', {
+        filePath,
+        error: (err as Error).message,
+      })
+      parserFilesTotal.add(1, { language: lang, status: 'error' })
+      parserErrorsTotal.add(1, { language: lang, error_type: 'read_error' })
+      continue
+    }
+    if (content.includes('\0')) {
+      parserFilesTotal.add(1, { language: lang, status: 'skipped' })
+      continue
+    }
+    // Outside the try above: SECRET_ACTION=fail must stop the run, not skip the file
+    inputs.push({ filePath, content: scanForSecrets(filePath, content) })
+    parserFilesTotal.add(1, { language: lang, status: 'parsed' })
+  }
+  return inputs
+}
+
+/**
  * Runs the full parser pipeline with OTEL tracing and metrics:
  *   parser.run (root)
  *     ├── parser.scan   — loadRepository
- *     ├── parser.parse  — read file contents + buildDependencyGraph
+ *     ├── parser.parse  — read file contents, scan them for secrets
  *     └── parser.graph  — convertToIVM
  */
 export async function runParserPipeline(
@@ -84,49 +130,35 @@ export async function runParserPipeline(
 
       // ── Phase 2: Parse ─────────────────────────────────────────────────────
       const parseStart = Date.now()
+      // Everything read from the repository passes through here before it is parsed or stored.
+      // Paths are relative: the messages reach users, and a clone's folder means nothing to them.
+      const secretTally: SecretTally = { files: 0, secrets: 0 }
+      const scanForSecrets = (filePath: string, content: string): string =>
+        scanAndProcessFile(path.relative(repoContext.path, filePath), content, secretTally)
+
       const fileInputs = await tracer.startActiveSpan('parser.parse', async (parseSpan) => {
-        const inputs: GraphBuildInput[] = []
-
-        for (const filePath of repoContext.files) {
-          const lang = detectLanguage(filePath)
-          try {
-            // Enforce MAX_FILE_SIZE_MB before the file is read; keep the file without contents
-            if (await shouldSkipLargeFile(filePath)) {
-              inputs.push({
-                filePath,
-                content: '',
-                skipReason: `File is larger than the ${getParserConfig().MAX_FILE_SIZE_MB} MB limit`,
-              })
-              parserFilesTotal.add(1, { language: lang, status: 'skipped' })
-              continue
-            }
-            const content = await readFile(filePath, 'utf-8')
-            if (content.includes('\0')) {
-              parserFilesTotal.add(1, { language: lang, status: 'skipped' })
-              continue
-            }
-            inputs.push({ filePath, content })
-            parserFilesTotal.add(1, { language: lang, status: 'parsed' })
-          } catch (err) {
-            logger.warn('Failed to read file', {
-              filePath,
-              error: (err as Error).message,
-            })
-            parserFilesTotal.add(1, { language: lang, status: 'error' })
-            parserErrorsTotal.add(1, { language: lang, error_type: 'read_error' })
-          }
+        try {
+          const inputs = await readSourceFiles(repoContext.files, scanForSecrets)
+          parseSpan.setAttributes({ files_parsed: inputs.length })
+          parseSpan.setStatus({ code: SpanStatusCode.OK })
+          return inputs
+        } catch (err) {
+          parseSpan.setStatus({
+            code: SpanStatusCode.ERROR,
+            message: err instanceof Error ? err.message : String(err),
+          })
+          parseSpan.recordException(err instanceof Error ? err : new Error(String(err)))
+          throw err
+        } finally {
+          parseSpan.end()
         }
-
-        parseSpan.setAttributes({ files_parsed: inputs.length })
-        parseSpan.setStatus({ code: SpanStatusCode.OK })
-        parseSpan.end()
-        return inputs
       })
 
       parserRunDuration.record((Date.now() - parseStart) / 1000, { language, phase: 'parse' })
 
       // Build dependency graph (synchronous — no active span wrapper needed)
-      const packages = await readPackageInfo(repoContext.path, repoContext.files)
+      const packages = await readPackageInfo(repoContext.path, repoContext.files, scanForSecrets)
+      logSecretSummary(secretTally)
       const depGraph = buildDependencyGraph(fileInputs, packages)
 
       // Change history and test coverage, when the source has them (never fails the run)

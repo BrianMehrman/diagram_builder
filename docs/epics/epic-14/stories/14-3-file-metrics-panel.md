@@ -1,6 +1,6 @@
 # Story 14.3: File Metrics Panel
 
-Status: review
+Status: done
 
 ## Story
 

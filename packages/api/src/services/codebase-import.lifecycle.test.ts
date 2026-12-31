@@ -80,6 +80,18 @@ describe('import lifecycle', () => {
     expect(runParseInChild).toHaveBeenCalledTimes(2)
   })
 
+  it('marks the codebase failed, with the reason, when the parse is refused for a secret', async () => {
+    const reason = 'Security violation: Secrets detected in a.ts (Stripe API Key at line 1)'
+    vi.mocked(runParseInChild).mockRejectedValue(new Error(reason))
+
+    const codebase = await importCodebase('ws-1', 'u', { source: '/demo/a', type: 'local' })
+    await vi.waitFor(() => expect(statuses(codebase.id)).toContain('failed'))
+
+    const written = vi.mocked(runQuery).mock.calls.map(([, params]) => params)
+    expect(written).toContainEqual(expect.objectContaining({ status: 'failed', error: reason }))
+    expect(storeGraph).not.toHaveBeenCalled()
+  })
+
   it('deleting a codebase stops its running parse and writes nothing afterwards', async () => {
     vi.mocked(runParseInChild).mockImplementation(
       (_config, _name, options) =>

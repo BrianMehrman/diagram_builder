@@ -4,7 +4,7 @@
 
 project_name: diagram_builder
 sprint_start: "2025-12-29"
-current_phase: "Epic 13: One World, Two Skins — done (20 stories, merged in PR #21 on 2026-12-29, after an independent review). Epic 14: Semantic Code Intelligence is current (spec: docs/specs/2026-05-16-epic-14-semantic-code-intelligence.md). Epic 14 runs on one branch, feat/epic-14-semantic-code-intelligence, with one PR at the end; that PR also carries the Epic 13 close-out (owner decision, 2026-12-29, to save CI runs)"
+current_phase: "Epic 14: Semantic Code Intelligence — done (15 stories, merged in PR #23 on 2026-12-30). Epic 15: Edge Filtering and Search is next"
 
 # Epic and Story Status Tracking
 development_status:
@@ -282,26 +282,42 @@ development_status:
   13-15-interior-camera-scaling: done  # Near plane, fly speed and zoom speed scale with the distance to the nearest structure (log ramp, exact defaults beyond 25) - COMPLETE (2026-12-27)
 
   # Epic 14: Semantic Code Intelligence — signatures, call paths, visibility encoding (follows Epic 13)
-  epic-14: in-progress
+  epic-14: done  # 15 stories, PR #23, 2026-12-30
   # Epic 14-A: Class & Method Detail Panel
-  14-1-class-method-list-panel: review  # Method list with parameters, return types and tags; the API sends the stored details - COMPLETE (2026-12-29)
-  14-2-method-signature-detail-view: review  # Signature of a selected method, with a button to its class - COMPLETE (2026-12-29)
-  14-3-file-metrics-panel: review  # Size and complexity of a selected file, or why it could not be parsed - COMPLETE (2026-12-29)
+  14-1-class-method-list-panel: done  # Method list with parameters, return types and tags; the API sends the stored details - COMPLETE (2026-12-29)
+  14-2-method-signature-detail-view: done  # Signature of a selected method, with a button to its class - COMPLETE (2026-12-29)
+  14-3-file-metrics-panel: done  # Size and complexity of a selected file, or why it could not be parsed - COMPLETE (2026-12-29)
   # Epic 14-B: Call Graph Navigation (needs 12.5-6)
-  14-4-edge-index-utility: review  # Lookup of the edges of a node, cached per graph; used from 14-5 on - COMPLETE (2026-12-29)
-  14-5-call-relationship-panel: review  # What a method or class calls and who calls it, each entry selects and flies - COMPLETE (2026-12-29)
-  14-6-call-edge-canvas-highlighting: review  # Calls of the selection in cyan, the rest dimmed, in both skins; a selected method lights its building - COMPLETE (2026-12-29)
-  14-7-call-node-navigation: review  # From a click on a call to the end of the flight, tested in both skins; no new production code - COMPLETE (2026-12-29)
+  14-4-edge-index-utility: done  # Lookup of the edges of a node, cached per graph; used from 14-5 on - COMPLETE (2026-12-29)
+  14-5-call-relationship-panel: done  # What a method or class calls and who calls it, each entry selects and flies - COMPLETE (2026-12-29)
+  14-6-call-edge-canvas-highlighting: done  # Calls of the selection in cyan, the rest dimmed, in both skins; a selected method lights its building - COMPLETE (2026-12-29)
+  14-7-call-node-navigation: done  # From a click on a call to the end of the flight, tested in both skins; no new production code - COMPLETE (2026-12-29)
   # Epic 14-C: Ambient Visibility Encoding
-  14-8-visibility-color-constants: review  # One palette for floor bands, rooms, leaf clusters and the method list - COMPLETE (2026-12-29)
-  14-9-method-room-visibility-coloring: review  # The floors of a building show the visibility of its methods, with sharp edges - COMPLETE (2026-12-29)
-  14-10-visibility-legend: review  # What the method colors mean, in the layer panel, in the words of the skin - COMPLETE (2026-12-29)
+  14-8-visibility-color-constants: done  # One palette for floor bands, rooms, leaf clusters and the method list - COMPLETE (2026-12-29)
+  14-9-method-room-visibility-coloring: done  # The floors of a building show the visibility of its methods, with sharp edges - COMPLETE (2026-12-29)
+  14-10-visibility-legend: done  # What the method colors mean, in the layer panel, in the words of the skin - COMPLETE (2026-12-29)
   # Epic 14-D: Follow-ups from the Epic 13 review
-  14-11-latest-codebase-click-wins: review  # The last click or finished import decides the city, whoever answers last - COMPLETE (2026-12-29)
-  14-12-placement-server-hardening: review  # Server keeps only placements the app can use, editors and above save, failed saves are tried again; deploy the API before the UI - COMPLETE (2026-12-29)
-  14-13-stable-city-for-big-new-file: review  # A big new root file goes to an extra district of the root on the outer ring, so no known file moves - COMPLETE (2026-12-29)
-  14-14-store-every-city: review  # ringFor measures a new folder as it places it, and a city too large to remember is said once - COMPLETE (2026-12-29)
-  14-15-huge-files-stay-readable: review  # Large files get plots of up to 130, interiors at most 100 rooms, and a marker counts the rest - COMPLETE (2026-12-29)
+  14-11-latest-codebase-click-wins: done  # The last click or finished import decides the city, whoever answers last - COMPLETE (2026-12-29)
+  14-12-placement-server-hardening: done  # Server keeps only placements the app can use, editors and above save, failed saves are tried again; deploy the API before the UI - COMPLETE (2026-12-29)
+  14-13-stable-city-for-big-new-file: done  # A big new root file goes to an extra district of the root on the outer ring, so no known file moves - COMPLETE (2026-12-29)
+  14-14-store-every-city: done  # ringFor measures a new folder as it places it, and a city too large to remember is said once - COMPLETE (2026-12-29)
+  14-15-huge-files-stay-readable: done  # Large files get plots of up to 130, interiors at most 100 rooms, and a marker counts the rest - COMPLETE (2026-12-29)
+
+  # Epic 15: Edge Filtering and Search — narrow down which connections are shown, and find one (follows Epic 14)
+  epic-15: not-started
+  # Epic 15-A: Filter
+  15-1-one-edge-filter: not-started  # Switches for calls, imports and inheritance, one rule for both skins, also for the selected node
+  15-2-see-and-clear-filter: not-started  # How many connections pass, and a chip that clears the filter
+  15-3-connection-direction: not-started  # Only what the selected node uses, or only what uses it
+  15-4-path-and-test-filter: not-started  # Only connections that touch a path; hide test files
+  15-5-hide-uncertain-calls: not-started  # Hide calls matched by name only
+  15-6-narrow-filter-from-afar: not-started  # At most 100 calls left by a path filter show from LOD 2 (owner decision D7)
+  # Epic 15-B: Search
+  15-7-search-call-lists: not-started  # Open and search the call lists in the detail panel
+  15-8-connection-search: not-started  # a -> b in the search window
+  15-9-chosen-connection: not-started  # The connection chosen in the search stands out, in both skins
+  # Epic 15-C: Share
+  15-10-share-filter: not-started  # The filter in the URL, the copied link and viewpoints
 
 # Status Definitions:
 # - not-started: Story exists but work hasn't begun
@@ -722,7 +738,7 @@ epics:
 
   epic-14:
     name: "Semantic Code Intelligence — Signatures, Call Paths & Visibility Encoding"
-    description: "Make the visualization useful for code comprehension, not just topology. Four sub-epics: (A) rich method signature and file metrics panels replacing the raw metadata dump; (B) call graph navigation: trace who calls what from the detail panel with canvas highlighting and fly-to; (C) ambient visibility encoding: colour floor bands by access modifier so the public API surface is readable at a glance; (D) follow-ups from the Epic 13 review (placement and loading robustness)."
+    description: "Make the visualization useful for code comprehension, not just topology. Four sub-epics (all done): (A) rich method signature and file metrics panels replacing the raw metadata dump; (B) call graph navigation: trace who calls what from the detail panel with canvas highlighting and fly-to; (C) ambient visibility encoding: colour floor bands by access modifier so the public API surface is readable at a glance; (D) follow-ups from the Epic 13 review (placement and loading robustness)."
     spec: "docs/specs/2026-05-16-epic-14-semantic-code-intelligence.md"
     stories:
       # 14-A: Class & Method Detail Panel
@@ -747,7 +763,7 @@ epics:
     dependencies:
       - "12.5-6 (call edges from callers) for 14-4 to 14-7"
       - "Epic 11: Vertical Layering (MethodRoom components, overhead wire rendering)"
-      - "Epic 13 came first (owner decision, 2026-12-26) and is done (PR #21, 2026-12-29); Epic 13 changed the layout and skins that 14-6, 14-8, 14-9 and 14-10 draw on, so recheck those stories before building them"
+      - "Epic 13 came first (owner decision, 2026-12-26) and is done (PR #21, 2026-12-29); Epic 13 changed the layout and skins that 14-6, 14-8, 14-9 and 14-10 draw on, so those stories were rechecked before they were built"
       - "14-11 to 14-15 come from the independent review of Epic 13 (findings 5 to 9); all low"
     notes:
       - "Numbered 13 in the original spec; renumbered to 14 on 2026-12-26 because Epic 13 is One World, Two Skins"
@@ -756,4 +772,34 @@ epics:
       - "14-D (follow-ups from the Epic 13 review) is independent of 14-A to 14-C; 14-12 changes the API and must be deployable before the UI"
       - "Critical path: 14-1, 14-2, 14-3 | 14-4, 14-5, 14-7 and 14-4, 14-6 | 14-8, 14-9, 14-10"
       - "14-A, 14-B and 14-C can run in parallel: independent files and components"
-      - "Deferred: new AST constructs (decorators, enums, type aliases), edge filtering/search, layout changes"
+      - "Deferred: new AST constructs (decorators, enums, type aliases), edge filtering/search (now Epic 15), layout changes"
+
+  epic-15:
+    name: "Edge Filtering and Search"
+    description: "In a large repository the city shows too many calls and imports to read. Three sub-epics: (A) one filter for the drawn connections, by kind, direction, path, test files and certainty, the same in both skins; (B) find one connection by its two ends, go to it and see it stand out; (C) share a filtered view in links and viewpoints."
+    spec: "docs/specs/2026-12-31-epic-15-edge-filtering-search.md"
+    stories:
+      # 15-A: Filter
+      - 15-1-one-edge-filter
+      - 15-2-see-and-clear-filter
+      - 15-3-connection-direction
+      - 15-4-path-and-test-filter
+      - 15-5-hide-uncertain-calls
+      - 15-6-narrow-filter-from-afar
+      # 15-B: Search
+      - 15-7-search-call-lists
+      - 15-8-connection-search
+      - 15-9-chosen-connection
+      # 15-C: Share
+      - 15-10-share-filter
+    dependencies:
+      - "Epic 14: 14-4 (edge index), 14-5 (call lists), 14-6 (call highlight)"
+      - "Epic 13: shared edge hooks and the skin conformance harness"
+      - "Owner decisions in section 8 of the spec: D1 (the filter wins over the selection) and D2 (new switches replace the old ones) decided 2026-12-31; D3 to D8 open"
+    notes:
+      - "10 stories: 15-A (6), 15-B (3), 15-C (1)"
+      - "UI only: no change to the parser, the API, the database or the layout; a filter never moves a building"
+      - "Suggested order: 15-1, 15-2, 15-4, 15-3, 15-7, 15-8, 15-9, 15-6, 15-5, 15-10"
+      - "15-7 and 15-8 depend on nothing; 15-3, 15-4 and 15-5 change the same files, so one after another"
+      - "To shorten the epic, leave out 15-5 first, then 15-6"
+      - "Out of scope: node filters, multi-step path search, clicking on a wire, Basic 3D"

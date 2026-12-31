@@ -1,6 +1,6 @@
 # Story 14.2: Method Signature Detail View
 
-Status: review
+Status: done
 
 ## Story
 

@@ -517,6 +517,12 @@ All modules have comprehensive test suites:
   - All features include comprehensive test coverage (352 tests passing)
   - Updated README with configuration documentation
 
+- **2026-12-31**: Correction: secret scanning was not connected
+  - Task 3 and AC-3 were marked done, but only tests called the scanner, so no import was ever scanned. `ENABLE_SECRET_SCANNING` and `SECRET_ACTION` had no effect
+  - The parser pipeline (API imports and the CLI) now scans every source file it reads, and `package.json`, before parsing. The Helm chart can set both values
+  - Not scanned: files the import does not read (`.env`, YAML, other text files, ignored folders, files over `MAX_FILE_SIZE_MB`) and Git history. "Configurable secret patterns" (AC-3) does not exist; the patterns are in the code
+  - With `warn`, a secret inside something the graph stores (an import path, a return type, a dependency version) is stored; `redact` prevents that
+
 **Status:** review
 **Created:** 2026-01-04
 **Completed:** 2026-01-24

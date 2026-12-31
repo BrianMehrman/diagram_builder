@@ -82,8 +82,8 @@ Nothing falls back to a built-in default.
 | | `HISTORY_WINDOW_DAYS` | `365` | Days of Git history used for the churn indicators (cranes, Change Frequency height). Git URL imports clone only this window, without file contents. `0` turns history off |
 | | `HISTORY_MAX_COMMITS` | `5000` | Newest commits read for churn |
 | | `HISTORY_TIMEOUT_MS` | `30000` | Reading history gives up after this long; the import still succeeds, without churn data |
-| **Security** | `ENABLE_SECRET_SCANNING` | `true` | Scan files for secrets (API keys, passwords) |
-| | `SECRET_ACTION` | `warn` | Action on secrets: warn\|redact\|fail |
+| **Security** | `ENABLE_SECRET_SCANNING` | `true` | Scan what an import reads for secrets (cloud, Git and Slack tokens, private keys, quoted passwords and API keys, random strings) before it is parsed. That is the source files in the graph and `package.json`; not `.env`, YAML or other files, ignored folders, files over `MAX_FILE_SIZE_MB`, or Git history. It finds known patterns only |
+| | `SECRET_ACTION` | `warn` | `warn`: log file, line and kind, never the value (in the CLI, with `--verbose`), and import unchanged. `redact`: replace the value with `[REDACTED]` before parsing, so it is not stored. `fail`: refuse the import; the codebase is marked failed with the file and line |
 | | `RATE_LIMIT_ENABLED` | `true` | Enable API rate limiting |
 | | `RATE_LIMIT_MAX_REQUESTS` | `100` in production, `10000` elsewhere | Max requests per window per address. A value you set applies everywhere. Over the limit: `429` with an RFC 7807 body |
 | | `AUTH_RATE_LIMIT_MAX_REQUESTS` | `10` in production, `1000` elsewhere | Login attempts per window per address |

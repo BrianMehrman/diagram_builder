@@ -24,6 +24,10 @@ data:
   LOCAL_IMPORT_ROOTS: {{ .Values.api.config.localImportRoots | default "" | quote }}
   # Imports that run at once in each pod; the rest wait as pending
   IMPORT_CONCURRENCY: {{ .Values.api.config.importConcurrency | default "2" | quote }}
+  # On unless the value is false (as text or not); a missing value must not turn it off
+  ENABLE_SECRET_SCANNING: {{ eq (toString .Values.api.config.enableSecretScanning) "false" | ternary "false" "true" | quote }}
+  # warn, redact or fail
+  SECRET_ACTION: {{ .Values.api.config.secretAction | default "warn" | quote }}
   NEO4J_URI: "bolt://{{ .Release.Name }}-neo4j:7687"
   REDIS_HOST: "{{ .Release.Name }}-redis-master"
   REDIS_PORT: "6379"

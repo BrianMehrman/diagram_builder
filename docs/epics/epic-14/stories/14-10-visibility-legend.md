@@ -1,6 +1,6 @@
 # Story 14.10: Visibility Legend in Layer Toggle Panel
 
-Status: review
+Status: done
 
 ## Story
 

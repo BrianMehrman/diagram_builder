@@ -1,6 +1,6 @@
 # Story 14.14: Every City Can Be Stored
 
-Status: review
+Status: done
 
 ## Story
 

@@ -97,5 +97,5 @@
 
 ---
 
-**Last Updated:** 2026-03-25
-**Current State:** Epic 12 complete. See `docs/sprints/sprint-status.yaml` for authoritative status.
+**Last Updated:** 2026-12-31
+**Current State:** Epics 3–14 done; Epic 15 (Edge Filtering and Search) is next. See `docs/sprints/sprint-status.yaml` for authoritative status.

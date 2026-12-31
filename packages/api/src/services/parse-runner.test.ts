@@ -115,6 +115,26 @@ describe('runParseInChild', () => {
     expect(activeParserPids()).toEqual([])
   }, 90000)
 
+  it('rejects when SECRET_ACTION is fail and a file holds a secret, without its value', async () => {
+    const token = ['ghp', 'aB3dE5gH7jK9mN1pQ3sT5vW7yZ9bC1dE3fG5'].join('_')
+    const dir = await fs.mkdtemp(path.join(os.tmpdir(), 'leaky-'))
+    const saved = process.env.SECRET_ACTION
+    process.env.SECRET_ACTION = 'fail'
+    try {
+      await fs.writeFile(path.join(dir, 'a.ts'), `export const t = '${token}'\n`)
+      const error = await runParseInChild({ path: dir }, 'leaky', { timeoutMs: 60000 }).then(
+        () => undefined,
+        (reason: unknown) => reason as Error
+      )
+      expect(error?.message).toMatch(/Secrets detected in a\.ts \(GitHub .* at line 1\)/)
+      expect(error?.message).not.toContain(token)
+    } finally {
+      if (saved === undefined) delete process.env.SECRET_ACTION
+      else process.env.SECRET_ACTION = saved
+      await fs.rm(dir, { recursive: true, force: true })
+    }
+  }, 90000)
+
   it('keeps the event loop free while the child parses', async () => {
     let longest = 0
     let last = Date.now()

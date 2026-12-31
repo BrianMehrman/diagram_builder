@@ -21,9 +21,16 @@ const packageJsonSchema = z.object({
 
 /**
  * Reads the package.json files in the folders of the scanned files and the folders above them,
- * up to the root. Never throws: files that are missing or damaged are skipped.
+ * up to the root. Files that are missing or damaged are skipped.
+ *
+ * @param inspect - Gets each file's text before it is used and returns the text to use. It may
+ *   throw to stop the run; nothing else here throws.
  */
-export async function readPackageInfo(root: string, files: string[]): Promise<PackageInfo> {
+export async function readPackageInfo(
+  root: string,
+  files: string[],
+  inspect: (file: string, content: string) => string = (_file, content) => content
+): Promise<PackageInfo> {
   const folders = new Set([root])
   for (const file of files) {
     let folder = path.dirname(file)
@@ -36,7 +43,10 @@ export async function readPackageInfo(root: string, files: string[]): Promise<Pa
   const info: PackageInfo = { ownNames: new Set(), dependencies: {}, devDependencies: {} }
   // From the inside out, so that the version in the outermost file counts
   for (const folder of [...folders].sort().reverse()) {
-    const content = await readPackageJson(path.join(folder, 'package.json'))
+    const file = path.join(folder, 'package.json')
+    const text = await readPackageJson(file)
+    if (text === null) continue
+    const content = parsePackageJson(inspect(file, text))
     if (!content) continue
     if (content.name) info.ownNames.add(content.name)
     Object.assign(info.dependencies, content.dependencies)
@@ -45,12 +55,20 @@ export async function readPackageInfo(root: string, files: string[]): Promise<Pa
   return info
 }
 
-async function readPackageJson(file: string) {
+async function readPackageJson(file: string): Promise<string | null> {
   try {
     // Not a link: it could lead out of the repository
     const stats = await lstat(file)
     if (!stats.isFile() || stats.size > MAX_BYTES) return null
-    return packageJsonSchema.parse(JSON.parse(await readFile(file, 'utf-8')))
+    return await readFile(file, 'utf-8')
+  } catch {
+    return null
+  }
+}
+
+function parsePackageJson(text: string) {
+  try {
+    return packageJsonSchema.parse(JSON.parse(text))
   } catch {
     return null
   }

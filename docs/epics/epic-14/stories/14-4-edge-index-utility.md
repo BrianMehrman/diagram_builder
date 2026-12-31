@@ -1,6 +1,6 @@
 # Story 14.4: Edge Index Utility
 
-Status: review
+Status: done
 
 ## Story
 

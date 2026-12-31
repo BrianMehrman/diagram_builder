@@ -1,6 +1,6 @@
 # Story 14.8: Visibility Color Constants
 
-Status: review
+Status: done
 
 ## Story
 
