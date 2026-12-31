@@ -1,6 +1,6 @@
 # Epic 15: Edge Filtering and Search
 
-> **Status:** Draft. D1 and D2 are decided, so 15-1 can start; D3 to D8 are open (section 8)
+> **Status:** In progress. D1 and D2 are decided; D3 to D8 are built as recommended (section 8)
 > **Date:** 2026-12-31
 > **Follows:** Epic 14 (`docs/specs/2026-05-16-epic-14-semantic-code-intelligence.md`), which left this out: "Does not add edge filtering or search — future epic"
 
@@ -249,7 +249,7 @@ One module, `canvas/edgeFilterParams.ts`, writes the filter to URL parameters an
 
 ## 8. Decisions for the owner
 
-D1 and D2 were decided on 2026-12-31, as recommended. D3 to D8 are open.
+D1 and D2 were decided on 2026-12-31, as recommended. D3 to D8 are built as recommended, because the owner started the epic without changing them; each can still be changed in review.
 
 | # | Question | Recommendation | Affects |
 | --- | --- | --- | --- |

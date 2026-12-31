@@ -304,17 +304,17 @@ development_status:
   14-15-huge-files-stay-readable: done  # Large files get plots of up to 130, interiors at most 100 rooms, and a marker counts the rest - COMPLETE (2026-12-29)
 
   # Epic 15: Edge Filtering and Search — narrow down which connections are shown, and find one (follows Epic 14)
-  epic-15: not-started
+  epic-15: in-progress
   # Epic 15-A: Filter
-  15-1-one-edge-filter: not-started  # Switches for calls, imports and inheritance, one rule for both skins, also for the selected node
+  15-1-one-edge-filter: in-progress  # Switches for calls, imports and inheritance, one rule for both skins, also for the selected node
   15-2-see-and-clear-filter: not-started  # How many connections pass, and a chip that clears the filter
   15-3-connection-direction: not-started  # Only what the selected node uses, or only what uses it
   15-4-path-and-test-filter: not-started  # Only connections that touch a path; hide test files
   15-5-hide-uncertain-calls: not-started  # Hide calls matched by name only
   15-6-narrow-filter-from-afar: not-started  # At most 100 calls left by a path filter show from LOD 2 (owner decision D7)
   # Epic 15-B: Search
-  15-7-search-call-lists: not-started  # Open and search the call lists in the detail panel
-  15-8-connection-search: not-started  # a -> b in the search window
+  15-7-search-call-lists: in-progress  # Open and search the call lists in the detail panel
+  15-8-connection-search: in-progress  # a -> b in the search window
   15-9-chosen-connection: not-started  # The connection chosen in the search stands out, in both skins
   # Epic 15-C: Share
   15-10-share-filter: not-started  # The filter in the URL, the copied link and viewpoints
@@ -795,7 +795,8 @@ epics:
     dependencies:
       - "Epic 14: 14-4 (edge index), 14-5 (call lists), 14-6 (call highlight)"
       - "Epic 13: shared edge hooks and the skin conformance harness"
-      - "Owner decisions in section 8 of the spec: D1 (the filter wins over the selection) and D2 (new switches replace the old ones) decided 2026-12-31; D3 to D8 open"
+      - "Owner decisions in section 8 of the spec: D1 (the filter wins over the selection) and D2 (new switches replace the old ones) decided 2026-12-31; D3 to D8 built as recommended"
+      - "All stories go on one branch, feat/epic-15-edge-filtering-search, with one PR at the end (owner decision, 2026-12-31)"
     notes:
       - "10 stories: 15-A (6), 15-B (3), 15-C (1)"
       - "UI only: no change to the parser, the API, the database or the layout; a filter never moves a building"
