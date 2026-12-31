@@ -1,6 +1,6 @@
 # Story 14.15: Files With Thousands of Things Stay Readable
 
-Status: review
+Status: done
 
 ## Story
 

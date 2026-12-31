@@ -1,6 +1,6 @@
 # Story 14.9: Method Room Visibility Coloring — Unified Palette
 
-Status: review
+Status: done
 
 ## Story
 

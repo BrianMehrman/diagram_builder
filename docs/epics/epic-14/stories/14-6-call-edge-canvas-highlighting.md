@@ -1,6 +1,6 @@
 # Story 14.6: Call Edge Canvas Highlighting
 
-Status: review
+Status: done
 
 ## Story
 

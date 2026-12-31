@@ -1,6 +1,6 @@
 # Story 14.7: Call Node Navigation (Fly-To)
 
-Status: review
+Status: done
 
 ## Story
 

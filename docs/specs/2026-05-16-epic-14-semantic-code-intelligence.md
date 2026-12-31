@@ -1,6 +1,6 @@
 # Epic 14: Semantic Code Intelligence — Signatures, Call Paths & Visibility Encoding
 
-> **Status:** Draft (stories 14-1 to 14-10 rechecked 2026-12-29)
+> **Status:** Done (PR #23, merged 2026-12-30) (stories 14-1 to 14-10 rechecked 2026-12-29)
 > **Date:** 2026-05-16
 > **Author:** Brian / Sage (Principal Engineer review)
 

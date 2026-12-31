@@ -1,6 +1,6 @@
 # Story 14.12: Placement Server: Accept Only What the UI Accepts, and Fewer Ways to Lose a City
 
-Status: review
+Status: done
 
 ## Story
 

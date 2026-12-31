@@ -1,6 +1,6 @@
 # Story 14.11: The Last Click on a Codebase Wins
 
-Status: review
+Status: done
 
 ## Story
 

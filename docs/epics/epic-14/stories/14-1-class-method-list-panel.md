@@ -1,6 +1,6 @@
 # Story 14.1: Class Method List in Detail Panel
 
-Status: review
+Status: done
 
 ## Story
 

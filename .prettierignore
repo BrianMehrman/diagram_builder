@@ -4,3 +4,4 @@ dist
 _bmad
 _bmad-output
 *.md
+.obsidian/
